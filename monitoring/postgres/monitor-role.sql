@@ -1,5 +1,5 @@
 -- Role chỉ-đọc cho postgres-exporter (docs/adr/0155). Chạy lại được nhiều lần: service `monitoring-db-init` của
--- docker-compose chạy file này mỗi lần bật profile monitoring, nên DB đã có sẵn dữ liệu cũng không cần thao tác tay.
+-- docker-compose chạy file này mỗi lần `docker compose up`, nên DB đã có sẵn dữ liệu cũng không cần thao tác tay.
 -- Không thuộc Flyway: role là việc vận hành của từng máy, không phải schema của ứng dụng (test không chạy file này).
 -- Biến psql: monitor_password (truyền bằng -v).
 

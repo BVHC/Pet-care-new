@@ -6,10 +6,14 @@ Quyết định và lý do: [`docs/adr/0155-prometheus-grafana-monitoring.md`](.
 
 ```bash
 cp .env.example .env          # một lần; đã có .env thì chép thêm khối "Giám sát" từ .env.example
-docker compose --profile monitoring up -d --build
+docker compose up -d --build
 ```
 
-Không có `--profile monitoring` thì compose chạy như cũ, không có container giám sát nào.
+Giám sát luôn chạy cùng stack (không cần `--profile`, đổi ngày 28/11/2026). Máy thiếu RAM, ví dụ lúc chạy `*IT`, thì tắt riêng:
+`docker compose stop prometheus grafana postgres-exporter redis-exporter`, bật lại bằng `docker compose up -d`.
+
+Trần RAM (`mem_limit` trong `docker-compose.yml`): Prometheus 192m, Grafana 160m, postgres-exporter 48m, redis-exporter 48m,
+`monitoring-db-init` 64m (chạy xong thoát). Cả stack kể cả giám sát khoảng 2,9 GB.
 
 | Gì | Ở đâu | Ghi chú |
 |---|---|---|
@@ -62,10 +66,10 @@ Số nghiệp vụ chỉ tăng **sau khi transaction commit**. Đây là số li
 | Hiện tượng | Xử lý |
 |---|---|
 | Target `petcare-api` DOWN | BE chưa lên, hoặc BE không chạy profile `docker` (cổng 9091 chỉ mở ở profile này) |
-| Target `postgres` DOWN, log exporter báo `password authentication failed` | Đã đổi `MONITOR_DB_PASSWORD`: chạy lại `docker compose --profile monitoring up -d monitoring-db-init postgres-exporter` |
+| Target `postgres` DOWN, log exporter báo `password authentication failed` | Đã đổi `MONITOR_DB_PASSWORD`: chạy lại `docker compose up -d monitoring-db-init postgres-exporter` |
 | `monitoring-db-init` thoát mã khác 0 | Xem `docker logs petcare-monitoring-db-init`; thường do `DB_USERNAME` / `DB_PASSWORD` trong `.env` không khớp DB |
 | Panel nghiệp vụ "No data" | Chưa có sự kiện nào kể từ lần BE khởi động; thao tác trên FE hoặc chạy smoke |
-| Máy hết RAM | Tắt riêng giám sát: `docker compose --profile monitoring stop prometheus grafana postgres-exporter redis-exporter` |
+| Máy hết RAM | Tắt riêng giám sát: `docker compose stop prometheus grafana postgres-exporter redis-exporter` |
 
 ## Lên máy thật
 

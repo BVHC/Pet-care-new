@@ -1,4 +1,4 @@
-# Prometheus của Pet Care (docs/adr/0155). Chạy bằng `docker compose --profile monitoring up -d`.
+# Prometheus của Pet Care (docs/adr/0155). Chạy cùng stack: `docker compose up -d`.
 # Mọi target nằm trong mạng docker `petcare-network`; không target nào publish cổng số liệu ra host.
 global:
   scrape_interval: 15s
