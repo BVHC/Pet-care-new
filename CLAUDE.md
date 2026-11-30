@@ -43,7 +43,7 @@ Team: **BE-1** (branch `manh`) = identity, appointment, visit, care · **BE-2** 
 
 Positions drift: check `git log` / `origin/dev` and the other dev's branch before relying on anything below (`origin/dung` stops at ADR-0071 / V21). History of a feature lives in its ADR and in `docs/architecture/system-overview.md` (§3.2 per feature, §4b per migration), not here.
 
-**Next free numbers (shared across branches):** Flyway **V69** (in the repo: V1–V48, V50–V64, V66–V68; V49 spare, only by agreement with BE-2; the medical-record lock triggers of ADR-0153, written as V65, are not in the repo and must take the next free number when they land, since `outOfOrder` is off) · ADR **0163** · IT era **1977** (job without lower bound) / **2113** (future). `OpenApiContractParityIT` pins **248** operations. **85** [CFG] keys (`ConfigKey`).
+**Next free numbers (shared across branches):** Flyway **V69** (in the repo: V1–V48, V50–V64, V66–V68; V49 spare, only by agreement with BE-2; the medical-record lock triggers of ADR-0153, written as V65, are not in the repo and must take the next free number when they land, since `outOfOrder` is off) · ADR **0165** · IT era **1977** (job without lower bound) / **2113** (future). `OpenApiContractParityIT` pins **248** operations. **85** [CFG] keys (`ConfigKey`).
 
 **Tests baseline:** full run 2026-11-23 (`dev` @ `d466c4d` + PR #33 repair, isolated copy, ~50 min): 6803 unit + 3872 IT (284 classes), 0 red; later targeted runs green (identity 2026-11-24, payment / shop 2026-11-29). Known flaky in a full run: `AuditLogViewIT.queriesUseExpectedIndex` (D021), `ReminderScanIndexIT` (only inside the visit group). A full `mvn clean verify` gets killed by low host memory — run ITs in groups.
 
@@ -67,7 +67,7 @@ Positions drift: check `git log` / `origin/dev` and the other dev's branch befor
 
 Dropped in the spec but still in the schema: `surgeries` (V37) and enum `SURGERY` (V41) until a migration drops them (D063). Complaints are gone (V51, V55, ST24).
 
-**Debts:** `docs/dept/INDEX.md` (gitignored — **FE-1 and BE-2 never see it**; what BE-2 needs goes into `docs/06-module-contracts.md` §6, what FE-1 needs into `docs/architecture/frontend-notes.md` "Nợ FE"). Open: D020, D025, D026, D046, D050, D051, D057, D058, D059 / D069 (ADR duplicates), D061, D063, D064, D065, D066–D068, D077, D078–D082, D083, D087, D088, D089. **Accepted trade-offs — do not "fix" unless asked:** D056 (Redis without password), D070 (shift-name race → 409), D072-h (`@NotBlank` lets Unicode whitespace through → 500 on two workforce DTOs), D073, D074, D075 (`page × size` over `int` → 500 outside workforce), D076, D090 (online-payment job limits, ADR-0161).
+**Debts:** `docs/dept/INDEX.md` (gitignored — **FE-1 and BE-2 never see it**; what BE-2 needs goes into `docs/06-module-contracts.md` §6, what FE-1 needs into `docs/architecture/frontend-notes.md` "Nợ FE"). Open: D020, D025, D026, D046, D050, D051, D057, D058, D059 / D069 (ADR duplicates), D061, D063, D064, D065, D066–D068, D077, D078–D082, D083, D087, D088, D089. **Accepted trade-offs — do not "fix" unless asked:** D056 (Redis without password), D070 (shift-name race → 409), D072-h (`@NotBlank` lets Unicode whitespace through → 500 on two workforce DTOs), D073, D074, D075 (`page × size` over `int` → 500 outside workforce), D076, D090 (online-payment job limits, ADR-0161), D091 (online order stuck in `DELIVERY_FAILED` after the last redelivery, ADR-0163), D092 (online shipping fee not in revenue, ADR-0164).
 
 Rule for every mock: it must be **no more lenient than the BE** and follow the contract's error order (`docs/api/00-method.md` §3.5, plus the per-feature order in its ADR).
 
@@ -130,7 +130,7 @@ Module codes: TK, QT, CN, CK, KH, SP, NS, LH, TN, KB, LT, BH, TG, KO, BV, DG, TB
 
 Open convention TBDs (don't decide silently — ask or write an ADR): command names when no Actor↔Command table exists; how "warn, don't block" rules return warnings (contracts assume a named field in `data`, e.g. `stockWarning`); locking for kennel capacity.
 
-**ADRs** (`docs/adr/`, immutable once Accepted — supersede instead of editing; `docs/adr/INDEX.md` is the full list, one line each, by area in `docs/INDEX.md` §5). **Next free: 0163** (0162 = drop ST14 reconciliation, 0161 = ST11 / ST10 for online payment, 0160 = BE-only monitoring, all Proposed). Reserved: 0118–0120 (BE-2), 0126–0128 (renumbering). **Numbers used twice:** 0088, 0122, 0123, 0124, 0148, 0149 (D083); 0131 / 0132 stay with BE-1 because the comments of V51 / V54 / V55 cite them (checksum). Renumbering is each owner's job: add a **Đánh số lại** line to both files and fix every reference.
+**ADRs** (`docs/adr/`, immutable once Accepted — supersede instead of editing; `docs/adr/INDEX.md` is the full list, one line each, by area in `docs/INDEX.md` §5). **Next free: 0165** (0164 = online revenue excludes shipping fee, 0163 = UC65 / FSM #14 alignment, 0162 = drop ST14 reconciliation, 0161 = ST11 / ST10 for online payment, 0160 = BE-only monitoring, all Proposed). Reserved: 0118–0120 (BE-2), 0126–0128 (renumbering). **Numbers used twice:** 0088, 0122, 0123, 0124, 0148, 0149 (D083); 0131 / 0132 stay with BE-1 because the comments of V51 / V54 / V55 cite them (checksum). Renumbering is each owner's job: add a **Đánh số lại** line to both files and fix every reference.
 
 ## Backend architecture
 

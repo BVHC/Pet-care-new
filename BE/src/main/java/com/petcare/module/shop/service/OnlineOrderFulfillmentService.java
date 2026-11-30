@@ -91,7 +91,10 @@ public class OnlineOrderFulfillmentService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<OnlineOrderSummaryResponse> list(OnlineOrderStatus status, int page, int size) {
         Long branchId = scope.resolve(null);
-        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE), OLDEST_FIRST);
+        int clampedSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        // page × size không được vượt int (D075, ADR-0163): offset lớn hơn làm Spring Data ném lỗi → 500.
+        Pageable pageable = PageRequest.of(Math.min(Math.max(page, 0), Integer.MAX_VALUE / clampedSize), clampedSize,
+                OLDEST_FIRST);
         Page<OnlineOrder> found = onlineOrders.findByBranchIdAndStatusIn(branchId,
                 status == null ? TO_DO : EnumSet.of(status), pageable);
         Map<Long, List<OnlineOrderLineInput>> lines = sales

@@ -135,6 +135,34 @@ class SalesReportIT extends CashierItSupport {
         assertThat(api.revenue(null, FROM, TO)).contains(new RevenueRow(b2, OrderSource.RETAIL, 1, 70_000L));
     }
 
+    /**
+     * ADR-0164 E2 (BR-BC-02, ADR-0116 §3): Order ONLINE {@code PAID} (không có phiếu thu, {@code payment_id} NULL) vào doanh
+     * thu theo {@code paid_at} với nguồn ONLINE, đúng {@code total_amount} = tiền hàng (phí vận chuyển không nằm trong
+     * Order, D092); Order ONLINE chưa thanh toán không tính.
+     */
+    @Test
+    void onlinePaidOrdersCountAsOnlineRevenueWithTheGoodsAmountOnly() {
+        insertOrder(b1, "ONLINE", "PAID", 200_000, IN_PERIOD, IN_PERIOD, null, null, null, null);
+        insertOrder(b1, "ONLINE", "PAID", 50_000, IN_PERIOD, IN_PERIOD, null, null, null, null);
+        insertOrder(b1, "ONLINE", "PENDING", 999, IN_PERIOD, null, null, null, null, null);
+        paidOrderOf(b1, "RETAIL", 30_000, IN_PERIOD);
+
+        assertThat(api.revenue(b1, FROM, TO)).containsExactlyInAnyOrder(
+                new RevenueRow(b1, OrderSource.RETAIL, 1, 30_000L),
+                new RevenueRow(b1, OrderSource.ONLINE, 2, 250_000L));
+    }
+
+    /** ADR-0164 E2: đơn online bị khách hủy hoặc quá hạn thanh toán (ST10) không phải thất thu (chỉ {@code UNPAID}, BR-BH-05). */
+    @Test
+    void cancelledOnlineOrdersAreNotLostRevenue() {
+        insertOrder(b1, "ONLINE", "CANCELLED", 10, IN_PERIOD, null, null, IN_PERIOD, "ONLINE_CUSTOMER", "Khách đổi ý");
+        insertOrder(b1, "ONLINE", "CANCELLED", 20, IN_PERIOD, null, null, IN_PERIOD, "ONLINE_EXPIRED",
+                "Quá hạn thanh toán");
+
+        assertThat(api.lostRevenue(b1, FROM, TO)).isEmpty();
+        assertThat(api.revenue(b1, FROM, TO)).isEmpty();
+    }
+
     @Test
     void paidAtBoundaryIsHalfOpenInVietnamTime() {
         paidOrderOf(b1, "RETAIL", 1, Instant.parse("2005-03-31T16:59:59.999999Z"));   // 23:59:59.999999 VN 31/03
