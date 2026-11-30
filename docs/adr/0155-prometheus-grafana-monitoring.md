@@ -1,6 +1,6 @@
 # ADR-0155: Giám sát bằng Prometheus + Grafana (cổng management riêng, meter job / rate limit / nghiệp vụ)
 
-- **Trạng thái:** Proposed
+- **Trạng thái:** Proposed · **Bị thay một phần bởi ADR-0160 (29/11/2026):** mục 8 (bỏ 2 exporter và `monitoring-db-init`), 9 (bỏ role `petcare_monitor`), 10 (một dashboard tự vẽ thay 5 dashboard)
 - **Ngày:** 2026-11-25
 - **Liên quan:** ADR-0005 (path public luôn ẩn danh), ADR-0007 (job), ADR-0012 / 0017 / 0154 (meter outbox ST20), ADR-0100 / 0110 (rate limit), ADR-0130 (meter AI); convention 07 §7.2
 - **Triển khai:**

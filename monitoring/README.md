@@ -1,6 +1,8 @@
 # Giám sát Pet Care: Prometheus + Grafana
 
-Quyết định và lý do: [`docs/adr/0155-prometheus-grafana-monitoring.md`](../docs/adr/0155-prometheus-grafana-monitoring.md).
+Quyết định và lý do: [`docs/adr/0155-prometheus-grafana-monitoring.md`](../docs/adr/0155-prometheus-grafana-monitoring.md) và
+[`docs/adr/0160-monitoring-backend-only-single-dashboard.md`](../docs/adr/0160-monitoring-backend-only-single-dashboard.md)
+(29/11/2026: bỏ exporter Postgres / Redis, chỉ đọc số liệu của BE, một dashboard).
 
 ## Bật cho demo
 
@@ -9,49 +11,55 @@ cp .env.example .env          # một lần; đã có .env thì chép thêm kh�
 docker compose up -d --build
 ```
 
-Giám sát luôn chạy cùng stack (không cần `--profile`, đổi ngày 28/11/2026). Máy thiếu RAM, ví dụ lúc chạy `*IT`, thì tắt riêng:
-`docker compose stop prometheus grafana postgres-exporter redis-exporter`, bật lại bằng `docker compose up -d`.
-
-Trần RAM (`mem_limit` trong `docker-compose.yml`): Prometheus 192m, Grafana 160m, postgres-exporter 48m, redis-exporter 48m,
-`monitoring-db-init` 64m (chạy xong thoát). Cả stack kể cả giám sát khoảng 2,9 GB.
+Giám sát luôn chạy cùng stack, không cần `--profile`. Chỉ có 2 service: `prometheus` (trần 192m) và `grafana` (160m).
+Máy thiếu RAM, ví dụ lúc chạy `*IT`, thì tắt riêng `docker compose stop prometheus grafana`, bật lại bằng `docker compose up -d`.
+Các service chạy lâu của cả stack có tổng trần khoảng 2,8 GB.
 
 | Gì | Ở đâu | Ghi chú |
 |---|---|---|
-| Grafana | http://localhost:3001 | `admin` / `GRAFANA_ADMIN_PASSWORD` (mặc định `petcare-grafana`). Trang chủ là **Pet Care · Tổng quan** |
-| Prometheus | http://localhost:9090 | Chỉ máy này. `Status → Targets`: 4 target phải `UP` |
+| Grafana | http://localhost:3001 | `admin` / `GRAFANA_ADMIN_PASSWORD` (mặc định `petcare-grafana`). Trang chủ là **Pet Care · Hệ thống BE** |
+| Prometheus | http://localhost:9090 | Chỉ máy này. `Status → Targets`: 2 target `petcare-api` và `prometheus` phải `UP` |
 | Số liệu BE | `backend:9091/actuator/prometheus` | Chỉ trong mạng docker; từ host gọi không được (cố ý) |
 
-Dashboard trong thư mục **Pet Care**:
+## Dashboard "Pet Care · Hệ thống BE"
 
-| Dashboard | Nguồn | Xem gì |
-|---|---|---|
-| Pet Care · Tổng quan | tự vẽ (`tools/build_overview.py`) | HTTP (tốc độ, p95, lỗi), outbox ST20, job định kỳ, rate limit 429, AI, nghiệp vụ theo chi nhánh |
-| Pet Care · JVM (Micrometer) | grafana.com 4701 | heap, GC, thread, class loading |
-| Pet Care · Spring Boot 3.x | grafana.com 19004 | HTTP, HikariCP, Tomcat, log |
-| Pet Care · PostgreSQL | grafana.com 9628 | kết nối, transaction, lock, cache hit |
-| Pet Care · Redis | grafana.com 763 | bộ nhớ, lệnh / giây, key |
+Dashboard duy nhất, sinh từ `tools/build_overview.py`. Chỉ dùng số liệu BE tự xuất (không exporter):
 
-Muốn có dữ liệu nghiệp vụ để trình bày: chạy `python BE/scripts/smoke/t41_main_flow.py` (luồng đặt lịch → khám → thu tiền) trên
-stack smoke, hoặc thao tác trên FE. Số đếm nghiệp vụ bắt đầu từ 0 mỗi lần BE khởi động; Prometheus giữ lịch sử.
+| Nhóm | Xem gì |
+|---|---|
+| Trạng thái | BE up, thời gian chạy, request / giây, % 5xx, p95, CPU BE, heap, kết nối DB dùng / tối đa, job lỗi 24 giờ, Redis mất kết nối 24 giờ |
+| HTTP | request theo nhóm mã, p95 theo endpoint, lỗi 4xx / 5xx theo endpoint |
+| JVM | heap (dùng / đã cấp / tối đa), non-heap theo vùng, thời gian dừng GC, số lần GC, thread, bộ nhớ direct |
+| CPU và tiến trình | CPU tiến trình và container, load 1 phút, log warn / error, thread executor, file đang mở |
+| Postgres (qua pool HikariCP) | kết nối active / idle / chờ / tối đa, thời gian lấy và giữ kết nối, timeout, repository chậm nhất |
+| Redis (qua Lettuce) và rate limit | lệnh / giây và độ trễ theo lệnh, request bị chặn 429 |
+| Thông báo ST20 | thư chờ gửi theo lane, dòng quá hạn lâu nhất, kết quả gửi, thời gian chờ, lô SMTP |
+| Job định kỳ | lượt chạy theo job, bản ghi xử lý, thời gian chạy dài nhất |
+
+**Postgres / Redis chỉ thấy từ phía BE:** pool đầy, lấy kết nối chậm, truy vấn repository chậm, lệnh Redis chậm, circuit
+fail-open. **Không** thấy dung lượng DB, transaction, cache hit, lock; bộ nhớ, số key hay client của Redis. Cần các số đó
+thì thêm lại exporter (ADR-0155 mục 8–9); BE không phải sửa.
+
+Panel trống ("No data") ở nhóm lỗi, 429, ST20, job là bình thường khi trong khoảng đang xem không có sự kiện đó.
 
 ## Tên số liệu
 
 | Số liệu | Ý nghĩa |
 |---|---|
 | `http_server_requests_seconds_*` | mọi request API (có histogram để tính p95) |
+| `jvm_*`, `process_*`, `system_*`, `logback_events_total`, `executor_*` | JVM, CPU, log, thread pool (Spring Boot tự xuất) |
+| `hikaricp_connections*`, `spring_data_repository_invocations_seconds_*` | pool kết nối Postgres và thời gian gọi repository |
+| `lettuce_command_completion_seconds_*{command}` | thời gian từng lệnh Redis |
 | `petcare_job_runs_total{job, outcome}` | mỗi lượt chạy job: `ok`, `failed`, `budget_stopped` |
 | `petcare_job_items_total{job, result}` | số bản ghi theo kết quả (marked, skipped, failed…) |
 | `tasks_scheduled_execution_seconds_*` | thời gian chạy từng job (Spring tự đo) |
 | `notification_outbox_*` | ST20: tồn đọng, độ trễ, kết quả gửi |
 | `petcare_ratelimit_rejected_total{group, window}` | request bị 429 |
 | `petcare_ratelimit_unavailable_total` | Redis lỗi, rate limit tạm tắt (fail-open) |
-| `petcare_appointment_booked_total{branch, channel}` | lịch hẹn đặt (ONLINE / COUNTER) |
-| `petcare_visit_checked_in_total{branch, kind}` | tiếp nhận (APPOINTMENT / WALK_IN) |
-| `petcare_visit_completed_total{branch}` | Visit hoàn tất |
-| `petcare_order_paid_total`, `petcare_order_paid_amount_total{branch, source}` | Order đã thu và số tiền (VND) |
-| `ai_chat_result_total`, `ai_article_sync_total` | AI |
 
-Số nghiệp vụ chỉ tăng **sau khi transaction commit**. Đây là số liệu vận hành; số liệu chính thức vẫn là báo cáo BC.
+Meter nghiệp vụ (`petcare_appointment_booked_total`, `petcare_visit_*`, `petcare_order_paid*`) và AI (`ai_chat_result_total`,
+`ai_article_sync_total`) vẫn được BE ghi nhưng **không vẽ** trên dashboard (ADR-0160). Xem trực tiếp ở Prometheus (tab Graph)
+khi cần. Số nghiệp vụ chỉ tăng sau khi transaction commit; số liệu chính thức vẫn là báo cáo BC.
 
 ## Thêm số liệu mới
 
@@ -66,19 +74,20 @@ Số nghiệp vụ chỉ tăng **sau khi transaction commit**. Đây là số li
 | Hiện tượng | Xử lý |
 |---|---|
 | Target `petcare-api` DOWN | BE chưa lên, hoặc BE không chạy profile `docker` (cổng 9091 chỉ mở ở profile này) |
-| Target `postgres` DOWN, log exporter báo `password authentication failed` | Đã đổi `MONITOR_DB_PASSWORD`: chạy lại `docker compose up -d monitoring-db-init postgres-exporter` |
-| `monitoring-db-init` thoát mã khác 0 | Xem `docker logs petcare-monitoring-db-init`; thường do `DB_USERNAME` / `DB_PASSWORD` trong `.env` không khớp DB |
-| Panel nghiệp vụ "No data" | Chưa có sự kiện nào kể từ lần BE khởi động; thao tác trên FE hoặc chạy smoke |
-| Máy hết RAM | Tắt riêng giám sát: `docker compose stop prometheus grafana postgres-exporter redis-exporter` |
+| Grafana còn dashboard cũ (JVM, Spring Boot, PostgreSQL, Redis) sau khi cập nhật | Grafana không tự xóa dashboard provisioning khi file mất. Xóa bằng `DELETE http://localhost:3001/api/dashboards/uid/<uid>` (tài khoản admin; uid `petcare-jvm`, `petcare-spring-boot`, `petcare-postgres`, `petcare-redis`) hoặc xóa volume `grafana_data` |
+| `docker compose up` còn container `petcare-postgres-exporter`, `petcare-redis-exporter`, `petcare-monitoring-db-init` | Chạy `docker compose up -d --remove-orphans` |
+| Muốn dọn role cũ của exporter | `docker exec petcare-postgres psql -U postgres -c "DROP ROLE IF EXISTS petcare_monitor;"` |
+| Máy hết RAM | Tắt riêng giám sát: `docker compose stop prometheus grafana` |
 
 ## Lên máy thật
 
 Cấu hình trong thư mục này dùng lại được; chỉ đổi phần vận hành:
 
-1. **Bí mật:** đặt `GRAFANA_ADMIN_PASSWORD`, `MONITOR_DB_PASSWORD` mạnh trong `.env` (không commit). Redis bật mật khẩu (`REDIS_PASSWORD`, nợ D056) thì redis-exporter tự dùng.
+1. **Bí mật:** đặt `GRAFANA_ADMIN_PASSWORD` mạnh trong `.env` (không commit).
 2. **Truy cập Grafana:** để `GRAFANA_BIND=127.0.0.1` và đặt reverse proxy có TLS (nginx / Caddy) phía trước, hoặc bật đăng nhập SSO của Grafana. Không publish Prometheus (không có đăng nhập).
 3. **Cổng 9091 của BE:** giữ không publish. Prometheus chạy ở host khác thì mở 9091 chỉ cho IP của Prometheus (firewall), vì `/actuator/prometheus` không cần token.
 4. **Lưu trữ:** tăng `PROMETHEUS_RETENTION` (vd `30d`) và đĩa cho volume `prometheus_data`; cần lưu lâu hơn hoặc nhiều máy thì thêm `remote_write` trong `prometheus/prometheus.yml` tới Grafana Cloud / Mimir / VictoriaMetrics. Đổi `external_labels.environment`.
-5. **Tách khỏi app:** có thể chạy 4 service giám sát bằng một compose project riêng trên máy khác; chỉ cần đổi `targets` trong `prometheus/prometheus.yml` sang địa chỉ thật.
-6. **Cảnh báo (chưa làm, nợ D088):** thêm file trong `grafana/provisioning/alerting/` (Grafana alerting) hoặc Alertmanager + `rule_files`; BE không phải sửa. Gợi ý luật đầu tiên: BE DOWN 2 phút, 5xx > 5 % trong 5 phút, `notification_outbox_oldest_overdue_seconds` > 300, `petcare_job_runs_total{outcome="failed"}` tăng.
-7. **Phiên bản ảnh:** đã ghim tag (`*_IMAGE_TAG` trong compose). Nâng cấp thì đổi tag, kiểm dashboard cộng đồng còn hiển thị đúng.
+5. **Tách khỏi app:** có thể chạy 2 service giám sát bằng một compose project riêng trên máy khác; chỉ cần đổi `targets` trong `prometheus/prometheus.yml` sang địa chỉ thật.
+6. **Số liệu phía server Postgres / Redis:** thêm lại `postgres-exporter` (role chỉ-đọc có `pg_monitor`) và `redis-exporter` như ADR-0155 mục 8–9, kèm 2 job scrape.
+7. **Cảnh báo (chưa làm, nợ D088):** thêm file trong `grafana/provisioning/alerting/` (Grafana alerting) hoặc Alertmanager + `rule_files`; BE không phải sửa. Gợi ý luật đầu tiên: BE DOWN 2 phút, 5xx > 5 % trong 5 phút, `notification_outbox_oldest_overdue_seconds` > 300, `petcare_job_runs_total{outcome="failed"}` tăng, `hikaricp_connections_pending` > 0 trong 5 phút.
+8. **Phiên bản ảnh:** đã ghim tag (`*_IMAGE_TAG` trong compose). Nâng Grafana thì mở lại dashboard xem panel còn hiển thị đúng.

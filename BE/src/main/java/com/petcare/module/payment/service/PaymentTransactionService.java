@@ -37,6 +37,26 @@ public class PaymentTransactionService implements PaymentTransactionApi {
         return transactions.existsSucceeded(onlineOrderId);
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean hasPendingForOnlineOrder(Long onlineOrderId) {
+        require(onlineOrderId);
+        return transactions.existsPending(onlineOrderId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void markSucceeded(String transactionCode, String gatewayTxnId, Instant paidAt) {
+        if (transactionCode == null || paidAt == null) {
+            throw new IllegalArgumentException("transactionCode và paidAt là bắt buộc");
+        }
+        int rows = transactions.markSucceeded(transactionCode, gatewayTxnId, paidAt.truncatedTo(ChronoUnit.MICROS));
+        if (rows != 1) {
+            throw new IllegalStateException("Giao dịch " + transactionCode + " không còn PENDING (trúng " + rows
+                    + " dòng) dù đã đọc dưới khóa đơn");
+        }
+    }
+
     private static void require(Long onlineOrderId) {
         if (onlineOrderId == null) {
             throw new IllegalArgumentException("onlineOrderId is required");

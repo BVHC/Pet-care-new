@@ -98,6 +98,12 @@ public class OnlineOrder extends TimestampedEntity {
     @Column(name = "delivery_failure_reason", length = 500)
     private String deliveryFailureReason;
 
+    /** Đơn hàng online#2 (PENDING_PAYMENT → PAID): cổng báo thành công; caller đã kiểm trạng thái và khóa dòng đơn. */
+    public void markPaid(Instant now) {
+        this.status = OnlineOrderStatus.PAID;
+        this.paidAt = now;
+    }
+
     /** Đơn hàng online#5 (PAID → PROCESSING): lễ tân bắt đầu xử lý; caller đã kiểm trạng thái và khóa dòng đơn. */
     public void startProcessing() {
         this.status = OnlineOrderStatus.PROCESSING;

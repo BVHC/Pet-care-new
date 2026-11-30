@@ -248,23 +248,6 @@ class Tier3Be2SchemaIT {
                 () -> insertRow("payment_transactions", txnRow(onlineOrder, "FOO")));
     }
 
-    @Test
-    void reconciliationIsOnePerDayAndItemsHaveAKind() {
-        LocalDate day = LocalDate.of(2000, 1, 1).plusDays(SEQ.incrementAndGet());
-        long recon = insert("payment_reconciliations",
-                "INSERT INTO payment_reconciliations (recon_date, status) VALUES (?, 'RUNNING')", day);
-        assertViolates("23505", "uq_payment_reconciliations_recon_date", () -> jdbc.update(
-                "INSERT INTO payment_reconciliations (recon_date, status) VALUES (?, 'RUNNING')", day));
-        assertViolates("23514", "ck_payment_reconciliations_status", () -> jdbc.update(
-                "INSERT INTO payment_reconciliations (recon_date, status) VALUES (?, 'FOO')", day.plusDays(1)));
-
-        assertThatCode(() -> insert("reconciliation_items",
-                "INSERT INTO reconciliation_items (reconciliation_id, kind, gateway_ref, gateway_amount) VALUES (?, 'MISSING_LOCAL', 'G-9', 1000)",
-                recon)).doesNotThrowAnyException();
-        assertViolates("23514", "ck_reconciliation_items_kind", () -> jdbc.update(
-                "INSERT INTO reconciliation_items (reconciliation_id, kind) VALUES (?, 'FOO')", recon));
-    }
-
     // ================================================================ E. Kho mở rộng (V47)
 
     @Test

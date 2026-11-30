@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -22,7 +21,7 @@ class FakeGatewayClientTest {
 
     private static final Instant NOW = Instant.parse("2026-11-17T03:00:00Z");
     private static final PaymentProperties PROPS = new PaymentProperties("FAKE", "TESTMERCHANT", "fake-secret", null,
-            "http://localhost:5173/checkout/result", null, null);
+            "http://localhost:5173/checkout/result", null);
     private final FakeGatewayClient fake = new FakeGatewayClient(PROPS, Clock.fixed(NOW, ZoneOffset.UTC));
 
     private SessionRequest session() {
@@ -58,7 +57,7 @@ class FakeGatewayClientTest {
     @Test
     void createSessionUsesTheConfiguredBaseUrl() {
         FakeGatewayClient custom = new FakeGatewayClient(new PaymentProperties("FAKE", "M", "s", "http://gw.test/pay",
-                null, null, null), Clock.fixed(NOW, ZoneOffset.UTC));
+                null, null), Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertThat(custom.createSession(session()).redirectUrl()).startsWith("http://gw.test/pay?code=GD-2611-00001");
     }
@@ -87,28 +86,11 @@ class FakeGatewayClientTest {
 
     @Test
     void worksWithoutAnyConfiguredSecretOrMerchantCode() {
-        FakeGatewayClient bare = new FakeGatewayClient(new PaymentProperties("FAKE", null, "", null, null, null, null),
+        FakeGatewayClient bare = new FakeGatewayClient(new PaymentProperties("FAKE", null, "", null, null, null),
                 Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertThat(bare.createSession(session()).redirectUrl()).contains("vnp_TmnCode=FAKEMERCHANT");
         assertThat(bare.verifyCallback(bare.signedCallback("GD-1", 1_000L, GatewayStatus.SUCCEEDED, "N")))
                 .isPresent();
-    }
-
-    @Test
-    void queryAndSettlementAnswerFromMemoryOnly() {
-        assertThat(fake.queryTransaction("GD-9")).isEmpty();
-        assertThat(fake.queryTransaction("GD-9", NOW)).as("bản hai tham số mặc định chuyển về bản một").isEmpty();
-        GatewayTransaction txn = new GatewayTransaction("GD-9", "N9", 50_000L, GatewayStatus.SUCCEEDED);
-        fake.setTransaction(txn);
-        fake.recordSettlement(LocalDate.parse("2026-11-16"), txn);
-
-        assertThat(fake.queryTransaction("GD-9")).contains(txn);
-        assertThat(fake.queryTransaction("GD-9", NOW)).contains(txn);
-        assertThat(fake.fetchSettlementReport(LocalDate.parse("2026-11-16"))).containsExactly(txn);
-        assertThat(fake.fetchSettlementReport(LocalDate.parse("2026-11-17"))).isEmpty();
-
-        fake.reset();
-        assertThat(fake.queryTransaction("GD-9")).isEmpty();
     }
 }

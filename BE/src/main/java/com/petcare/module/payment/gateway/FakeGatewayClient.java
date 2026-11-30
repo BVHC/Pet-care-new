@@ -2,13 +2,9 @@ package com.petcare.module.payment.gateway;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -23,8 +19,6 @@ import com.petcare.module.payment.api.PaymentGatewayClient;
  *   <li>{@link #createSession}: địa chỉ trang giả lập của FE ({@code /payment/mock-gateway?code=&amount=}) kèm các tham số
  *       {@code vnp_*} đã ký; kết quả xác định theo đầu vào (không ngẫu nhiên).</li>
  *   <li>{@link #verifyCallback}: như VNPay. {@link #signedCallback} dựng callback hợp lệ cho test / trang giả lập.</li>
- *   <li>{@link #queryTransaction} và {@link #fetchSettlementReport}: trả từ bộ nhớ, test đặt bằng {@link #setTransaction}
- *       / {@link #recordSettlement}.</li>
  * </ul>
  * Không phải mã sản xuất: bản cài VNPay nằm ở {@link VnpayGatewayClient}.
  */
@@ -38,8 +32,6 @@ public class FakeGatewayClient implements PaymentGatewayClient {
 
     private final PaymentProperties props;
     private final Clock clock;
-    private final Map<String, GatewayTransaction> known = new ConcurrentHashMap<>();
-    private final Map<LocalDate, List<GatewayTransaction>> settlements = new ConcurrentHashMap<>();
 
     public FakeGatewayClient(PaymentProperties props, Clock clock) {
         this.props = props;
@@ -74,17 +66,10 @@ public class FakeGatewayClient implements PaymentGatewayClient {
 
     @Override
     public Optional<GatewayTransaction> verifyCallback(Map<String, String> parameters) {
+        if (parameters == null || !merchantCode().equals(parameters.get("vnp_TmnCode"))) {
+            return Optional.empty();
+        }
         return VnpayProtocol.parseCallback(parameters, secret());
-    }
-
-    @Override
-    public Optional<GatewayTransaction> queryTransaction(String txnCode) {
-        return Optional.ofNullable(known.get(txnCode));
-    }
-
-    @Override
-    public List<GatewayTransaction> fetchSettlementReport(LocalDate date) {
-        return new ArrayList<>(settlements.getOrDefault(date, List.of()));
     }
 
     // ---------------------------------------------------------------- tiện cho test / demo
@@ -101,21 +86,5 @@ public class FakeGatewayClient implements PaymentGatewayClient {
         params.put("vnp_PayDate", VnpayProtocol.formatDate(Instant.now(clock)));
         params.put(VnpayProtocol.SECURE_HASH, VnpayProtocol.sign(params, secret()));
         return params;
-    }
-
-    /** Đặt kết quả mà {@link #queryTransaction} trả cho {@code transaction.txnCode()}. */
-    public void setTransaction(GatewayTransaction transaction) {
-        known.put(transaction.txnCode(), transaction);
-    }
-
-    /** Thêm một giao dịch vào báo cáo đối soát của {@code date}. */
-    public void recordSettlement(LocalDate date, GatewayTransaction transaction) {
-        settlements.computeIfAbsent(date, d -> new java.util.concurrent.CopyOnWriteArrayList<>()).add(transaction);
-    }
-
-    /** Xóa mọi trạng thái trong bộ nhớ. */
-    public void reset() {
-        known.clear();
-        settlements.clear();
     }
 }

@@ -1,13 +1,13 @@
 # Pet Care Online Payment API v1 (tầng 3) — OpenAPI 3.1, sinh từ khai báo; không sửa tay, sửa khai báo rồi sinh lại.
 # Module TG (thanh toán online) · owner BE-2
-# Nguồn: 01 UC63, ST11, ST14; 08-tang3-be2-spec.md §C (BR-TG-06…10; 03 #15 Giao dịch thanh toán online); 05 bổ sung payment_transactions, payment_reconciliations, reconciliation_items
+# Nguồn: 01 UC63, ST11; 08-tang3-be2-spec.md §C (BR-TG-06…09; 03 #15 Giao dịch thanh toán online); 05 bổ sung payment_transactions
 # Truy vết: CONFIRMED = có trong docs · ASSUMPTION (A#) · TBD (Q#) — xem file .md cùng tên.
 
 openapi: "3.1.0"
 info:
   title: "Pet Care Online Payment API v1 (tầng 3)"
   version: "1.0.0"
-  description: "Module TG (thanh toán online) · owner BE-2. Nguồn: 01 UC63, ST11, ST14; 08-tang3-be2-spec.md §C (BR-TG-06…10; 03 #15 Giao dịch thanh toán online); 05 bổ sung payment_transactions, payment_reconciliations, reconciliation_items. Chi tiết và truy vết: ../payment-v1.md"
+  description: "Module TG (thanh toán online) · owner BE-2. Nguồn: 01 UC63, ST11; 08-tang3-be2-spec.md §C (BR-TG-06…09; 03 #15 Giao dịch thanh toán online); 05 bổ sung payment_transactions. Chi tiết và truy vết: ../payment-v1.md"
 servers:
   - url: "/api"
     description: "Mọi path bên dưới nằm sau tiền tố /api"
@@ -16,8 +16,6 @@ tags:
     description: "Thanh toán đơn online của tôi (UC63)"
   - name: "Gateway callback"
     description: "Kết quả do cổng thanh toán gọi về (S02)"
-  - name: Reconciliation
-    description: "Đối soát cổng (ST14)"
 paths:
   "/me/online-orders/{onlineOrderId}/pay":
     post:
@@ -102,182 +100,66 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
   "/public/payment-gateway/callback":
-    post:
+    get:
       tags: ["Gateway callback"]
       summary: "Nhận kết quả thanh toán từ cổng"
-      description: "UC63 · BR-TG-07, 08, 09. Actor: S02. Quyền: Public, kiểm chữ ký. Chuyển trạng thái: PENDING → SUCCEEDED / FAILED (Giao dịch#2, #3). Idempotent theo mã tham chiếu: gọi lại cùng kết quả vẫn 200 và không đổi gì. Số tiền lệch → `FAILED` + mục đối soát (BR-TG-08)."
-      operationId: paymentGatewayCallback
+      description: "UC63 · BR-TG-07, 08, 09. Actor: S02. Quyền: Public, kiểm chữ ký. Chuyển trạng thái: PENDING → SUCCEEDED / FAILED (Giao dịch#2, #3). IPN của VNPay: luôn HTTP 200 với `{RspCode, Message}` (không bọc envelope, không có lỗi 4xx). Idempotent theo mã tham chiếu: gọi lại sau khi đã ghi trả `02` và không đổi gì. Số tiền lệch → `FAILED`, `04` (BR-TG-08). Lỗi giữa chừng → rollback, `99`, VNPay gọi lại."
+      operationId: receivePaymentGatewayCallback
       security: []
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              $ref: "#/components/schemas/GatewayCallbackRequest"
-      responses:
-        "200":
-          description: OK
-          content:
-            "application/json":
-              schema:
-                type: object
-                required: [data, message, code]
-                properties:
-                  data:
-                    $ref: "#/components/schemas/CallbackAck"
-                  message:
-                    type: string
-                  code:
-                    type: integer
-                    description: "HTTP status của kết quả, ví dụ 200, 201"
-        "400":
-          description: "`BR-TG-07` chữ ký không hợp lệ · mã tham chiếu không tồn tại (không ghi gì ngoài log)"
-          content:
-            "application/json":
-              schema:
-                $ref: "#/components/schemas/Error"
-  "/payment-reconciliations":
-    get:
-      tags: [Reconciliation]
-      summary: "Danh sách phiên đối soát"
-      description: "ST14 · BR-TG-10. Actor: A04. Quyền: Chỉ SUPER_MANAGER. Chuyển trạng thái: —. Mới nhất trước (`reconDate` giảm dần)."
-      operationId: listPaymentReconciliations
-      security:
-        - bearerAuth: []
       parameters:
-        - name: status
+        - name: vnp_TmnCode
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "Mã website, phải bằng PAYMENT_MERCHANT_CODE"
+        - name: vnp_TxnRef
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "Mã tham chiếu giao dịch của hệ thống (`code`)"
+        - name: vnp_Amount
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "Số tiền × 100"
+        - name: vnp_ResponseCode
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: vnp_TransactionStatus
           in: query
           required: false
           schema:
             type: string
-            enum: [RUNNING, MATCHED, MISMATCHED, FAILED]
-        - $ref: "#/components/parameters/Page"
-        - $ref: "#/components/parameters/Size"
-      responses:
-        "200":
-          description: OK
-          content:
-            "application/json":
-              schema:
-                type: object
-                required: [data, message, code]
-                properties:
-                  data:
-                    allOf:
-                      - $ref: "#/components/schemas/PageMeta"
-                      - type: object
-                        required: [content]
-                        properties:
-                          content:
-                            type: array
-                            items:
-                              $ref: "#/components/schemas/ReconciliationSummary"
-                  message:
-                    type: string
-                  code:
-                    type: integer
-                    description: "HTTP status của kết quả, ví dụ 200, 201"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-  "/payment-reconciliations/{reconciliationId}/items":
-    get:
-      tags: [Reconciliation]
-      summary: "Các mục lệch của một phiên đối soát"
-      description: "ST14 · BR-TG-10. Actor: A04. Quyền: Chỉ SUPER_MANAGER. Chuyển trạng thái: —."
-      operationId: listReconciliationItems
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: "#/components/parameters/ReconciliationId"
-        - name: resolved
+        - name: vnp_TransactionNo
           in: query
           required: false
           schema:
-            type: boolean
-        - $ref: "#/components/parameters/Page"
-        - $ref: "#/components/parameters/Size"
+            type: string
+          description: "Mã giao dịch phía VNPay"
+        - name: vnp_PayDate
+          in: query
+          required: false
+          schema:
+            type: string
+          description: "yyyyMMddHHmmss giờ Việt Nam"
+        - name: vnp_SecureHash
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "HMAC-SHA512 trên mọi tham số `vnp_*` còn lại"
       responses:
         "200":
           description: OK
           content:
             "application/json":
               schema:
-                type: object
-                required: [data, message, code]
-                properties:
-                  data:
-                    allOf:
-                      - $ref: "#/components/schemas/PageMeta"
-                      - type: object
-                        required: [content]
-                        properties:
-                          content:
-                            type: array
-                            items:
-                              $ref: "#/components/schemas/ReconciliationItem"
-                  message:
-                    type: string
-                  code:
-                    type: integer
-                    description: "HTTP status của kết quả, ví dụ 200, 201"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-  "/payment-reconciliation-items/{itemId}/resolve":
-    post:
-      tags: [Reconciliation]
-      summary: "Ghi chú đã xử lý mục lệch"
-      description: "ST14 · BR-TG-10. Actor: A04. Quyền: Chỉ SUPER_MANAGER. Chuyển trạng thái: —. Chỉ ghi chú; không sửa giao dịch hay đơn (BR-TG-10)."
-      operationId: resolveReconciliationItem
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: "#/components/parameters/ItemId"
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              $ref: "#/components/schemas/ResolveItemRequest"
-      responses:
-        "200":
-          description: OK
-          content:
-            "application/json":
-              schema:
-                type: object
-                required: [data, message, code]
-                properties:
-                  data:
-                    $ref: "#/components/schemas/ReconciliationItem"
-                  message:
-                    type: string
-                  code:
-                    type: integer
-                    description: "HTTP status của kết quả, ví dụ 200, 201"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          description: "Mục đã được xử lý"
-          content:
-            "application/json":
-              schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/VnpayIpnAck"
 components:
   securitySchemes:
     bearerAuth:
@@ -285,24 +167,6 @@ components:
       scheme: bearer
       description: "Access token trả về từ POST /auth/login, gắn với một phiên (sessions). Phiên bị hủy thì token hết hiệu lực ngay (BR-TK-11, 13, 14)."
   parameters:
-    Page:
-      name: page
-      in: query
-      required: false
-      schema:
-        type: integer
-        minimum: 0
-        default: 0
-      description: "Số trang, bắt đầu từ 0"
-    Size:
-      name: size
-      in: query
-      required: false
-      schema:
-        type: integer
-        minimum: 1
-        maximum: 100
-        default: 20
     OnlineOrderId:
       name: onlineOrderId
       in: path
@@ -312,20 +176,6 @@ components:
         format: int64
     TransactionId:
       name: transactionId
-      in: path
-      required: true
-      schema:
-        type: integer
-        format: int64
-    ReconciliationId:
-      name: reconciliationId
-      in: path
-      required: true
-      schema:
-        type: integer
-        format: int64
-    ItemId:
-      name: itemId
       in: path
       required: true
       schema:
@@ -354,19 +204,6 @@ components:
           format: date-time
         traceId:
           type: string
-    PageMeta:
-      type: object
-      required: [page, size, totalElements, totalPages]
-      properties:
-        page:
-          type: integer
-        size:
-          type: integer
-        totalElements:
-          type: integer
-          format: int64
-        totalPages:
-          type: integer
     PaymentTransactionStatus:
       type: string
       enum: [PENDING, SUCCEEDED, FAILED, EXPIRED, CANCELLED]
@@ -419,102 +256,16 @@ components:
           format: date-time
         failureReason:
           type: [string, "null"]
-    GatewayCallbackRequest:
+    VnpayIpnAck:
       type: object
-      required: [transactionCode, status, amount, signature]
+      required: [RspCode, Message]
       properties:
-        transactionCode:
+        RspCode:
           type: string
-          description: "Mã tham chiếu hệ thống đã gửi cổng"
-        gatewayTxnId:
-          type: [string, "null"]
-          description: "Mã giao dịch của cổng"
-        status:
+          description: "00 đã ghi nhận · 01 không thấy giao dịch · 02 đã xử lý trước đó · 04 sai số tiền · 97 sai chữ ký · 99 lỗi khác (VNPay gọi lại)"
+        Message:
           type: string
-          description: "Mã trạng thái nguyên văn của cổng"
-        amount:
-          type: integer
-          format: int64
-          minimum: 0
-          description: VND
-        signature:
-          type: string
-          description: "Chữ ký của cổng, kiểm trước khi xử lý (BR-TG-07)"
-        payload:
-          type: [object, "null"]
-          additionalProperties: true
-          description: "Các trường còn lại của cổng, nguyên văn"
-    CallbackAck:
-      type: object
-      required: [received]
-      properties:
-        received:
-          type: boolean
-    ReconciliationStatus:
-      type: string
-      enum: [RUNNING, MATCHED, MISMATCHED, FAILED]
-    ReconciliationSummary:
-      type: object
-      required: [reconciliationId, reconDate, status, txnCount, mismatchCount]
-      properties:
-        reconciliationId:
-          type: integer
-          format: int64
-        reconDate:
-          type: string
-          format: date
-        status:
-          $ref: "#/components/schemas/ReconciliationStatus"
-        txnCount:
-          type: integer
-          format: int32
-        mismatchCount:
-          type: integer
-          format: int32
-        finishedAt:
-          type: [string, "null"]
-          format: date-time
-    ReconciliationItemKind:
-      type: string
-      enum: [MISSING_LOCAL, MISSING_GATEWAY, AMOUNT_DIFF, STATUS_DIFF]
-    ReconciliationItem:
-      type: object
-      required: [itemId, kind, resolved]
-      properties:
-        itemId:
-          type: integer
-          format: int64
-        kind:
-          $ref: "#/components/schemas/ReconciliationItemKind"
-        transactionId:
-          type: [integer, "null"]
-          format: int64
-        gatewayRef:
-          type: [string, "null"]
-        ourAmount:
-          type: [integer, "null"]
-          format: int64
-          minimum: 0
-          description: VND
-        gatewayAmount:
-          type: [integer, "null"]
-          format: int64
-          minimum: 0
-          description: VND
-        resolved:
-          type: boolean
-        resolvedNote:
-          type: [string, "null"]
-        resolvedAt:
-          type: [string, "null"]
-          format: date-time
-    ResolveItemRequest:
-      type: object
-      required: [note]
-      properties:
-        note:
-          type: string
-          maxLength: 300
+          description: "Mô tả ngắn"
   responses:
     BadRequest:
       description: "VALIDATION_FAILED / MALFORMED_REQUEST: dữ liệu không hợp lệ · BUSINESS_RULE_VIOLATION: vi phạm rule, message kết thúc bằng mã rule \"(BR-…)\"."

@@ -150,6 +150,18 @@ class OnlineOrderPaymentExpiryServiceTest {
     }
 
     @Test
+    void anOrderWithAPendingTransactionWaitsForST11() {
+        OnlineOrder order = order(OnlineOrderStatus.PENDING_PAYMENT, DUE);
+        when(payments.hasPendingForOnlineOrder(ONLINE_ID)).thenReturn(true);
+
+        assertThat(service.expire(ONLINE_ID)).isEqualTo(Result.SKIPPED);
+
+        assertThat(order.getStatus()).isEqualTo(OnlineOrderStatus.PENDING_PAYMENT);
+        verifyNoInteractions(sales, stock, notices);
+        verify(payments, never()).cancelPendingForOnlineOrder(anyLong());
+    }
+
+    @Test
     void aFailureInAnyStepPropagatesSoTheWholeOrderRollsBack() {
         order(OnlineOrderStatus.PENDING_PAYMENT, DUE);
         doThrow(new IllegalStateException("kho")).when(stock).release(any());

@@ -1,6 +1,9 @@
-"""Sinh monitoring/grafana/dashboards/petcare-overview.json (docs/adr/0155). Chạy lại khi đổi panel.
+"""Sinh monitoring/grafana/dashboards/petcare-overview.json: dashboard duy nhất "Pet Care · Hệ thống BE" (docs/adr/0155, 0160).
 
-Từ gốc repo: python monitoring/grafana/tools/build_overview.py monitoring/grafana/dashboards/petcare-overview.json
+Chỉ dùng số liệu mà BE xuất ở /actuator/prometheus (không exporter): HTTP, JVM, CPU, pool DB HikariCP, lệnh Redis
+(Lettuce), rate limit, outbox ST20, job định kỳ. Meter nghiệp vụ / AI vẫn có trong BE nhưng không vẽ (ADR-0160).
+Chạy lại khi đổi panel, từ gốc repo:
+    python monitoring/grafana/tools/build_overview.py monitoring/grafana/dashboards/petcare-overview.json
 """
 import json
 import sys
@@ -62,7 +65,7 @@ def series(title, x, w, targets, unit="short", description="", h=8, stack=False,
     return {"type": "timeseries", "title": title, "description": description, "id": _id(), "datasource": DS,
             "gridPos": {"h": h, "w": w, "x": x, "y": y}, "targets": refs(targets),
             "fieldConfig": {"defaults": {"unit": unit, "custom": custom}, "overrides": []},
-            "options": {"legend": {"displayMode": "table", "placement": "right", "calcs": ["lastNotNull", "max"]},
+            "options": {"legend": {"displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"]},
                         "tooltip": {"mode": "multi", "sort": "desc"}}}
 
 
@@ -82,35 +85,53 @@ def advance(h):
     y += h
 
 
-RED = [{"color": "green", "value": None}, {"color": "orange", "value": 1}, {"color": "red", "value": 5}]
+def avg(metric, by=""):
+    """Trung bình theo thời gian của một Timer: rate(sum) / rate(count), tránh chia cho 0."""
+    group = f" by ({by})" if by else ""
+    return (f"sum{group} (rate({metric}_sum{{{APP}}}[5m])) / "
+            f"clamp_min(sum{group} (rate({metric}_count{{{APP}}}[5m])), 1e-9)")
 
-# --- Tổng quan -------------------------------------------------------------------------------------------------------
-row("Tổng quan")
+
+RED = [{"color": "green", "value": None}, {"color": "orange", "value": 1}, {"color": "red", "value": 5}]
+PCT = [{"color": "green", "value": None}, {"color": "orange", "value": 75}, {"color": "red", "value": 90}]
+
+# --- Trạng thái ------------------------------------------------------------------------------------------------------
+row("Trạng thái")
 panels += [
-    stat("Backend", 0, 3, [target('max(up{job="petcare-api"})', instant=True)],
-         description="1 = Prometheus đọc được /actuator/prometheus của BE.",
+    stat("Backend", 0, 2, [target('max(up{job="petcare-api"})', instant=True)],
+         description="1 = Prometheus đọc được /actuator/prometheus của BE (cổng 9091 trong mạng docker).",
          thresholds=[{"color": "red", "value": None}, {"color": "green", "value": 1}],
          mappings=[{"type": "value", "options": {"0": {"text": "DOWN"}, "1": {"text": "UP"}}}]),
-    stat("Request / giây", 3, 4, [target(f"sum(rate(http_server_requests_seconds_count{{{HTTP}}}[5m]))")],
+    stat("Thời gian chạy", 2, 2, [target(f"max(process_uptime_seconds{{{APP}}})", instant=True)], unit="s",
+         decimals=0, description="Từ lần BE khởi động gần nhất."),
+    stat("Request / giây", 4, 3, [target(f"sum(rate(http_server_requests_seconds_count{{{HTTP}}}[5m]))")],
          unit="reqps", decimals=2),
-    stat("Tỷ lệ lỗi 5xx", 7, 4, [target(
-        f'100 * sum(rate(http_server_requests_seconds_count{{{HTTP}, status=~"5.."}}[5m])) '
+    stat("Lỗi 5xx", 7, 2, [target(
+        f'100 * (sum(rate(http_server_requests_seconds_count{{{HTTP}, status=~"5.."}}[5m])) or vector(0)) '
         f"/ clamp_min(sum(rate(http_server_requests_seconds_count{{{HTTP}}}[5m])), 1e-9)")],
          unit="percent", decimals=2, thresholds=RED),
-    stat("Độ trễ p95", 11, 4, [target(
+    stat("Độ trễ p95", 9, 3, [target(
         f"histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{{{HTTP}}}[5m])))")],
          unit="s", decimals=3,
          thresholds=[{"color": "green", "value": None}, {"color": "orange", "value": 0.5},
                      {"color": "red", "value": 2}]),
-    stat("Heap JVM", 15, 3, [target(
+    stat("CPU BE", 12, 2, [target(f"100 * max(process_cpu_usage{{{APP}}})")], unit="percent", decimals=0,
+         thresholds=PCT, description="CPU của tiến trình JVM so với số CPU container được cấp."),
+    stat("Heap JVM", 14, 2, [target(
         f'100 * sum(jvm_memory_used_bytes{{{APP}, area="heap"}}) / sum(jvm_memory_max_bytes{{{APP}, area="heap"}} > 0)')],
-         unit="percent", decimals=0,
-         thresholds=[{"color": "green", "value": None}, {"color": "orange", "value": 75}, {"color": "red", "value": 90}]),
-    stat("Kết nối DB đang dùng", 18, 3, [target(f"sum(hikaricp_connections_active{{{APP}}})")],
-         description="HikariCP: kết nối đang mượn / tổng pool ở dashboard Spring Boot."),
-    stat("Job lỗi (24 giờ)", 21, 3, [target(
+         unit="percent", decimals=0, thresholds=PCT),
+    stat("Kết nối DB dùng / tối đa", 16, 3, [
+        target(f"sum(hikaricp_connections_active{{{APP}}})", "đang dùng"),
+        target(f"sum(hikaricp_connections_max{{{APP}}})", "tối đa")],
+         decimals=0, description="Pool HikariCP của BE (kết nối tới Postgres)."),
+    stat("Job lỗi (24 giờ)", 19, 2, [target(
         'sum(increase(petcare_job_runs_total{outcome="failed"}[24h])) or vector(0)', instant=True)],
          decimals=0, thresholds=RED, description="Lượt chạy job rơi vào nhánh <NAME>_FAILED ngoài cùng."),
+    stat("Redis mất kết nối (24 giờ)", 21, 3, [target(
+        f"sum(increase(petcare_ratelimit_unavailable_total{{{APP}}}[24h])) or vector(0)", instant=True)],
+         decimals=0, thresholds=RED,
+         description="Số lần rate limit mở circuit fail-open vì Redis lỗi (ADR-0100): trong 10 s đó login / "
+                     "register không bị giới hạn."),
 ]
 advance(4)
 
@@ -127,6 +148,99 @@ panels += [
         f'sum by (method, uri, status) (rate(http_server_requests_seconds_count{{{HTTP}, status=~"[45].."}}[5m])) > 0',
         "{{status}} {{method}} {{uri}}")], unit="reqps",
            description="429 là rate limit; 409 / 400 là lỗi nghiệp vụ bình thường, 5xx mới đáng lo."),
+]
+advance(8)
+
+# --- JVM -------------------------------------------------------------------------------------------------------------
+row("JVM")
+panels += [
+    series("Heap", 0, 8, [
+        target(f'sum(jvm_memory_used_bytes{{{APP}, area="heap"}})', "đang dùng"),
+        target(f'sum(jvm_memory_committed_bytes{{{APP}, area="heap"}})', "đã cấp"),
+        target(f'sum(jvm_memory_max_bytes{{{APP}, area="heap"}} > 0)', "tối đa")], unit="bytes",
+           description="Tối đa = 60 % mem_limit của container backend (BACKEND_JAVA_OPTS)."),
+    series("Non-heap theo vùng", 8, 8, [target(
+        f'sum by (id) (jvm_memory_used_bytes{{{APP}, area="nonheap"}})', "{{id}}")], unit="bytes", stack=True),
+    series("Thời gian dừng GC (giây / giây)", 16, 8, [target(
+        f"sum by (gc) (rate(jvm_gc_pause_seconds_sum{{{APP}}}[5m]))", "{{gc}}")], unit="s",
+           description="0,01 = JVM dừng 1 % thời gian để dọn bộ nhớ."),
+]
+advance(8)
+panels += [
+    series("Số lần GC / phút", 0, 8, [target(
+        f"sum by (gc, action) (rate(jvm_gc_pause_seconds_count{{{APP}}}[5m])) * 60", "{{gc}} · {{action}}")],
+           bars=True, h=7),
+    series("Thread", 8, 8, [
+        target(f"max(jvm_threads_live_threads{{{APP}}})", "đang sống"),
+        target(f"sum by (state) (jvm_threads_states_threads{{{APP}}})", "{{state}}")], h=7),
+    series("Bộ nhớ direct / mapped", 16, 8, [target(
+        f"sum by (id) (jvm_buffer_memory_used_bytes{{{APP}}})", "{{id}}")], unit="bytes", h=7),
+]
+advance(7)
+
+# --- CPU và tiến trình ------------------------------------------------------------------------------------------------
+row("CPU và tiến trình")
+panels += [
+    series("CPU", 0, 8, [
+        target(f"100 * max(process_cpu_usage{{{APP}}})", "tiến trình BE"),
+        target(f"100 * max(system_cpu_usage{{{APP}}})", "toàn container")], unit="percent"),
+    series("Load 1 phút / số CPU", 8, 8, [
+        target(f"max(system_load_average_1m{{{APP}}})", "load 1 phút"),
+        target(f"max(system_cpu_count{{{APP}}})", "số CPU")]),
+    series("Log warn / error mỗi phút", 16, 8, [target(
+        f'sum by (level) (rate(logback_events_total{{{APP}, level=~"warn|error"}}[5m])) * 60', "{{level}}")],
+           bars=True, stack=True),
+]
+advance(8)
+panels += [
+    series("Thread executor đang chạy", 0, 12, [target(
+        f"sum by (name) (executor_active_threads{{{APP}}})", "{{name}}")], h=7,
+           description="taskScheduler: job @Scheduled (4 thread); mailKickExecutor: gửi OTP ngay sau commit (ADR-0154)."),
+    series("File đang mở", 12, 12, [target(f"max(process_files_open_files{{{APP}}})", "file / socket")], h=7),
+]
+advance(7)
+
+# --- Postgres (qua pool HikariCP) -------------------------------------------------------------------------------------
+row("Postgres (qua pool HikariCP của BE)")
+panels += [
+    series("Kết nối trong pool", 0, 8, [
+        target(f"sum(hikaricp_connections_active{{{APP}}})", "đang dùng"),
+        target(f"sum(hikaricp_connections_idle{{{APP}}})", "rảnh"),
+        target(f"sum(hikaricp_connections_pending{{{APP}}})", "đang chờ"),
+        target(f"sum(hikaricp_connections_max{{{APP}}})", "tối đa")],
+           description="'đang chờ' > 0 kéo dài là pool đầy: request phải đợi kết nối."),
+    series("Thời gian lấy kết nối", 8, 8, [
+        target(avg("hikaricp_connections_acquire_seconds"), "trung bình"),
+        target(f"max(hikaricp_connections_acquire_seconds_max{{{APP}}})", "max")], unit="s"),
+    series("Thời gian giữ kết nối", 16, 8, [
+        target(avg("hikaricp_connections_usage_seconds"), "trung bình"),
+        target(f"max(hikaricp_connections_usage_seconds_max{{{APP}}})", "max")], unit="s",
+           description="Gần bằng thời gian một transaction; dài bất thường là có truy vấn chậm hoặc chờ khóa."),
+]
+advance(8)
+panels += [
+    series("Timeout lấy kết nối / giờ", 0, 8, [target(
+        f"sum(increase(hikaricp_connections_timeout_total{{{APP}}}[1h]))", "timeout")], bars=True, h=8,
+           description="Request không lấy được kết nối trong connectionTimeout: thường thành 500."),
+    series("Repository chậm nhất (top 10, thời gian trung bình)", 8, 16, [target(
+        f"topk(10, {avg('spring_data_repository_invocations_seconds', 'repository, method')})",
+        "{{repository}}.{{method}}")], unit="s", h=8),
+]
+advance(8)
+
+# --- Redis (qua Lettuce) ----------------------------------------------------------------------------------------------
+row("Redis (qua Lettuce của BE) và rate limit")
+panels += [
+    series("Lệnh / giây theo lệnh", 0, 8, [target(
+        f"sum by (command) (rate(lettuce_command_completion_seconds_count{{{APP}}}[5m]))", "{{command}}")],
+           unit="ops", stack=True, description="EVALSHA / EVAL: script rate limit (ADR-0100); INFO: health check."),
+    series("Độ trễ lệnh", 8, 8, [
+        target(avg("lettuce_command_completion_seconds", "command"), "tb {{command}}"),
+        target(f"max by (command) (lettuce_command_completion_seconds_max{{{APP}}})", "max {{command}}")],
+           unit="s"),
+    series("Request bị chặn 429 / phút", 16, 8, [target(
+        f"sum by (group, window) (rate(petcare_ratelimit_rejected_total{{{APP}}}[5m])) * 60",
+        "{{group}} · {{window}}")], description="RateLimitFilter (docs/adr/0100, 0110)."),
 ]
 advance(8)
 
@@ -169,70 +283,24 @@ panels += [
 ]
 advance(10)
 
-# --- Rate limit + AI -------------------------------------------------------------------------------------------------
-row("Rate limit và AI")
-panels += [
-    series("Request bị chặn 429 / phút", 0, 8, [target(
-        f"sum by (group, window) (rate(petcare_ratelimit_rejected_total{{{APP}}}[5m])) * 60", "{{group}} · {{window}}")],
-           description="RateLimitFilter (docs/adr/0100, 0110)."),
-    stat("Redis rate limit mất kết nối (24 giờ)", 8, 4, [target(
-        f"sum(increase(petcare_ratelimit_unavailable_total{{{APP}}}[24h])) or vector(0)", instant=True)],
-         decimals=0, thresholds=RED, h=8,
-         description="Mỗi lần mở circuit fail-open: trong 10 s đó login / register không bị giới hạn."),
-    series("Chatbot theo kết quả / giờ", 12, 6, [target(
-        f"sum by (result) (increase(ai_chat_result_total{{{APP}}}[1h]))", "{{result}}")], bars=True),
-    series("Đồng bộ bài viết AI / giờ", 18, 6, [target(
-        f"sum by (outcome) (increase(ai_article_sync_total{{{APP}}}[1h]))", "{{outcome}}")], bars=True),
-]
-advance(8)
-
-# --- Nghiệp vụ -------------------------------------------------------------------------------------------------------
-row("Nghiệp vụ theo chi nhánh (đếm từ lúc BE khởi động; tăng sau commit)")
-panels += [
-    stat("Doanh thu trong khoảng đang xem", 0, 6, [target(
-        f"sum(increase(petcare_order_paid_amount_total{{{APP}}}[$__range])) or vector(0)", instant=True)],
-         unit="currencyVND", decimals=0, h=6,
-         description="Tổng Order PAID tại quầy (Order#8). Số chính xác lấy ở báo cáo BC; đây là số liệu vận hành."),
-    stat("Order đã thu trong khoảng đang xem", 6, 6, [target(
-        f"sum(increase(petcare_order_paid_total{{{APP}}}[$__range])) or vector(0)", instant=True)], decimals=0, h=6),
-    stat("Lượt khám / dịch vụ hoàn tất", 12, 6, [target(
-        f"sum(increase(petcare_visit_completed_total{{{APP}}}[$__range])) or vector(0)", instant=True)],
-         decimals=0, h=6),
-    stat("Lịch hẹn mới", 18, 6, [target(
-        f"sum(increase(petcare_appointment_booked_total{{{APP}}}[$__range])) or vector(0)", instant=True)],
-         decimals=0, h=6),
-]
-advance(6)
-panels += [
-    series("Lịch hẹn đặt / giờ", 0, 8, [target(
-        f"sum by (branch, channel) (increase(petcare_appointment_booked_total{{{APP}}}[1h]))",
-        "CN {{branch}} · {{channel}}")], bars=True),
-    series("Tiếp nhận / giờ", 8, 8, [target(
-        f"sum by (branch, kind) (increase(petcare_visit_checked_in_total{{{APP}}}[1h]))", "CN {{branch}} · {{kind}}")],
-           bars=True),
-    series("Doanh thu / giờ", 16, 8, [target(
-        f"sum by (branch, source) (increase(petcare_order_paid_amount_total{{{APP}}}[1h]))",
-        "CN {{branch}} · {{source}}")], unit="currencyVND", bars=True, stack=True),
-]
-advance(8)
-
 dashboard = {
     "id": None,
     "uid": "petcare-overview",
-    "title": "Pet Care · Tổng quan",
-    "description": "Dashboard tự vẽ của Pet Care (docs/adr/0155). Sinh từ monitoring/grafana/tools/build_overview.py; sửa script rồi sinh lại.",
+    "title": "Pet Care · Hệ thống BE",
+    "description": "Dashboard duy nhất của Pet Care (docs/adr/0160): chỉ số liệu hệ thống của BE. "
+                   "Sinh từ monitoring/grafana/tools/build_overview.py; sửa script rồi sinh lại.",
     "tags": ["petcare"],
     "timezone": "Asia/Ho_Chi_Minh",
     "editable": False,
     "graphTooltip": 1,
     "refresh": "30s",
     "schemaVersion": 39,
-    "version": 1,
+    "version": 2,
     "time": {"from": "now-6h", "to": "now"},
     "timepicker": {},
     "templating": {"list": []},
     "annotations": {"list": []},
-    "links": [{"title": "Dashboard khác", "type": "dashboards", "tags": ["petcare"], "asDropdown": True}],
+    "links": [],
     "panels": panels,
 }
 DST.write_text(json.dumps(dashboard, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")

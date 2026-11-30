@@ -9,7 +9,7 @@ class PaymentPropertiesTest {
 
     @Test
     void toStringMasksTheSecret() {
-        String text = new PaymentProperties("VNPAY", "TESTCODE", "SUPER-SECRET-VALUE", "https://pay", "http://ret", null,
+        String text = new PaymentProperties("VNPAY", "TESTCODE", "SUPER-SECRET-VALUE", "https://pay", "http://ret",
                 null).toString();
 
         assertThat(text).doesNotContain("SUPER-SECRET-VALUE").contains("secret=<masked>").contains("TESTCODE");
@@ -17,9 +17,9 @@ class PaymentPropertiesTest {
 
     @Test
     void toStringShowsUnsetForABlankSecret() {
-        assertThat(new PaymentProperties("FAKE", null, "", null, null, null, null).toString())
+        assertThat(new PaymentProperties("FAKE", null, "", null, null, null).toString())
                 .contains("secret=<unset>");
-        assertThat(new PaymentProperties("FAKE", null, null, null, null, null, null).toString())
+        assertThat(new PaymentProperties("FAKE", null, null, null, null, null).toString())
                 .contains("secret=<unset>");
     }
 }

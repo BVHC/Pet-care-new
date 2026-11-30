@@ -59,9 +59,9 @@ class OnlineOrderPaymentExpiryIT extends OnlineOrderJobItSupport {
     // ================================================================ đường chính
 
     @Test
-    void aDueOrderIsCancelledWithItsOrderTransactionReservationAndNotice() {
+    void aDueOrderIsCancelledWithItsOrderReservationAndNotice() {
         Placed due = place(a, 2);
-        long txn = transaction(due.id(), "PENDING", START);
+        long txn = transaction(due.id(), "EXPIRED", START); // ST11 đã đóng lần thử trước (docs/adr/0161 D4)
         clock.set(START.plusSeconds(2 * 3600));
         Placed later = place(b, 3);
         clock.set(RUN);
@@ -78,7 +78,7 @@ class OnlineOrderPaymentExpiryIT extends OnlineOrderJobItSupport {
         assertThat(sales.get("cancelled_by")).isNull();
         assertThat(((Timestamp) sales.get("cancelled_at")).toInstant()).isEqualTo(RUN);
         assertThat(reservationStatus(due.id())).isEqualTo("RELEASED");
-        assertThat(transactionStatus(txn)).isEqualTo("CANCELLED");
+        assertThat(transactionStatus(txn)).as("giao dịch FINAL giữ nguyên").isEqualTo("EXPIRED");
         assertThat(notices(a.accountId(), "ONLINE_ORDER_CANCELLED_APP")).isEqualTo(1);
         assertThat(emails(accountEmail(a), "ONLINE_ORDER_CANCELLED")).isEqualTo(1);
         Map<String, Object> notice = jdbc.queryForMap("SELECT payload::text AS payload FROM notification_outbox "
@@ -89,6 +89,28 @@ class OnlineOrderPaymentExpiryIT extends OnlineOrderJobItSupport {
         assertThat(salesStatus(later.orderId())).isEqualTo("PENDING");
         assertThat(reservationStatus(later.id())).isEqualTo("HELD");
         assertThat(notices(b.accountId(), "ONLINE_ORDER_CANCELLED")).isZero();
+    }
+
+    @Test
+    void aDueOrderWithAStillPendingTransactionWaitsForST11ThenIsCancelledOnceItExpires() {
+        Placed due = place(a, 2);
+        long txn = transaction(due.id(), "PENDING", START);
+        clock.set(RUN);
+
+        job.run();
+
+        assertThat(onlineStatus(due.id())).as("chờ IPN / ST11 đóng giao dịch (docs/adr/0161 D4)").isEqualTo("PENDING_PAYMENT");
+        assertThat(salesStatus(due.orderId())).isEqualTo("PENDING");
+        assertThat(reservationStatus(due.id())).isEqualTo("HELD");
+        assertThat(transactionStatus(txn)).isEqualTo("PENDING");
+        assertThat(notices(a.accountId(), "ONLINE_ORDER_CANCELLED")).isZero();
+
+        jdbc.update("UPDATE payment_transactions SET status = 'EXPIRED' WHERE id = ?", txn); // như ST11
+        job.run();
+
+        assertThat(onlineStatus(due.id())).isEqualTo("CANCELLED");
+        assertThat(reservationStatus(due.id())).isEqualTo("RELEASED");
+        assertThat(transactionStatus(txn)).isEqualTo("EXPIRED");
     }
 
     @Test
@@ -229,7 +251,7 @@ class OnlineOrderPaymentExpiryIT extends OnlineOrderJobItSupport {
     void aFailingOrderRollsBackAloneAndDoesNotStopTheBatchThenRetriesNextRun() {
         Placed broken = place(a, 2);
         Placed fine = place(b, 2);
-        long txn = transaction(broken.id(), "PENDING", START);
+        long txn = transaction(broken.id(), "FAILED", START);
         failUpdatesOf(broken.id());
         clock.set(RUN);
 
@@ -238,7 +260,7 @@ class OnlineOrderPaymentExpiryIT extends OnlineOrderJobItSupport {
         assertThat(onlineStatus(fine.id())).as("đơn còn lại vẫn được xử lý").isEqualTo("CANCELLED");
         assertThat(onlineStatus(broken.id())).isEqualTo("PENDING_PAYMENT");
         assertThat(salesStatus(broken.orderId())).as("Order rollback cùng đơn").isEqualTo("PENDING");
-        assertThat(transactionStatus(txn)).isEqualTo("PENDING");
+        assertThat(transactionStatus(txn)).isEqualTo("FAILED");
         assertThat(reservationStatus(broken.id())).isEqualTo("HELD");
         assertThat(notices(a.accountId(), "ONLINE_ORDER_CANCELLED")).isZero();
 
@@ -246,7 +268,7 @@ class OnlineOrderPaymentExpiryIT extends OnlineOrderJobItSupport {
         job.run();
 
         assertThat(onlineStatus(broken.id())).isEqualTo("CANCELLED");
-        assertThat(transactionStatus(txn)).isEqualTo("CANCELLED");
+        assertThat(transactionStatus(txn)).isEqualTo("FAILED");
         assertThat(salesStatus(broken.orderId())).isEqualTo("CANCELLED");
     }
 }

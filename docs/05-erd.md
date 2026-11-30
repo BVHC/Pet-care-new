@@ -1272,8 +1272,8 @@ Mục 1–4: các câu hỏi mở của bản v14, chốt ở v15. Mục 5: thay
 | `online_orders` | ROOT | #14 | `08` §B |
 | `stock_reservations` | PART |  | `08` §B |
 | `payment_transactions` | ROOT | #15 | `08` §C |
-| `payment_reconciliations` | ROOT |  | `08` §C |
-| `reconciliation_items` | PART |  | `08` §C |
+| ~~`payment_reconciliations`~~ (gỡ ở V68, ADR-0162) | ROOT |  | `08` §C |
+| ~~`reconciliation_items`~~ (gỡ ở V68, ADR-0162) | PART |  | `08` §C |
 | ~~`return_requests`, `return_request_lines`, `refunds`~~ | — | ~~#16, #17~~ | bỏ ở ADR-0156; V46 tạo, V66 gỡ |
 | `stock_transfers` | ROOT | #18 | `08` §E |
 | `stock_transfer_lines` | PART |  | `08` §E |

@@ -125,7 +125,7 @@ app:
     client-id: ${GOOGLE_CLIENT_ID:}
   # Cổng thanh toán online (task 127, ADR-0137 D4; docs/payment-gateway-setup.md §3; BR-TG-07, BR-TG-11). Khóa chỉ đến từ
   # biến môi trường, KHÔNG đặt giá trị thật ở đây hay ở .env.example. gateway: FAKE (mặc định, không gọi mạng, chạy được khi
-  # chưa có tài khoản sandbox) hoặc VNPAY (cần PAYMENT_MERCHANT_CODE, PAYMENT_SECRET, PAYMENT_RETURN_URL). base-url / api-url
+  # chưa có tài khoản sandbox) hoặc VNPAY (cần PAYMENT_MERCHANT_CODE, PAYMENT_SECRET, PAYMENT_RETURN_URL). base-url
   # trống thì VNPAY dùng sandbox.vnpayment.vn, FAKE dùng trang giả lập của FE.
   payment:
     gateway: ${PAYMENT_GATEWAY:FAKE}
@@ -134,7 +134,6 @@ app:
     base-url: ${PAYMENT_BASE_URL:}
     return-url: ${PAYMENT_RETURN_URL:http://localhost:5173/checkout/result}
     ipn-url: ${PAYMENT_IPN_URL:}
-    api-url: ${PAYMENT_API_URL:}
   # Job định kỳ (docs/adr/0007): cron 6 trường theo giờ Việt Nam, "-" để tắt.
   jobs:
     # Xóa phiên đăng nhập hết hạn quá retention-days ngày (docs/adr/0008). Docker đổi lịch bằng SESSION_CLEANUP_CRON.
@@ -286,6 +285,13 @@ app:
       cron: "${ONLINE_ORDER_AUTO_CONFIRM_CRON:40 12 * * * *}"
       batch-size: 100
       time-budget: 60s
+    # ST11 (docs/adr/0161): giao dịch PENDING quá expires_at + grace → EXPIRED, không hỏi cổng. Mỗi 5 phút ở phút 1, 6, …,
+    # giây 35 (ST15 chạy giây 0 cùng phút). grace (P1): chờ IPN của khách vừa trả ở ngân hàng; 0 = đóng ngay khi quá hạn.
+    payment-txn-expiry:
+      cron: "${PAYMENT_TXN_EXPIRY_CRON:35 1/5 * * * *}"
+      batch-size: 50
+      time-budget: 60s
+      grace: "${PAYMENT_TXN_EXPIRY_GRACE:10m}"
 
 server:
   port: ${SERVER_PORT:8081}

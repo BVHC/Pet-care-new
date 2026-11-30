@@ -232,7 +232,7 @@ Các mục dưới đây do hệ thống tự chạy theo thời gian hoặc the
 | ST11 | Hết hạn giao dịch thanh toán | Định kỳ |
 | ST12 | Tự xác nhận đã nhận hàng | Định kỳ |
 | ST13 | Tự chốt ca thu ngân chưa chốt & cảnh báo Order `PENDING` quá hạn | Ca thường: cuối ngày, theo giờ đóng cửa chi nhánh. Ca ngoài giờ: khi đến giờ mở cửa kế tiếp của chi nhánh |
-| ST14 | Đối soát cổng thanh toán | Hằng ngày |
+| ~~ST14~~ | ~~Đối soát cổng thanh toán~~ (bỏ ở ADR-0162) | — |
 | ST15 | Đánh dấu lưu trú quá hạn đón (OVERDUE) | Định kỳ |
 | ~~ST16~~ | ~~Leo thang khiếu nại quá hạn~~ — bỏ ở ADR-0122. Giữ mã. | — |
 | ~~ST17~~ | ~~Tự đóng khiếu nại~~ — bỏ ở ADR-0122. Giữ mã. | — |

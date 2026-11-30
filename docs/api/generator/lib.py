@@ -170,13 +170,13 @@ class Module:
 
     def op(self, method, path, op_id, name, tag, uc, rules, actor, authz, transition="—", body=None,
            resp=None, status=200, page=False, errors=(400, 401, 403, 404, 409), err_desc=None, query=None,
-           path_params=None, notes="", public=False, idem="—", body_optional=False):
+           path_params=None, notes="", public=False, idem="—", body_optional=False, bare=False):
         self.ops.append(Op(method=method, path=path, op_id=op_id, name=name, tag=tag, uc=uc, rules=rules,
                            actor=actor, authz=authz, transition=transition, body=body, resp=resp, status=status,
                            page=page, errors=[e for e in errors
                                               if not (public and e in (401, 403) and e not in (err_desc or {}))],
                            err_desc=err_desc or {}, query=query or [], path_params=path_params or [],
-                           notes=notes, public=public, idem=idem, body_optional=body_optional))
+                           notes=notes, public=public, idem=idem, body_optional=body_optional, bare=bare))
 
     # ---- OpenAPI
     def _response(self, op):
@@ -184,6 +184,9 @@ class Module:
             return {"description": STATUS_TEXT.get(op.status, "OK")}
         data = {"$ref": f"#/components/schemas/{op.resp}"} if not op.resp.startswith("array:") else \
             {"type": "array", "items": {"$ref": f"#/components/schemas/{op.resp[6:]}"}}
+        if getattr(op, "bare", False):
+            # Phản hồi không bọc envelope (ví dụ IPN VNPay đòi đúng {RspCode, Message}, ADR-0159)
+            return {"description": STATUS_TEXT.get(op.status, "OK"), "content": {"application/json": {"schema": data}}}
         if op.page:
             data = {"allOf": [{"$ref": "#/components/schemas/PageMeta"}, {
                 "type": "object", "required": ["content"],
