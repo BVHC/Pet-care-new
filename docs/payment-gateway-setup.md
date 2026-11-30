@@ -1,6 +1,6 @@
 # Pet Care Ecosystem — Cài tài khoản sandbox cổng thanh toán (T65)
 
-> Việc của **Hiến** (nhóm trưởng, đăng ký và chuyển khóa) và **Dũng** (BE-2, đặt khóa và cài), làm trước **24/11/2026** để BE-2 làm T65 (thanh toán online, ST11, ST14) và T73 (hoàn tiền qua cổng, ST21). Đặc tả cổng trung lập ở [`08-tang3-be2-spec.md`](./08-tang3-be2-spec.md) §C (BR-TG-11); file này chỉ nói cách có tài khoản và cách đặt khóa.
+> Việc của **Hiến** (nhóm trưởng, đăng ký và chuyển khóa) và **Dũng** (BE-2, đặt khóa và cài), làm trước **24/11/2026** để BE-2 làm T65 (thanh toán online, ST11; ST14 bỏ ở ADR-0162) và T73 (hoàn tiền qua cổng, ST21). Đặc tả cổng trung lập ở [`08-tang3-be2-spec.md`](./08-tang3-be2-spec.md) §C (BR-TG-11); file này chỉ nói cách có tài khoản và cách đặt khóa.
 > **Không bao giờ** ghi khóa bí mật vào repo, tài liệu, chat với AI hay ADR. Khóa chuyển cho người cài qua kênh riêng, người đó đặt vào biến môi trường (mục 3) rồi báo "đã đặt xong".
 
 ## 1. Chọn cổng: VNPay
@@ -36,18 +36,20 @@ Người cài cổng là **Dũng (BE-2)**, trên máy của Dũng. Vì vậy kh�
 | `PAYMENT_SECRET` | `<HashSecret>` | **Bí mật.** Ký và kiểm chữ ký |
 | `PAYMENT_BASE_URL` | `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html` | URL tạo thanh toán của sandbox |
 | `PAYMENT_RETURN_URL` | `http://localhost:5173/checkout/result` | Trang FE nhận khách quay về; đổi theo đường dẫn FE thực tế ở T67 |
-| `PAYMENT_IPN_URL` | `https://<tunnel-công-khai>/api/public/payment-gateway/callback` | Cổng gọi server-to-server; đường dẫn thật là `POST /api/public/payment-gateway/callback` ([`payment-v1`](./api/payment-v1.md)); thêm `/api/` vì BE có tiền tố `/api` |
+| `PAYMENT_IPN_URL` | `https://<tunnel-công-khai>/api/public/payment-gateway/callback` | Cổng gọi server-to-server; đường dẫn thật là `GET /api/public/payment-gateway/callback` (ADR-0159) ([`payment-v1`](./api/payment-v1.md)); thêm `/api/` vì BE có tiền tố `/api` |
 
 ## 4. IPN cần địa chỉ công khai
 
 Cổng gọi IPN từ internet về BE, nên `localhost` không nhận được. Khi làm và demo trên máy cá nhân, dùng một tunnel có **tên miền cố định** (tên miền tĩnh của ngrok, hoặc Cloudflare Tunnel đặt tên), đặt địa chỉ đó làm `PAYMENT_IPN_URL` và đăng ký với VNPay (mục 2, bước 4). Tên miền đổi thì phải đăng ký lại. *Chưa chạy thử; BE-2 kiểm ở T65 và ghi kết quả vào ADR của T65.*
+
+**Cách chạy bằng docker compose (service `ngrok`):** (1) đăng ký ngrok, lấy authtoken và tên miền dev cố định (Dashboard → Domains); (2) trong `.env` đặt `NGROK_AUTHTOKEN`, `NGROK_DOMAIN=<tên>.ngrok-free.app` (để trống thì ngrok cấp địa chỉ tạm, đổi sau mỗi lần khởi động lại, không dùng được cho IPN), `PAYMENT_IPN_URL=https://<tên>.ngrok-free.app/api/public/payment-gateway/callback`, `PAYMENT_GATEWAY=VNPAY`, `PAYMENT_MERCHANT_CODE`, `PAYMENT_SECRET`; (3) `docker compose up -d`: ngrok chạy trong mạng compose và chuyển tiếp thẳng tới `backend:8080`; (4) đăng ký `PAYMENT_IPN_URL` với VNPay (mục 2, bước 4); (5) xem request VNPay gọi tới ở http://localhost:4040. Toàn bộ API của backend ra internet qua tên miền này; không cần thì `docker compose stop ngrok`.
 
 ## 5. Điều BE-2 cần biết về VNPay (theo tài liệu sandbox)
 
 - Chữ ký: sắp tên tham số tăng dần, nối thành chuỗi query rồi **HMAC-SHA512** với `HashSecret` (cổng còn hỗ trợ SHA256; dùng HMAC-SHA512).
 - `vnp_Amount` = số tiền × 100. `vnp_CreateDate` theo `yyyyMMddHHmmss`, múi giờ GMT+7. `vnp_TxnRef` không trùng trong ngày (dùng mã giao dịch của hệ thống).
 - IPN: cổng thử lại tối đa 10 lần, cách nhau 5 phút nếu BE không trả đúng phản hồi. BE xử lý **idempotent** theo mã giao dịch (BR-TG-07, `08` §C) và trả đúng định dạng phản hồi IPN mà tài liệu VNPay quy định (lớp tích hợp VNPay ánh xạ từ `CallbackAck`).
-- **Cần kiểm ở T65:** theo mã mẫu công khai, VNPay gọi IPN bằng `GET` kèm tham số trên query, còn `payment-v1` khai báo `POST /public/payment-gateway/callback`. Chưa kiểm chứng với tài liệu chính thức. Nếu đúng là GET, BE-2 thêm bộ nhận GET trong lớp tích hợp VNPay (ánh xạ về `GatewayCallbackRequest`), ghi ADR, không đổi BR-TG-07.
+- **Đã chốt ở ADR-0159 (28/11/2026):** VNPay gọi IPN bằng `GET` kèm tham số `vnp_*` trên query; `payment-v1` #3 và BR-TG-07 đã sửa theo (luôn HTTP 200 kèm `RspCode`).
 - Thẻ test: ngân hàng NCB trong sandbox; số thẻ và OTP lấy từ trang tài liệu sandbox, không chép vào repo.
 - ~~Hoàn tiền qua cổng (T73)~~: bỏ ở ADR-0156, không cần đọc API hoàn tiền của VNPay.
 

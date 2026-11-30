@@ -121,7 +121,7 @@ public final class VnpayProtocol {
         if (raw % 100 != 0) {
             return Optional.empty();
         }
-        return Optional.of(new GatewayTransaction(txnRef, blankToNull(params.get("vnp_TransactionNo")), raw / 100,
+        return Optional.of(new GatewayTransaction(txnRef, gatewayTxnId(params.get("vnp_TransactionNo")), raw / 100,
                 status(params.get("vnp_ResponseCode"), params.get("vnp_TransactionStatus"))));
     }
 
@@ -133,6 +133,16 @@ public final class VnpayProtocol {
         boolean ok = SUCCESS_CODE.equals(responseCode) && (transactionStatus == null || transactionStatus.isBlank()
                 || SUCCESS_CODE.equals(transactionStatus));
         return ok ? GatewayStatus.SUCCEEDED : GatewayStatus.FAILED;
+    }
+
+    /**
+     * Mã giao dịch phía VNPay ({@code vnp_TransactionNo}); rỗng hoặc toàn số {@code 0} (VNPay gửi {@code 0} khi khách hủy
+     * ở cổng) là "không có mã" → {@code null}. Lưu {@code "0"} thì lần hủy thứ hai đụng index UNIQUE
+     * {@code uq_payment_transactions_gateway_txn} (V45) → callback trả 99 mãi (docs/adr/0161 D0).
+     */
+    public static String gatewayTxnId(String value) {
+        String id = blankToNull(value);
+        return id == null || id.strip().chars().allMatch(c -> c == '0') ? null : id.strip();
     }
 
     private static String blankToNull(String value) {

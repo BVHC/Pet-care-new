@@ -1,12 +1,12 @@
 # ADR-0155: Giám sát bằng Prometheus + Grafana (cổng management riêng, meter job / rate limit / nghiệp vụ)
 
-- **Trạng thái:** Proposed
+- **Trạng thái:** Proposed · **Bị thay một phần bởi ADR-0160 (29/11/2026):** mục 8 (bỏ 2 exporter và `monitoring-db-init`), 9 (bỏ role `petcare_monitor`), 10 (một dashboard tự vẽ thay 5 dashboard)
 - **Ngày:** 2026-11-25
 - **Liên quan:** ADR-0005 (path public luôn ẩn danh), ADR-0007 (job), ADR-0012 / 0017 / 0154 (meter outbox ST20), ADR-0100 / 0110 (rate limit), ADR-0130 (meter AI); convention 07 §7.2
 - **Triển khai:**
   - BE: `pom.xml` (`micrometer-registry-prometheus`), `application.yml` / `application-docker.yml`, `platform/config/ManagementExposureGuard`, `platform/metrics/JobMetrics`, `platform/metrics/BusinessMetrics`.
   - Call site: `platform/security/{SecurityConfig, RateLimitFilter, RedisRateLimiter}`, 26 job `module/*/job/*Job.java` và `care/job/NotificationOutboxRunner`; `AppointmentBookingService`, `VisitCheckInService`, `VisitCompletionService`, `sales/service/PaymentService`.
-  - Hạ tầng: `docker-compose.yml` (profile `monitoring`), `BE/Dockerfile`, `monitoring/`.
+  - Hạ tầng: `docker-compose.yml` (luôn chạy cùng stack, xem mục 8), `BE/Dockerfile`, `monitoring/`.
 
 ## Bối cảnh
 
@@ -56,13 +56,15 @@ BE đã có actuator và vài meter Micrometer (outbox ST20, AI) nhưng không n
      - `petcare.order.paid{branch, source}` và `petcare.order.paid.amount{branch, source}` (VND)
    - Tag chỉ dùng id chi nhánh và enum; không gắn id khách, thú hay người dùng, để số chuỗi số liệu không phình ra.
    - Đơn online thanh toán qua cổng (module `payment`, chưa có controller) chưa được đếm.
-8. **Hạ tầng dưới `profiles: [monitoring]`.**
+8. **Hạ tầng luôn chạy cùng stack** (đổi 28/11/2026; trước đó nằm dưới `profiles: [monitoring]`).
    - Năm service: `prometheus`, `grafana`, `monitoring-db-init`, `postgres-exporter`, `redis-exporter`, tag ảnh được ghim, có `mem_limit`.
-   - `docker compose up` không có profile thì không chạy service nào trong số này (máy dev ít RAM).
+   - `docker compose up -d` chạy luôn cả năm service. Lý do đổi: không phải nhớ cờ `--profile`, và Prometheus có số liệu liên tục từ lúc BE khởi động.
+   - Để bù RAM, trần được hạ: Prometheus 192m, Grafana 160m, mỗi exporter 48m, `monitoring-db-init` 64m, mailpit 64m. Backend (1280m) và postgres (1g) giữ nguyên. Cả stack khoảng 2,9 GB trên VM Docker 6 GB.
+   - Máy thiếu RAM (lúc chạy `*IT`): `docker compose stop prometheus grafana postgres-exporter redis-exporter`.
    - Prometheus bind `127.0.0.1:9090` (không có đăng nhập). Grafana bind `${GRAFANA_BIND:-127.0.0.1}:3001`, với datasource và dashboard nạp từ file (chỉ đọc).
-   - Mật khẩu có mặc định cho demo, vì compose nội suy biến của mọi service kể cả service có profile. Dùng `:?` thì `.env` cũ sẽ làm hỏng mọi lệnh `docker compose`.
+   - Mật khẩu có mặc định cho demo, vì compose nội suy biến của mọi service. Dùng `:?` thì `.env` cũ sẽ làm hỏng mọi lệnh `docker compose`.
 9. **Role DB riêng.**
-   - `monitoring-db-init` chạy `monitoring/postgres/monitor-role.sql` (idempotent, `\gexec`) mỗi lần bật profile, tạo / cập nhật `petcare_monitor` có `pg_monitor`.
+   - `monitoring-db-init` chạy `monitoring/postgres/monitor-role.sql` (idempotent, `\gexec`) mỗi lần `docker compose up`, tạo / cập nhật `petcare_monitor` có `pg_monitor`.
    - Không thuộc Flyway (vận hành từng máy, không phải schema), nên DB cũ không cần thao tác tay.
 10. **Dashboard.**
     - 4 dashboard cộng đồng (grafana.com 4701, 19004, 9628, 763) đã chuyển sang datasource cố định, chuyển bằng `monitoring/grafana/tools/prepare_dashboards.py`.
@@ -86,4 +88,4 @@ BE đã có actuator và vài meter Micrometer (outbox ST20, AI) nhưng không n
   - Cổng management trả 200 không cần token, có `http_server_requests_seconds_bucket`, `jvm_*`, `hikaricp_*`, `notification_outbox_pending`.
   - Cổng app trả 404 cho `/actuator/prometheus`; `/readyz` và `/livez` trả 200; `/actuator/env`, `/metrics`, `/beans`, `/heapdump` không đọc được.
   - Mọi bean job nhận `JobMetrics` thật; `BusinessMetrics` đếm sau commit và bỏ qua rollback trên transaction manager thật.
-- End-to-end: `docker compose --profile monitoring up -d --build`, 4 target UP, 5 dashboard nạp được (kết quả chạy ghi ở `docs/architecture/system-overview.md`).
+- End-to-end: `docker compose up -d --build`, 4 target UP, 5 dashboard nạp được (kết quả chạy ghi ở `docs/architecture/system-overview.md`).

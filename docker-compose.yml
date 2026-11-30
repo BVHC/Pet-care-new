@@ -1,6 +1,11 @@
 # ===========================================
 # Pet-care Docker Compose
 # ===========================================
+# Giới hạn tài nguyên (mem_limit / cpus) đo cho laptop 16 GB RAM, 4 nhân / 8 luồng, VM Docker 6 GB / 6 CPU (.wslconfig).
+# Đổi qua .env (*_MEM_LIMIT, *_CPUS; chỉ postgres / backend). Các service chạy lâu, kể cả giám sát và ngrok, có tổng trần ~2,8 GB (2 896 MB; dừng ngrok: 2 832 MB).
+# Phần còn lại của VM
+# dành cho Testcontainers (*IT) và cho lúc build image (maven / npm chạy trong BuildKit, không bị các giới hạn này ràng buộc).
+# cpus là trần, không phải phần giữ chỗ: tổng các trần vượt số CPU cũng không sao.
 
 services:
   # ===========================================
@@ -25,6 +30,13 @@ services:
       - "${DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    # Cấu hình Postgres để mặc định (giống Testcontainers của *IT, kế hoạch truy vấn không lệch). Phần lớn bộ nhớ là page
+    # cache, kernel thu hồi được. /dev/shm mặc định của Docker chỉ 64 MB, truy vấn song song có thể báo "could not resize
+    # shared memory segment", nên tăng lên 128 MB.
+    shm_size: 128m
+    mem_limit: ${POSTGRES_MEM_LIMIT:-1g}
+    mem_reservation: 256m
+    cpus: ${POSTGRES_CPUS:-2}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
@@ -37,10 +49,15 @@ services:
   redis:
     image: redis:7-alpine
     container_name: petcare-redis
+    # Redis chỉ giữ bộ đếm rate limit (ADR-0100), key nào cũng có TTL. Khi đầy thì volatile-ttl bỏ key sắp hết hạn trước.
+    # Trần 48 MB bên trong, 64 MB cho cả container (chừa chỗ cho fork lúc BGSAVE).
+    command: ["redis-server", "--maxmemory", "48mb", "--maxmemory-policy", "volatile-ttl"]
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
+    mem_limit: 64m
+    cpus: 0.25
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -57,17 +74,29 @@ services:
     ports:
       - "1025:1025"
       - "8025:8025"
+    # Mailpit rảnh khoảng 25 MB: 48 MB là gấp đôi.
+    mem_limit: 48m
+    cpus: 0.25
 
   # ===========================================
   # Backend API
   # ===========================================
   backend:
-    build:
-      context: ./BE
-      dockerfile: Dockerfile
+    # build:
+    #   context: ./BE
+    #   dockerfile: Dockerfile
+    image: pet-care-new-backend:latest
     container_name: petcare-api
     environment:
       SPRING_PROFILES_ACTIVE: docker
+      # Múi giờ mặc định của JVM = giờ Việt Nam, giống Surefire / Failsafe (-Duser.timezone): pgjdbc đặt TimeZone của
+      # phiên Postgres theo đó, log in giờ VN. Logic nghiệp vụ vẫn chỉ dùng Clock + BUSINESS_ZONE (ADR-0159 D9).
+      # Đặt ở đây chứ không trong JAVA_TOOL_OPTIONS để BACKEND_JAVA_OPTS không ghi đè mất.
+      TZ: Asia/Ho_Chi_Minh
+      # JVM tự đọc trần cgroup. Heap tối đa = 60% mem_limit (1280m → ~768 MB). 40% còn lại cho metaspace, code cache,
+      # ~200 thread và buffer. Với 2 CPU và < 1792 MB, JVM tự chọn SerialGC (gọn, hợp heap nhỏ). Hết bộ nhớ thì JVM thoát
+      # hẳn, không treo nửa sống nửa chết.
+      JAVA_TOOL_OPTIONS: ${BACKEND_JAVA_OPTS:--XX:MaxRAMPercentage=60 -XX:InitialRAMPercentage=25 -XX:+ExitOnOutOfMemoryError}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: ${DB_NAME:-petcare}
@@ -142,19 +171,22 @@ services:
       # Đăng nhập Google (docs/adr/0152): OAuth client ID loại Web; trống thì POST /api/auth/google trả 503.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # Cổng thanh toán online (task 127, ADR-0137 D4; BR-TG-07): FAKE mặc định (không gọi mạng); VNPAY cần mã website + khóa.
+      # Sandbox VNPay: docs/payment-gateway-setup.md §3–4; IPN công khai đi qua service ngrok bên dưới (ADR-0159).
       PAYMENT_GATEWAY: ${PAYMENT_GATEWAY:-FAKE}
       PAYMENT_MERCHANT_CODE: ${PAYMENT_MERCHANT_CODE:-}
       PAYMENT_SECRET: ${PAYMENT_SECRET:-}
       PAYMENT_BASE_URL: ${PAYMENT_BASE_URL:-}
       PAYMENT_RETURN_URL: ${PAYMENT_RETURN_URL:-http://localhost:5173/checkout/result}
       PAYMENT_IPN_URL: ${PAYMENT_IPN_URL:-}
-      PAYMENT_API_URL: ${PAYMENT_API_URL:-}
       # ST22 nạp chỉ mục tri thức và ST23 dọn nhật ký hỏi đáp (docs/adr/0130); mặc định trùng application.yml.
       KNOWLEDGE_INDEX_CRON: ${KNOWLEDGE_INDEX_CRON:-45 */5 * * * *}
       CHAT_LOG_CLEANUP_CRON: ${CHAT_LOG_CLEANUP_CRON:-29 0 4 * * *}
       # ST10 hủy đơn online quá hạn thanh toán và ST12 tự xác nhận đã nhận (docs/adr/0146); mặc định trùng application.yml.
       ONLINE_ORDER_PAYMENT_EXPIRY_CRON: ${ONLINE_ORDER_PAYMENT_EXPIRY_CRON:-20 6/15 * * * *}
       ONLINE_ORDER_AUTO_CONFIRM_CRON: ${ONLINE_ORDER_AUTO_CONFIRM_CRON:-40 12 * * * *}
+      # ST11 giao dịch quá hạn và trần ST14 (docs/adr/0161); mặc định trùng application.yml.
+      PAYMENT_TXN_EXPIRY_CRON: ${PAYMENT_TXN_EXPIRY_CRON:-35 1/5 * * * *}
+      PAYMENT_TXN_EXPIRY_GRACE: ${PAYMENT_TXN_EXPIRY_GRACE:-10m}
       # Cổng management (actuator, /actuator/prometheus) — chỉ trong mạng docker, không publish (docs/adr/0155).
       MANAGEMENT_PORT: 9091
     ports:
@@ -168,36 +200,79 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+    # Lúc chạy rảnh khoảng 500 MB. Lúc khởi động (Flyway + Hibernate) tốn CPU nhất: 2 CPU là đủ, phần còn lại để cho Postgres.
+    mem_limit: ${BACKEND_MEM_LIMIT:-1280m}
+    mem_reservation: 512m
+    cpus: ${BACKEND_CPUS:-2}
     healthcheck:
       # Actuator ở cổng management 9091 (docs/adr/0155); health vẫn gồm db / redis như trước.
       test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://localhost:9091/actuator/health || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 60s
+      # Đã giới hạn CPU nên khởi động chậm hơn trên CPU tiết kiệm điện, cho thêm thời gian.
+      start_period: 90s
 
   # ===========================================
   # Frontend Web
   # ===========================================
   frontend:
-    build:
-      context: ./FE
-      dockerfile: Dockerfile
+    # build:
+    #   context: ./FE
+    #   dockerfile: Dockerfile
+    image: pet-care-new-frontend:latest
     container_name: petcare-web
     ports:
       - "3000:80"
     depends_on:
       - backend
+    # nginx chỉ phát file tĩnh, rảnh thì dưới 10 MB.
+    mem_limit: 64m
+    cpus: 0.5
 
   # ===========================================
-  # Giám sát (docs/adr/0155) — chỉ chạy khi bật profile:
-  #   docker compose --profile monitoring up -d
+  # ngrok — đường hầm công khai tới backend (IPN VNPay sandbox, ADR-0159; docs/payment-gateway-setup.md §4)
+  # ===========================================
+  # Chạy cùng `docker compose up -d`, nằm trong mạng petcare-network và chuyển tiếp thẳng tới backend:8080 (không qua cổng
+  # host). Cần NGROK_AUTHTOKEN trong .env; thiếu hoặc sai thì container này thử lại 3 lần rồi dừng, các service khác vẫn chạy.
+  # Địa chỉ công khai: NGROK_DOMAIN (tên miền trong https://dashboard.ngrok.com/domains, không có https://). Để trống thì
+  # ngrok cấp địa chỉ tạm dạng <hex>-<IP>.ngrok-free.app, ĐỔI sau mỗi lần khởi động lại (đo 29/11/2026, kể cả với
+  # `--url https://`), nên không dùng để đăng ký IPN. IPN đăng ký với VNPay (một URL duy nhất) =
+  # PAYMENT_IPN_URL = https://<NGROK_DOMAIN>/api/public/payment-gateway/callback. Tên miền không thuộc tài khoản: ngrok
+  # báo lỗi và dừng (xem `docker logs petcare-ngrok`). Địa chỉ đang dùng: http://localhost:4040.
+  # Toàn bộ API của backend ra internet qua địa chỉ này (actuator ở cổng 9091 thì không); giới hạn tần suất theo IP
+  # (ADR-0100) thấy mọi request đi qua ngrok là cùng một IP. Không cần thì: docker compose stop ngrok.
+  ngrok:
+    image: ngrok/ngrok:${NGROK_IMAGE_TAG:-latest}
+    container_name: petcare-ngrok
+    # sh -c để chỉ thêm --url khi NGROK_DOMAIN có giá trị (compose thay ${NGROK_DOMAIN:+…} trước khi chạy). Thay entrypoint
+    # của image nên phải tự trỏ --config tới file mặc định của image (web_addr 0.0.0.0:4040, để host mở được :4040);
+    # authtoken ngrok tự đọc từ biến NGROK_AUTHTOKEN.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - exec ngrok http backend:8080 --config=/var/lib/ngrok/ngrok.yml --log=stdout ${NGROK_DOMAIN:+--url=https://$NGROK_DOMAIN}
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+      NGROK_DOMAIN: ${NGROK_DOMAIN:-}
+    ports:
+      - "127.0.0.1:${NGROK_INSPECT_PORT:-4040}:4040"
+    depends_on:
+      backend:
+        condition: service_healthy
+    # Agent ngrok rảnh khoảng 20–30 MB.
+    mem_limit: 64m
+    cpus: 0.25
+    # Mất mạng thì agent tự nối lại, không thoát; chỉ lỗi khởi động (token) mới làm container thoát.
+    restart: on-failure:3
+
+  # ===========================================
+  # Giám sát (docs/adr/0155, 0160) — luôn chạy cùng `docker compose up -d`. Chỉ đọc số liệu của BE (không exporter).
+  # Máy thiếu RAM thì tắt riêng:  docker compose stop prometheus grafana
   # Grafana http://localhost:3001 · Prometheus http://localhost:9090 (chỉ máy này). Hướng dẫn: monitoring/README.md
   # ===========================================
   prometheus:
     image: prom/prometheus:${PROMETHEUS_IMAGE_TAG:-v3.1.0}
     container_name: petcare-prometheus
-    profiles: ["monitoring"]
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -209,13 +284,14 @@ services:
     ports:
       # Chỉ localhost: Prometheus không có đăng nhập. Grafana là cửa xem số liệu.
       - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
-    mem_limit: 300m
+    # 2 target (backend, chính Prometheus): rảnh dưới 100 MB. Thời gian giữ số liệu tốn đĩa, không tốn RAM.
+    mem_limit: 192m
+    cpus: 0.5
     restart: unless-stopped
 
   grafana:
     image: grafana/grafana-oss:${GRAFANA_IMAGE_TAG:-11.4.0}
     container_name: petcare-grafana
-    profiles: ["monitoring"]
     environment:
       # Mặc định chỉ hợp cho demo trên máy cá nhân (cổng bind 127.0.0.1). Máy thật: đặt GRAFANA_ADMIN_PASSWORD mạnh trong
       # .env và GRAFANA_BIND=0.0.0.0 sau reverse proxy có TLS (monitoring/README.md).
@@ -233,56 +309,9 @@ services:
       - "${GRAFANA_BIND:-127.0.0.1}:${GRAFANA_PORT:-3001}:3000"
     depends_on:
       - prometheus
-    mem_limit: 256m
-    restart: unless-stopped
-
-  # Tạo / cập nhật role chỉ-đọc petcare_monitor (pg_monitor) rồi thoát; chạy lại được, kể cả trên DB đã có dữ liệu.
-  monitoring-db-init:
-    image: pgvector/pgvector:pg17
-    container_name: petcare-monitoring-db-init
-    profiles: ["monitoring"]
-    environment:
-      PGPASSWORD: ${DB_PASSWORD:-123456}
-    command:
-      - psql
-      - --host=postgres
-      - --username=${DB_USERNAME:-postgres}
-      - --dbname=${DB_NAME:-petcare}
-      - --set=ON_ERROR_STOP=1
-      - --set=monitor_password=${MONITOR_DB_PASSWORD:-petcare-monitor}
-      - --file=/sql/monitor-role.sql
-    volumes:
-      - ./monitoring/postgres/monitor-role.sql:/sql/monitor-role.sql:ro
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: "no"
-
-  postgres-exporter:
-    image: prometheuscommunity/postgres-exporter:${POSTGRES_EXPORTER_IMAGE_TAG:-v0.16.0}
-    container_name: petcare-postgres-exporter
-    profiles: ["monitoring"]
-    environment:
-      DATA_SOURCE_URI: postgres:5432/${DB_NAME:-petcare}?sslmode=disable
-      DATA_SOURCE_USER: petcare_monitor
-      DATA_SOURCE_PASS: ${MONITOR_DB_PASSWORD:-petcare-monitor}
-    depends_on:
-      monitoring-db-init:
-        condition: service_completed_successfully
-    mem_limit: 64m
-    restart: unless-stopped
-
-  redis-exporter:
-    image: oliver006/redis_exporter:${REDIS_EXPORTER_IMAGE_TAG:-v1.66.0}
-    container_name: petcare-redis-exporter
-    profiles: ["monitoring"]
-    environment:
-      REDIS_ADDR: redis://redis:6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-    depends_on:
-      redis:
-        condition: service_healthy
-    mem_limit: 64m
+    # 1 dashboard nạp từ file (Pet Care · Hệ thống BE): rảnh khoảng 100 MB.
+    mem_limit: 160m
+    cpus: 0.5
     restart: unless-stopped
 
 # ===========================================

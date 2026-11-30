@@ -159,4 +159,31 @@ class VnpayProtocolTest {
         assertThat(VnpayProtocol.formatDate(Instant.parse("2026-11-17T03:00:00Z"))).isEqualTo("20261117100000");
         assertThat(VnpayProtocol.formatDate(Instant.parse("2026-11-17T18:00:00Z"))).isEqualTo("20261118010000");
     }
+
+    @Test
+    void aZeroOrBlankGatewayTransactionNumberMeansNoNumber() {
+        // docs/adr/0161 D0: VNPay gửi vnp_TransactionNo=0 khi khách hủy; lưu "0" làm vỡ UNIQUE (gateway, gateway_txn_id)
+        assertThat(VnpayProtocol.gatewayTxnId("0")).isNull();
+        assertThat(VnpayProtocol.gatewayTxnId("000")).isNull();
+        assertThat(VnpayProtocol.gatewayTxnId(" ")).isNull();
+        assertThat(VnpayProtocol.gatewayTxnId(null)).isNull();
+        assertThat(VnpayProtocol.gatewayTxnId("15753023")).isEqualTo("15753023");
+        assertThat(VnpayProtocol.gatewayTxnId("10")).isEqualTo("10");
+    }
+
+    @Test
+    void aCancelledCallbackCarriesNoGatewayTransactionNumber() {
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("vnp_TxnRef", "TT261100003");
+        params.put("vnp_Amount", "17500000");
+        params.put("vnp_ResponseCode", "24");
+        params.put("vnp_TransactionStatus", "02");
+        params.put("vnp_TransactionNo", "0");
+        params.put(VnpayProtocol.SECURE_HASH, VnpayProtocol.sign(params, SECRET));
+
+        assertThat(VnpayProtocol.parseCallback(params, SECRET)).hasValueSatisfying(reported -> {
+            assertThat(reported.gatewayTxnId()).isNull();
+            assertThat(reported.status()).isEqualTo(GatewayStatus.FAILED);
+        });
+    }
 }

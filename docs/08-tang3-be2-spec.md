@@ -3,7 +3,7 @@
 > **Đặc tả chính thức phần BE-2 · T52 · đã duyệt ở T54 (Hiến, nhóm trưởng, 5/11/2026).** BE-2 (Dũng) đọc khi bắt đầu task tương ứng; muốn đổi thì qua ADR. File này gom quy tắc nghiệp vụ, máy trạng thái, mô hình dữ liệu / ERD, API và hợp đồng chéo module cho: **UC13, UC27, UC32, UC61–65, UC68, UC69, UC77–79, UC80, UC82 · ST09–ST12, ST14, ST21** (15 UC, 6 ST). **27/11/2026 (ADR-0156): trả hàng và hoàn tiền (UC68, UC69, ST21, mục D) bị bỏ.**
 >
 > **Vì sao đặt ở file riêng:** Nhân sự (NS) đã viết thẳng vào `02`–`06`; phân hệ AI ở `07`; phần này ở `08` (BE-2) và `09` (BE-1). Lý do: `02`–`06` đang được BE-1, BE-2 sửa song song, nên file riêng không gây xung đột và dễ rà soát. **Đây là nguồn chính thức; `02`–`05` chỉ có mục trỏ tới đây** (không chép trùng quy tắc để hai nơi không lệch nhau); interface chéo gộp ở `06`.
-> **Thứ tự các mục theo hạn trong `time.md`:** A (UC32, T62, 16/11) → B (UC61, 62, 64, 65, ST09, ST10, ST12 — T63, T64) → C (UC63, ST11, ST14 — T65) → ~~D (UC68, 69, ST21 — T73)~~ (bỏ, ADR-0156) → E (UC77–79 — T74) → F (UC13, 27, 80, 82 — T75).
+> **Thứ tự các mục theo hạn trong `time.md`:** A (UC32, T62, 16/11) → B (UC61, 62, 64, 65, ST09, ST10, ST12 — T63, T64) → C (UC63, ST11 — T65; ST14 bỏ, ADR-0162) → ~~D (UC68, 69, ST21 — T73)~~ (bỏ, ADR-0156) → E (UC77–79 — T74) → F (UC13, 27, 80, 82 — T75).
 > **Hợp đồng máy đọc:** [`api/fees-v1.md`](./api/fees-v1.md), [`shop-v1.md`](./api/shop-v1.md), [`payment-v1.md`](./api/payment-v1.md), [`returns-v1.md`](./api/returns-v1.md), [`stockops-v1.md`](./api/stockops-v1.md), [`branchlife-v1.md`](./api/branchlife-v1.md), [`custmerge-v1.md`](./api/custmerge-v1.md), [`articlex-v1.md`](./api/articlex-v1.md).
 
 **Quy ước đánh số (đã chốt ở T54):** mã BR tiếp nối tiền tố hiện có (đã kiểm số lớn nhất trong `02`: BR-SP-07, BR-BH-06, BR-TG-05, BR-KO-07, BR-CN-05, BR-KH-10, BR-BV-04); FSM bắt đầu từ **#14** (#11, #12 là NS, #13 là AI); ST dùng mã sẵn có ở `01`. BE-2 thêm rule mới phải lấy số sau số lớn nhất ở **cả** `02` và file này.
@@ -57,8 +57,9 @@
 | BR-BH-08 | Đặt hàng online | Đặt từ giỏ. Địa chỉ giao chọn từ **sổ địa chỉ của chính khách** (BR-TK-18). Chọn **một chi nhánh xử lý** trong các chi nhánh `ACTIVE` còn đủ hàng cho **mọi** dòng (*ASSUMPTION A3:* không tách đơn giữa chi nhánh). Kiểm tồn khả dụng (BR-KO-01) đã trừ phần đang giữ; ST09 tính phí (BR-SP-08). Thanh toán **chỉ online**, không COD (*ASSUMPTION A4*). Sau khi đặt: giữ hàng tại chi nhánh đó (BR-BH-09), xóa các dòng đã đặt khỏi giỏ, tạo Order nguồn `ONLINE`. | UC62 | 400 `BR-BH-08` nêu dòng thiếu hàng / địa chỉ hoặc chi nhánh không hợp lệ. |
 | BR-BH-09 | Giữ hàng và trừ kho | Giữ hàng khi đặt (`stock_reservations`), **nhả** khi hủy hoặc hết hạn thanh toán; khi thanh toán thành công chuyển giữ thành **xuất kho FEFO** (BR-KO-05) trong cùng transaction với `PAID`; hủy sau thanh toán mà chưa bàn giao thì **hoàn hàng về lô gốc**. Tồn khả dụng = tồn trừ phần đang giữ. | UC62, UC64, ST06 | — |
 | BR-BH-10 | Theo dõi, hủy, xác nhận | Khách chỉ xem đơn của mình (ADR-0006). Hủy được **chỉ** khi `PENDING_PAYMENT` (nhả giữ hàng); đơn đã thanh toán không hủy được trong hệ thống (ADR-0156). Xác nhận đã nhận khi `DELIVERED`. | UC64 | 409 `INVALID_STATE_TRANSITION`. |
-| BR-BH-11 | Xử lý và giao đơn | Lễ tân **của chi nhánh xử lý** làm: bắt đầu xử lý → bàn giao (bắt buộc đơn vị vận chuyển và mã vận đơn) → cập nhật đã giao hoặc ghi giao thất bại (lý do bắt buộc). Giao lại tối đa 2 lần **[CFG]** `shop.max_redelivery`; hết lượt giao lại thì xử lý ngoài hệ thống (hủy sau thất bại bỏ ở ADR-0156). Mọi cập nhật thông báo khách qua `NotificationApi` (ST20). | UC65 | 400 / 409. |
+| BR-BH-11 | Xử lý và giao đơn | Lễ tân **của chi nhánh xử lý** làm: bắt đầu xử lý → bàn giao (bắt buộc đơn vị vận chuyển và mã vận đơn) → cập nhật đã giao hoặc ghi giao thất bại (lý do bắt buộc). Giao lại tối đa 2 lần **[CFG]** `shop.max_redelivery`; hết lượt giao lại thì xử lý ngoài hệ thống (hủy sau thất bại bỏ ở ADR-0156; đơn đứng ở `DELIVERY_FAILED`, nợ chấp nhận D091). Bàn giao (#6) và giao thất bại (#8) thông báo khách qua `NotificationApi` (ST20); bắt đầu xử lý, đã giao, giao lại không thông báo *(làm rõ 30/11/2026, ADR-0163)*. | UC65 | 409 sai trạng thái; 400 `BR-BH-11` thiếu đơn vị vận chuyển / mã vận đơn / lý do, hoặc hết lượt giao lại (thứ tự: 409 → 400 đầu vào → 400 hết lượt). |
 | BR-BH-12 | Hạn thanh toán, tự hủy, tự xác nhận | Đơn `PENDING_PAYMENT` quá 24 giờ **[CFG]** `shop.payment_window_hours` bị ST10 hủy (nhả giữ hàng). Đơn `DELIVERED` quá 7 ngày **[CFG]** `shop.auto_confirm_days` được ST12 chuyển `COMPLETED`. | ST10, ST12 | — |
+| *(BR-BC-02, làm rõ 30/11/2026, ADR-0164)* | Báo cáo đơn online | Order nguồn `ONLINE` tính doanh thu lúc `PAID` (theo `paid_at`, không chờ `COMPLETED`), nhóm nguồn `ONLINE`, **chỉ tiền hàng** (`orders.total_amount`); phí vận chuyển (`online_orders.shipping_fee`) không vào doanh thu và chưa có báo cáo riêng (nợ chấp nhận D092). Đơn online bị hủy (`ONLINE_CUSTOMER`, `ONLINE_EXPIRED`) không phải thất thu. | UC89 | — |
 
 **ST09 Tính phí vận chuyển:** chạy khi báo giá và khi đặt đơn theo BR-SP-08; kết quả chốt vào `online_orders.shipping_fee`. **ST10 Hủy đơn chưa thanh toán** và **ST12 Tự xác nhận đã nhận hàng:** tác vụ định kỳ theo ADR-0007, mỗi 15 phút / mỗi giờ; mỗi lượt khóa đơn rồi mới đổi trạng thái (BR-KO khóa trước khi đọc, ADR-0106).
 
@@ -73,7 +74,7 @@
 | `PROCESSING` | MID | Chi nhánh đang chuẩn bị hàng | — |
 | `SHIPPED` | MID | Đã bàn giao đơn vị vận chuyển | Có `carrier`, `tracking_code` |
 | `DELIVERY_FAILED` | MID | Giao thất bại | Có lý do; chờ giao lại hoặc hủy |
-| `DELIVERED` | MID | Đã giao | Có `delivered_at`; trong hạn trả hàng |
+| `DELIVERED` | MID | Đã giao | Có `delivered_at`; chờ khách xác nhận hoặc ST12 tự xác nhận (không còn hạn trả hàng, ADR-0156) |
 | `COMPLETED` | FINAL | Khách đã nhận (xác nhận hoặc tự xác nhận) | — |
 | `CANCELLED` | FINAL | Đã hủy | Có `cancel_reason` |
 
@@ -87,7 +88,7 @@
 | 6 | `PROCESSING` → `SHIPPED` | Bàn giao vận chuyển | A06 | Có đơn vị vận chuyển và mã vận đơn | Thông báo khách | BR-BH-11 · UC65 |
 | 7 | `SHIPPED` → `DELIVERED` | Cập nhật đã giao | A06 | — | `delivered_at` = bây giờ | BR-BH-11 · UC65 |
 | 8 | `SHIPPED` → `DELIVERY_FAILED` | Giao thất bại | A06 | Có lý do | Thông báo khách | BR-BH-11 · UC65 |
-| 9 | `DELIVERY_FAILED` → `SHIPPED` | Giao lại | A06 | `redelivery_count` < tối đa [CFG] | `redelivery_count` + 1 | BR-BH-11 |
+| 9 | `DELIVERY_FAILED` → `SHIPPED` | Giao lại | A06 | `redelivery_count` < tối đa [CFG] (hết lượt: 400 `BR-BH-11`, ADR-0163) | `redelivery_count` + 1 | BR-BH-11 |
 | ~~10~~ | ~~`DELIVERY_FAILED` → `CANCELLED`~~ | ~~Hủy sau giao thất bại~~ — bỏ ở ADR-0156, giữ số | — | — | — | — |
 | 11 | `DELIVERED` → `COMPLETED` | Khách xác nhận đã nhận | A02 | — | — | BR-BH-10 · UC64 |
 | 12 | `DELIVERED` → `COMPLETED` | Tự xác nhận | ST12 | Quá hạn | — | BR-BH-12 |
@@ -109,7 +110,7 @@
 
 ### API
 
-- **`shop-v1`, 19 endpoint.** Giỏ (A02): `GET /me/cart`, `PUT /me/cart/items/{productId}` (đặt số lượng 1–99), `DELETE /me/cart/items/{productId}`, `DELETE /me/cart`. Đặt hàng (A02): `GET /me/online-orders/fulfillment-branches`, `GET /me/online-orders/quote` (`branchId`, `addressId` → tiền hàng, phí, tổng), `POST /me/online-orders`. Theo dõi (A02): `GET /me/online-orders`, `GET /me/online-orders/{onlineOrderId}`, `POST /me/online-orders/{onlineOrderId}/cancel`, `POST /me/online-orders/{onlineOrderId}/confirm-received`. Xử lý (A06, chi nhánh của mình; A05 xem): `GET /online-orders`, `GET /online-orders/{onlineOrderId}`, `POST /online-orders/{onlineOrderId}/start-processing`, `…/ship`, `…/mark-delivered`, `…/fail-delivery`, `…/redeliver`, `…/cancel-failed`.
+- **`shop-v1`, 18 endpoint** (#19 `cancel-failed` bỏ ở ADR-0156). Giỏ (A02): `GET /me/cart`, `PUT /me/cart/items/{productId}` (đặt số lượng 1–99), `DELETE /me/cart/items/{productId}`, `DELETE /me/cart`. Đặt hàng (A02): `GET /me/online-orders/fulfillment-branches`, `GET /me/online-orders/quote` (`branchId`, `addressId` → tiền hàng, phí, tổng), `POST /me/online-orders`. Theo dõi (A02): `GET /me/online-orders`, `GET /me/online-orders/{onlineOrderId}`, `POST /me/online-orders/{onlineOrderId}/cancel`, `POST /me/online-orders/{onlineOrderId}/confirm-received`. Xử lý (A06, chi nhánh của mình; A05 xem): `GET /online-orders`, `GET /online-orders/{onlineOrderId}`, `POST /online-orders/{onlineOrderId}/start-processing`, `…/ship`, `…/mark-delivered`, `…/fail-delivery`, `…/redeliver`.
 - Mỗi chuyển trạng thái do người kích hoạt có đúng một endpoint; chuyển do hệ thống (#2, #4, #12) không có.
 
 ### Hợp đồng chéo (cho T55)
@@ -127,24 +128,26 @@ A1 phí cố định; A2 không bán thuốc / vaccine online; A3 một chi nhá
 
 ---
 
-## C. Thanh toán online (UC63 · ST11, ST14 · T65)
+## C. Thanh toán online (UC63 · ST11 · T65)
+
+> **30/11/2026 (ADR-0162): ST14 đối soát cổng, BR-TG-10, payment-v1 #4–#6 và bảng `payment_reconciliations` / `reconciliation_items` bị bỏ (V68).** Kết quả thanh toán chỉ tin từ IPN; tiền về lệch / muộn chỉ ghi log, xử lý tay.
 
 | Mã | Use case | Actor |
 |---|---|---|
 | UC63 | Thanh toán online qua cổng thanh toán (S02) | A02, S02 |
 
-**Cổng trung lập.** Hệ thống làm việc với cổng qua interface `PaymentGatewayClient`: tạo phiên thanh toán (trả địa chỉ chuyển hướng), xác thực chữ ký callback, truy vấn giao dịch, hoàn tiền, lấy báo cáo đối soát. **Cổng chọn: VNPay** (đề xuất đã chốt ở T54; ZaloPay, MoMo vẫn thay được vì cổng đứng sau interface). **Đăng ký sandbox là việc của Hiến**, hướng dẫn ở [`payment-gateway-setup.md`](./payment-gateway-setup.md); đặc tả không viết chi tiết API của cổng nào.
+**Cổng trung lập.** Hệ thống làm việc với cổng qua interface `PaymentGatewayClient`: tạo phiên thanh toán (trả địa chỉ chuyển hướng), xác thực chữ ký callback (hoàn tiền bỏ ở ADR-0156; truy vấn giao dịch và báo cáo đối soát bỏ ở ADR-0162). **Cổng chọn: VNPay** (đề xuất đã chốt ở T54; ZaloPay, MoMo vẫn thay được vì cổng đứng sau interface). **Đăng ký sandbox là việc của Hiến**, hướng dẫn ở [`payment-gateway-setup.md`](./payment-gateway-setup.md); đặc tả không viết chi tiết API của cổng nào.
 
 ### Quy tắc
 
 | Mã | Tên | Mô tả | UC | Xử lý khi vi phạm |
 |---|---|---|---|---|
 | BR-TG-06 | Giao dịch thanh toán online | Mỗi đơn online có tối đa **một** giao dịch `PENDING` tại một thời điểm; thử lại bằng giao dịch mới khi giao dịch trước `FAILED` / `EXPIRED`, miễn đơn còn `PENDING_PAYMENT` chưa quá hạn (BR-BH-12). Số tiền giao dịch = tiền hàng + phí vận chuyển của đơn (BR-SP-08). | UC63 | 409 nêu giao dịch đang chờ. |
-| BR-TG-07 | Callback từ cổng | Endpoint callback **công khai** (không token, ADR-0005) nhưng **chỉ xử lý khi chữ ký hợp lệ**; xử lý **idempotent** theo mã tham chiếu giao dịch của hệ thống (gọi lại cùng kết quả không đổi gì). Chữ ký sai trả 400, không ghi gì ngoài log. Khóa bí mật và địa chỉ cổng ở biến môi trường, không vào CSDL, log hay audit (như BR-AI-25). | UC63 | 400. |
-| BR-TG-08 | Số tiền khớp | Số tiền cổng báo phải bằng số tiền giao dịch. Lệch → giao dịch `FAILED` và đưa vào danh sách đối soát để xử lý tay; **không** tự đánh dấu đơn đã trả. | UC63 | — |
-| BR-TG-09 | Hết hạn giao dịch (ST11) | Giao dịch `PENDING` quá 15 phút **[CFG]** `payment.txn_ttl_minutes`: trước khi chuyển `EXPIRED`, ST11 **hỏi cổng** trạng thái giao dịch; cổng báo đã thành công thì xử lý như thành công (Giao dịch#2), ngược lại `EXPIRED`. Đơn vẫn `PENDING_PAYMENT` để khách thử lại tới `payment_due_at`. | ST11 | — |
-| BR-TG-10 | Đối soát cổng (ST14) | Hằng ngày sau 02:00 (giờ Việt Nam), lấy báo cáo giao dịch hôm trước của cổng, so với `payment_transactions` theo mã tham chiếu; lệch (thiếu bên hệ thống, thiếu bên cổng, lệch số tiền, lệch trạng thái) ghi `reconciliation_items`, **không tự sửa**. SUPER_MANAGER xem và ghi chú đã xử lý. | ST14 | — |
-| BR-TG-11 | Cổng trung lập | Hệ thống chỉ làm việc với cổng qua interface `PaymentGatewayClient` (tạo phiên, xác thực chữ ký callback, truy vấn giao dịch, hoàn tiền, báo cáo đối soát); mọi tham số riêng của cổng được ánh xạ về dạng chung ở lớp tích hợp. Khóa bí mật, địa chỉ cổng ở biến môi trường `PAYMENT_GATEWAY`, `PAYMENT_MERCHANT_CODE`, `PAYMENT_SECRET`, `PAYMENT_BASE_URL`, `PAYMENT_RETURN_URL`, `PAYMENT_IPN_URL` (không phải [CFG]; BR-TG-07, không ghi vào repo; ADR-0137 D4). Cổng chọn VNPay; đăng ký sandbox là việc của Hiến, một **phụ thuộc bên ngoài**, không phải câu hỏi mở của đặc tả. Giao dịch dùng cổng nào ghi vào `payment_transactions.gateway`. | UC63, ST11, ST14, ST21 | — |
+| BR-TG-07 | Callback từ cổng | Endpoint callback là **IPN của cổng**, **công khai** (không token, ADR-0005): `GET` kèm các tham số `vnp_*`, **chỉ xử lý khi chữ ký hợp lệ** và đúng mã website (`vnp_TmnCode`); xử lý **idempotent** theo mã tham chiếu giao dịch của hệ thống (gọi lại cùng kết quả không đổi gì). *(ADR-0159, 28/11/2026)* Phản hồi **luôn HTTP 200**, không bọc envelope, kết quả ở `RspCode`: `00` đã ghi nhận · `01` không thấy giao dịch · `02` đã xử lý trước đó · `04` sai số tiền · `97` sai chữ ký hoặc sai mã website (không ghi gì ngoài log) · `99` lỗi khác (cổng gọi lại). Khóa bí mật và địa chỉ cổng ở biến môi trường, không vào CSDL, log hay audit (như BR-AI-25). | UC63 | HTTP 200, `RspCode` `97` (sai chữ ký). |
+| BR-TG-08 | Số tiền khớp | Số tiền cổng báo phải bằng số tiền giao dịch. Lệch → giao dịch `FAILED`, ghi log để xử lý tay (ADR-0162); **không** tự đánh dấu đơn đã trả. | UC63 | — |
+| BR-TG-09 | Hết hạn giao dịch (ST11) | Giao dịch `PENDING` quá 15 phút **[CFG]** `payment.txn_ttl_minutes` cộng thời gian chờ IPN (tham số vận hành `PAYMENT_TXN_EXPIRY_GRACE`, mặc định 10 phút) → ST11 chuyển `EXPIRED`, **không hỏi cổng** *(ADR-0161, 30/11/2026; trước đó: hỏi cổng trước khi chuyển)*. Kết quả thành công chỉ đến qua callback (BR-TG-07); callback thành công tới sau khi đã `EXPIRED` xử lý như "thành công về muộn" (dưới FSM #15). Đơn vẫn `PENDING_PAYMENT` để khách thử lại tới `payment_due_at`; giữ hàng không đổi; không thông báo. | ST11 | — |
+| ~~BR-TG-10~~ | ~~Đối soát cổng (ST14)~~ | **Bỏ ở ADR-0162** (VNPay sandbox không trả lời `querydr`; không có báo cáo ngày). Bản cũ: hằng ngày sau 02:00 (giờ Việt Nam), lấy báo cáo giao dịch hôm trước của cổng, so với `payment_transactions` theo mã tham chiếu; lệch (thiếu bên hệ thống, thiếu bên cổng, lệch số tiền, lệch trạng thái) ghi `reconciliation_items`, **không tự sửa**. SUPER_MANAGER xem và ghi chú đã xử lý. | ST14 | — |
+| BR-TG-11 | Cổng trung lập | Hệ thống chỉ làm việc với cổng qua interface `PaymentGatewayClient` (tạo phiên, xác thực chữ ký callback; hoàn tiền bỏ ở ADR-0156; truy vấn giao dịch, báo cáo đối soát bỏ ở ADR-0162); mọi tham số riêng của cổng được ánh xạ về dạng chung ở lớp tích hợp. Khóa bí mật, địa chỉ cổng ở biến môi trường `PAYMENT_GATEWAY`, `PAYMENT_MERCHANT_CODE`, `PAYMENT_SECRET`, `PAYMENT_BASE_URL`, `PAYMENT_RETURN_URL`, `PAYMENT_IPN_URL` (không phải [CFG]; BR-TG-07, không ghi vào repo; ADR-0137 D4). Cổng chọn VNPay; đăng ký sandbox là việc của Hiến, một **phụ thuộc bên ngoài**, không phải câu hỏi mở của đặc tả. Giao dịch dùng cổng nào ghi vào `payment_transactions.gateway`. | UC63, ST11 | — |
 
 ### Máy trạng thái #15 — Giao dịch thanh toán online
 
@@ -161,22 +164,22 @@ A1 phí cố định; A2 không bán thuốc / vaccine online; A3 một chi nhá
 | # | Từ → Sang | Sự kiện | Người kích hoạt | Điều kiện | Hệ quả | Nguồn |
 |---|---|---|---|---|---|---|
 | 1 | — → `PENDING` | Bắt đầu thanh toán | A02 | Đơn `PENDING_PAYMENT` chưa quá hạn; không có giao dịch `PENDING` khác | Tạo phiên ở cổng; trả địa chỉ chuyển hướng; `expires_at` = bây giờ + 15 phút | BR-TG-06 · UC63 |
-| 2 | `PENDING` → `SUCCEEDED` | Cổng báo thành công | SYS ← callback hợp lệ, hoặc ST11 hỏi cổng | Chữ ký hợp lệ; số tiền khớp | Đơn hàng online#2 (`PAID`, xuất kho FEFO) | BR-TG-07, 08, 09 |
-| 3 | `PENDING` → `FAILED` | Cổng báo thất bại / lệch tiền | SYS ← callback hợp lệ | — | Lệch tiền: thêm mục đối soát | BR-TG-07, 08 |
-| 4 | `PENDING` → `EXPIRED` | Hết hạn | ST11 | Quá `expires_at` và cổng không báo thành công | — | BR-TG-09 |
+| 2 | `PENDING` → `SUCCEEDED` | Cổng báo thành công | SYS ← callback hợp lệ | Chữ ký hợp lệ; số tiền khớp | Đơn hàng online#2 (`PAID`, xuất kho FEFO) | BR-TG-07, 08 |
+| 3 | `PENDING` → `FAILED` | Cổng báo thất bại / lệch tiền | SYS ← callback hợp lệ | — | Lệch tiền: ghi log, xử lý tay | BR-TG-07, 08 |
+| 4 | `PENDING` → `EXPIRED` | Hết hạn | ST11 | Quá `expires_at` + thời gian chờ IPN (ADR-0161) | — | BR-TG-09 |
 | 5 | `PENDING` → `CANCELLED` | Đơn bị hủy | SYS ← Đơn hàng online#3, #4 | — | Hủy phiên ở cổng nếu cổng hỗ trợ | BR-BH-10, 12 |
 
-**Giao dịch thành công về muộn (ADR-0137 D3).** Cổng báo thành công cho một giao dịch mà đơn đã `CANCELLED`. Nếu giao dịch còn `PENDING` (VNPay không hủy được phiên chưa thanh toán, nên đây là trường hợp thường): đi cạnh #2 bình thường `PENDING → SUCCEEDED`, đơn **vẫn** `CANCELLED`; không tự hoàn (ADR-0156), chênh lệch hiện ở đối soát (ST14) để xử lý tay. Nếu giao dịch đã ở trạng thái FINAL (`CANCELLED` / `EXPIRED` / `FAILED`): **không đổi trạng thái** (FINAL giữ nguyên, không thêm cạnh); callback chỉ được ghi log và thành một mục đối soát cho ST14 để xử lý tay (BR-TG-10). Khi thông báo `PAYMENT_FAILED` (D3) được đưa vào outbox, bên gọi phải tự truyền đủ biến của mẫu, gồm `ten_khach`, vì `enqueue` không kiểm `required_vars`.
+**Giao dịch thành công về muộn (ADR-0137 D3).** Cổng báo thành công cho một giao dịch mà đơn đã `CANCELLED`. Nếu giao dịch còn `PENDING` (VNPay không hủy được phiên chưa thanh toán, nên đây là trường hợp thường): đi cạnh #2 bình thường `PENDING → SUCCEEDED`, đơn **vẫn** `CANCELLED`; không tự hoàn (ADR-0156), ghi log `PAYMENT_LATE_SUCCESS` để xử lý tay (ADR-0162). Nếu giao dịch đã ở trạng thái FINAL (`CANCELLED` / `EXPIRED` / `FAILED`): **không đổi trạng thái** (FINAL giữ nguyên, không thêm cạnh); callback chỉ được ghi log `PAYMENT_LATE_SUCCESS_ON_FINAL` để xử lý tay (ADR-0162). Khi thông báo `PAYMENT_FAILED` (D3) được đưa vào outbox, bên gọi phải tự truyền đủ biến của mẫu, gồm `ten_khach`, vì `enqueue` không kiểm `required_vars`.
 
 ### Dữ liệu (05 bổ sung)
 
 - `payment_transactions` — ROOT · SM #15: `id`, `code VARCHAR(40) UQ NN` (mã tham chiếu gửi cổng), `online_order_id FK NN`, `gateway VARCHAR(20) NN` (tên cổng, ví dụ `VNPAY`), `amount BIGINT NN CHECK > 0`, `status VARCHAR(30) NN CHECK`, `gateway_txn_id VARCHAR(100)?`, `redirect_url VARCHAR(1000)?`, `expires_at TIMESTAMPTZ NN`, `paid_at?`, `failure_reason VARCHAR(300)?`. `UNIQUE (online_order_id) WHERE status = 'PENDING'` (BR-TG-06); `UNIQUE (gateway, gateway_txn_id) WHERE gateway_txn_id IS NOT NULL`; Index `(status, expires_at) WHERE status = 'PENDING'` cho ST11.
-- `payment_reconciliations` — ROOT: `id`, `recon_date DATE UQ NN`, `status VARCHAR(30) CHECK ('RUNNING','MATCHED','MISMATCHED','FAILED')`, `txn_count INT`, `mismatch_count INT`, `finished_at?`.
-- `reconciliation_items` — PART: `id`, `reconciliation_id FK`, `kind VARCHAR(30) CHECK ('MISSING_LOCAL','MISSING_GATEWAY','AMOUNT_DIFF','STATUS_DIFF')`, `transaction_id FK?`, `gateway_ref VARCHAR(100)?`, `our_amount BIGINT?`, `gateway_amount BIGINT?`, `resolved_by FK→accounts?`, `resolved_note VARCHAR(300)?`, `resolved_at?`.
+- ~~`payment_reconciliations`~~ (gỡ ở V68, ADR-0162) — ROOT: `id`, `recon_date DATE UQ NN`, `status VARCHAR(30) CHECK ('RUNNING','MATCHED','MISMATCHED','FAILED')`, `txn_count INT`, `mismatch_count INT`, `finished_at?`.
+- ~~`reconciliation_items`~~ (gỡ ở V68, ADR-0162) — PART: `id`, `reconciliation_id FK`, `kind VARCHAR(30) CHECK ('MISSING_LOCAL','MISSING_GATEWAY','AMOUNT_DIFF','STATUS_DIFF')`, `transaction_id FK?`, `gateway_ref VARCHAR(100)?`, `our_amount BIGINT?`, `gateway_amount BIGINT?`, `resolved_by FK→accounts?`, `resolved_note VARCHAR(300)?`, `resolved_at?`.
 
 ### API (`payment-v1`, 6 endpoint)
 
-`POST /me/online-orders/{onlineOrderId}/pay` (A02, tạo giao dịch, trả `redirectUrl`) · `GET /me/payment-transactions/{transactionId}` (A02, trang kết quả hỏi trạng thái) · `POST /public/payment-gateway/callback` (công khai, kiểm chữ ký) · `GET /payment-reconciliations` (A04) · `GET /payment-reconciliations/{reconciliationId}/items` (A04) · `POST /payment-reconciliation-items/{itemId}/resolve` (A04, ghi chú).
+`POST /me/online-orders/{onlineOrderId}/pay` (A02, tạo giao dịch, trả `redirectUrl`) · `GET /me/payment-transactions/{transactionId}` (A02, trang kết quả hỏi trạng thái) · `GET /public/payment-gateway/callback` (công khai, IPN của cổng, kiểm chữ ký; luôn 200 kèm `RspCode`, ADR-0159). ~~#4–#6 đối soát~~ bỏ ở ADR-0162.
 
 ### Hợp đồng chéo
 
@@ -392,7 +395,7 @@ Dữ liệu: `articles` thêm `author_account_id FK→accounts?`, `review_note V
 | E. Kho mở rộng | UC77, 78, 79 | #18, #19 | 4 | `stockops` (13) |
 | F. Chi nhánh, khách, bài viết | UC13, 27, 80, 82 | #20, #21 | 2 + cột mới | `branchlife` (4), `custmerge` (2), `articlex` (14) |
 
-**Đủ phạm vi T52:** 15 UC (UC13, 27, 32, 61–65, 68, 69, 77–79, 80, 82) và 6 ST (ST09–ST12, ST14, ST21) đều có quy tắc, máy trạng thái (nơi có chuyển trạng thái), dữ liệu và API. Tổng khoảng 73 endpoint, 8 module generator. *(27/11/2026: UC68, 69, ST21 và `returns` bỏ ở ADR-0156.)*
+**Đủ phạm vi T52:** 15 UC (UC13, 27, 32, 61–65, 68, 69, 77–79, 80, 82) và 6 ST (ST09–ST12, ST14, ST21) đều có quy tắc, máy trạng thái (nơi có chuyển trạng thái), dữ liệu và API. Tổng khoảng 73 endpoint, 8 module generator. *(27/11/2026: UC68, 69, ST21 và `returns` bỏ ở ADR-0156; 30/11/2026: ST14 và payment-v1 #4–#6 bỏ ở ADR-0162.)*
 
 ### Sự kiện chéo mới
 
@@ -434,7 +437,7 @@ Dữ liệu: `articles` thêm `author_account_id FK→accounts?`, `review_note V
 | Chi nhánh xử lý đơn online (B, BR-BH-08, A3) | Khách chọn **một** chi nhánh `ACTIVE` đủ hàng cho mọi dòng (autopilot 15/11, ADR-0137) |
 | Hoàn về lô gốc (ADR-0117 TBD-1) | Cộng lại đúng các lô của movement âm nguồn, lô hạn muộn nhất trước, không quá số đã xuất từ lô đó; movement mới `SALE_RETURN`, nguồn `orders` hoặc `return_requests` (autopilot 15/11, ADR-0137 D1) — **bỏ ở ADR-0156** |
 | Lý do giao thất bại (TBD-2) | Cột `online_orders.delivery_failure_reason VARCHAR(500)` NULL, migration cùng task xử lý & giao đơn (autopilot 15/11, ADR-0137 D2) |
-| `markPaymentCancelled` (TBD-5, C Q3) | Đơn vẫn `PENDING_PAYMENT`, không đổi trạng thái, idempotent, outbox `PAYMENT_FAILED`; giao dịch thành công về muộn cho đơn đã hủy → chỉ hiện ở đối soát, không tự hoàn (ADR-0156) (autopilot 15/11, ADR-0137 D3) |
+| `markPaymentCancelled` (TBD-5, C Q3) | Đơn vẫn `PENDING_PAYMENT`, không đổi trạng thái, idempotent, outbox `PAYMENT_FAILED`; giao dịch thành công về muộn cho đơn đã hủy → chỉ log, xử lý tay, không tự hoàn (ADR-0156, 0162) (autopilot 15/11, ADR-0137 D3) |
 | Callback cổng và khóa cổng (C, Q2) | Không allowlist IP; tin cậy bằng chữ ký HMAC-SHA512 + số tiền + idempotent; khóa ở biến môi trường `PAYMENT_*`, không phải [CFG] (autopilot 15/11, ADR-0137 D4) |
 | Khóa giữ hàng (BR-BH-08/09, ST06) | `carts` → đọc `branches` → mọi `stock_lots` một câu `ORDER BY id FOR NO KEY UPDATE` → INSERT → `document_counters`; trừ `HELD` ở mọi nơi kiểm tồn (autopilot 15/11, ADR-0137 D5) |
 | ST06 một phần | Tất cả hoặc không: không giữ hàng một phần, 400 `BR-BH-08` (autopilot 15/11, ADR-0137 D6) |

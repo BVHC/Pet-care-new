@@ -41,7 +41,7 @@ class SchemaMigrationIT {
      * = 59, cộng 10 bảng tầng 3 phần BE-1 (V36–V39: Nhân sự 3, phẫu thuật 1, vật tư tiêu hao 1, nội trú 3, khiếu nại 2;
      * docs/adr/0113), cộng 19 bảng tầng 3 phần BE-2 (V43–V48: phí 3, thương mại điện tử 4, thanh toán 3, trả hàng 3,
      * kho 4, gộp khách 1, bình luận 1; docs/adr/0117) = 88, trừ 2 bảng khiếu nại gỡ ở V51 (docs/adr/0122, 0131) = 86,
-     * trừ 3 bảng trả hàng / hoàn tiền gỡ ở V66 (docs/adr/0156) = 83.
+     * trừ 3 bảng trả hàng / hoàn tiền gỡ ở V66 (docs/adr/0156) = 83, trừ 2 bảng đối soát gỡ ở V68 (docs/adr/0162) = 81.
      */
     private static final Set<String> ERD_TABLES = Set.of(
             "accounts", "staff_profiles", "otp_tokens", "sessions", "audit_logs", "system_configs",
@@ -58,8 +58,7 @@ class SchemaMigrationIT {
             "shift_definitions", "shift_assignments", "shift_requests", "surgeries", "visit_material_usages",
             "admissions", "admission_orders", "admission_observations",
             "shipping_fee_configs", "branch_home_visit_fees", "service_material_norms", "carts", "cart_items",
-            "online_orders", "stock_reservations", "payment_transactions", "payment_reconciliations",
-            "reconciliation_items", "stock_transfers",
+            "online_orders", "stock_reservations", "payment_transactions", "stock_transfers",
             "stock_transfer_lines", "stock_counts", "stock_count_lines", "customer_merges", "article_comments");
 
     /** Bảng loại LOG trong erd: chỉ có {@code created_at} (erd §0 L14). */
@@ -81,8 +80,7 @@ class SchemaMigrationIT {
             "cashier_shifts.expected_transfer", "cashier_shifts.counted_cash", "cashier_shifts.difference",
             "payments.amount", "stock_receipt_lines.unit_cost",
             "shipping_fee_configs.base_fee", "shipping_fee_configs.free_threshold", "branch_home_visit_fees.fee",
-            "online_orders.shipping_fee", "payment_transactions.amount",
-            "reconciliation_items.our_amount", "reconciliation_items.gateway_amount");
+            "online_orders.shipping_fee", "payment_transactions.amount");
 
     /** erd §0 L23: giờ trong ngày là TIME. */
     private static final List<String> TIME_COLUMNS = List.of(
@@ -128,8 +126,6 @@ class SchemaMigrationIT {
                 "DELIVERY_FAILED", "DELIVERED", "COMPLETED", "CANCELLED"));
         STATE_COLUMNS.put("stock_reservations.status", Set.of("HELD", "CONSUMED", "RELEASED"));
         STATE_COLUMNS.put("payment_transactions.status", Set.of("PENDING", "SUCCEEDED", "FAILED", "EXPIRED", "CANCELLED"));
-        STATE_COLUMNS.put("payment_reconciliations.status", Set.of("RUNNING", "MATCHED", "MISMATCHED", "FAILED"));
-        STATE_COLUMNS.put("reconciliation_items.kind", Set.of("MISSING_LOCAL", "MISSING_GATEWAY", "AMOUNT_DIFF", "STATUS_DIFF"));
         STATE_COLUMNS.put("stock_transfers.status", Set.of("IN_TRANSIT", "RECEIVED", "CANCELLED"));
         STATE_COLUMNS.put("stock_counts.status", Set.of("OPEN", "CONFIRMED", "CANCELLED"));
         STATE_COLUMNS.put("stock_counts.scope", Set.of("ALL", "CATEGORY"));
@@ -224,11 +220,12 @@ class SchemaMigrationIT {
         // V66 gỡ trả hàng / hoàn tiền: 3 bảng, 2 khóa [CFG], 6 mẫu RETURN_* / REFUND_*, lý do RETURN_DISCARD (docs/adr/0156;
         // V65 giữ cho docs/adr/0153),
         // V67 công tắc [CFG] ai.chat.intent_llm_enabled (docs/adr/0157; viết là V66, đổi số vì V66 của BE-2 vào origin/dev trước),
+        // V68 gỡ đối soát cổng: payment_reconciliations, reconciliation_items (docs/adr/0162, bỏ ST14),
         // V9000 chỉ ở test: baseline session.access_ttl_minutes = 720
         assertThat(rows).extracting(row -> row.get("version"))
                 .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
                         "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30",
-                        "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "66", "67", "9000");
+                        "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "66", "67", "68", "9000");
         assertThat(rows).allSatisfy(row -> assertThat(row).containsEntry("success", true));
     }
 
@@ -331,7 +328,7 @@ class SchemaMigrationIT {
                 WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'flyway_schema_history'
                 """, String.class);
 
-        assertThat(ERD_TABLES).hasSize(83);
+        assertThat(ERD_TABLES).hasSize(81);
         // document_counters (V14, ADR-0043) và refresh_tokens (V27, ADR-0091) là bảng hạ tầng ngoài ERD v16
         // (erd 13 muc 18)
         assertThat(tables).containsExactlyInAnyOrderElementsOf(
@@ -807,7 +804,8 @@ class SchemaMigrationIT {
                 + "ai_item_profiles.updated_by; V36–V38: + 13 cột — shift_assignments 2, shift_requests 2, surgeries 3, "
                 + "visit_material_usages 1, admissions 2, admission_orders 2, admission_observations 1; V39 thêm 3 cột "
                 + "của complaints / complaint_messages và V51 gỡ lại; V43–V48 của BE-2: + 16 cột ở 14 bảng; V55 gỡ feedbacks.resolved_by; "
-                + "V66 gỡ return_requests.created_by / decided_by, refunds.confirmed_by)").hasSize(70);
+                + "V66 gỡ return_requests.created_by / decided_by, refunds.confirmed_by; V68 gỡ reconciliation_items.resolved_by)")
+                .hasSize(69);
 
         List<String> unindexed = jdbc.queryForList("""
                 SELECT c.conrelid::regclass || '.' || a.attname

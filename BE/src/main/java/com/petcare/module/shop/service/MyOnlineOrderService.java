@@ -90,7 +90,10 @@ public class MyOnlineOrderService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<OnlineOrderSummaryResponse> list(OnlineOrderStatus status, int page, int size) {
         Long customerId = ownCustomerId();
-        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE), NEWEST_FIRST);
+        int clampedSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        // page × size không được vượt int (D075, ADR-0164): offset lớn hơn làm Spring Data ném lỗi → 500.
+        Pageable pageable = PageRequest.of(Math.min(Math.max(page, 0), Integer.MAX_VALUE / clampedSize), clampedSize,
+                NEWEST_FIRST);
         Page<OnlineOrder> found = status == null ? onlineOrders.findByCustomerId(customerId, pageable)
                 : onlineOrders.findByCustomerIdAndStatus(customerId, status, pageable);
         Map<Long, List<OnlineOrderLineInput>> lines = sales
@@ -126,7 +129,7 @@ public class MyOnlineOrderService {
         Long accountId = scope.current().accountId();
         OnlineOrder order = lockOwn(onlineOrderId);
         if (order.getStatus() != OnlineOrderStatus.PENDING_PAYMENT) {
-            // #13 (PAID / PROCESSING) có trong FSM nhưng chưa làm: không để khách hủy đơn đã thu tiền khi chưa hoàn được
+            // #13 (PAID / PROCESSING → CANCELLED) bỏ ở ADR-0156, đã gỡ khỏi FSM (ADR-0163): đơn đã thu tiền không hủy được
             throw new InvalidStateTransitionException(fsmName(), order.getStatus().name(),
                     OnlineOrderStatus.CANCELLED.name());
         }

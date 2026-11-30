@@ -458,14 +458,18 @@ class OnlineOrderFulfillmentIT extends CashierItSupport {
         assertThat(call(HttpMethod.GET, STAFF + "/" + paid.id(), branchManager, null).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
         assertThat(call(HttpMethod.GET, STAFF, branchManager, null).getStatusCode()).isEqualTo(HttpStatus.OK);
-        for (String token : List.of(branchManager, a.token(), superManager)) {
+        // ADR-0163 A1: VET, CARETAKER cùng chi nhánh và ADMIN cũng bị chặn theo vai trò.
+        String vet = token(staff("VET", branch));
+        String caretaker = token(staff("CARETAKER", branch));
+        String admin = token(staff("ADMIN", null));
+        for (String token : List.of(branchManager, a.token(), superManager, vet, caretaker, admin)) {
             assertError(start(token, paid.id()), HttpStatus.FORBIDDEN, "ACCESS_DENIED");
             assertError(ship(token, processing.id(), "GHN", "T"), HttpStatus.FORBIDDEN, "ACCESS_DENIED");
             assertError(deliver(token, shipped.id()), HttpStatus.FORBIDDEN, "ACCESS_DENIED");
             assertError(fail(token, shipped.id(), "Lý do"), HttpStatus.FORBIDDEN, "ACCESS_DENIED");
             assertError(redeliver(token, failed.id(), "GHN", "T"), HttpStatus.FORBIDDEN, "ACCESS_DENIED");
         }
-        for (String token : List.of(a.token(), superManager)) {
+        for (String token : List.of(a.token(), superManager, vet, caretaker, admin)) {
             assertError(call(HttpMethod.GET, STAFF, token, null), HttpStatus.FORBIDDEN, "ACCESS_DENIED");
             assertError(call(HttpMethod.GET, STAFF + "/" + paid.id(), token, null), HttpStatus.FORBIDDEN, "ACCESS_DENIED");
         }
@@ -526,6 +530,15 @@ class OnlineOrderFulfillmentIT extends CashierItSupport {
         assertThat((List<Map<String, Object>>) other.get("content")).extracting(r -> number(r.get("onlineOrderId")))
                 .containsExactly(foreign.id());
         assertError(call(HttpMethod.GET, STAFF + "?status=BOGUS", rec, null), HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST");
+
+        // ADR-0163 V2 (D075): page × size vượt int → trang rỗng 200, không 500.
+        Map<String, Object> huge = data(call(HttpMethod.GET, STAFF + "?page=2147483647&size=20", rec, null),
+                HttpStatus.OK);
+        assertThat((List<Map<String, Object>>) huge.get("content")).isEmpty();
+        assertThat(huge).containsEntry("totalElements", 3);
+        // ADR-0163 M1: summary đúng 8 trường của hợp đồng OnlineOrderSummary.
+        assertThat(content.get(0).keySet()).containsExactlyInAnyOrder("onlineOrderId", "salesOrderId", "code",
+                "status", "branchName", "itemCount", "total", "createdAt");
     }
 
     @Test
@@ -541,6 +554,13 @@ class OnlineOrderFulfillmentIT extends CashierItSupport {
                 .containsEntry("branchId", (int) branch);
         assertThat((List<Map<String, Object>>) detail.get("lines")).hasSize(1);
         assertThat(started.keySet()).isEqualTo(detail.keySet());
+        // ADR-0163 M1: đúng 24 trường của hợp đồng OnlineOrder; lý do giao thất bại chỉ lưu, không trả (ADR-0146 F2).
+        assertThat(detail.keySet()).containsExactlyInAnyOrder("onlineOrderId", "salesOrderId", "code", "status",
+                "branchId", "branchName", "receiverName", "receiverPhone", "shipAddress", "lines", "subtotal",
+                "shippingFee", "total", "carrier", "trackingCode", "redeliveryCount", "paymentDueAt", "paidAt",
+                "shippedAt", "deliveredAt", "completedAt", "cancelledAt", "cancelReason", "createdAt");
+        assertThat(((List<Map<String, Object>>) detail.get("lines")).get(0).keySet()).containsExactlyInAnyOrder(
+                "productId", "name", "unit", "unitPrice", "quantity", "lineTotal");
     }
 
     // ================================================================ giao dịch

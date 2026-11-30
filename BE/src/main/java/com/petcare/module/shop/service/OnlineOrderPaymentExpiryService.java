@@ -104,6 +104,11 @@ public class OnlineOrderPaymentExpiryService {
             log.warn("ONLINE_ORDER_EXPIRY_SKIPPED_PAID onlineOrderId={}", order.getId());
             return Result.SKIPPED;
         }
+        if (payments.hasPendingForOnlineOrder(order.getId())) {
+            // docs/adr/0161 D4: còn giao dịch chờ cổng — chờ IPN hoặc ST11 đóng (EXPIRED) rồi lượt sau mới hủy
+            log.warn("ONLINE_ORDER_EXPIRY_WAITING_TXN onlineOrderId={}", order.getId());
+            return Result.SKIPPED;
+        }
         fsm.validateTransition(order.getStatus(), OnlineOrderStatus.CANCELLED);
         // orders → payment_transactions → stock_reservations (ADR-0145)
         sales.cancel(order.getOrderId(), OnlineCancelType.EXPIRED, null, EXPIRED_REASON);

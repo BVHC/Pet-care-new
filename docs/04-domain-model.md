@@ -173,8 +173,8 @@
 | OnlineOrder | `online_orders` | ROOT | #14 | `08` §B |
 | StockReservation | `stock_reservations` | PART |  | `08` §B |
 | PaymentTransaction | `payment_transactions` | ROOT | #15 | `08` §C |
-| PaymentReconciliation | `payment_reconciliations` | ROOT |  | `08` §C |
-| ReconciliationItem | `reconciliation_items` | PART |  | `08` §C |
+| ~~PaymentReconciliation~~ | ~~`payment_reconciliations`~~ (gỡ ở V68, ADR-0162) | ROOT |  | `08` §C |
+| ~~ReconciliationItem~~ | ~~`reconciliation_items`~~ (gỡ ở V68, ADR-0162) | PART |  | `08` §C |
 | ReturnRequest | `return_requests` | ROOT | #16 | `08` §D |
 | ReturnRequestLine | `return_request_lines` | PART |  | `08` §D |
 | Refund | `refunds` | ROOT | #17 | `08` §D |

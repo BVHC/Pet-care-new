@@ -438,6 +438,16 @@ class MyOnlineOrderIT extends CashierItSupport {
         assertThat(clamped).containsEntry("size", 100);
         assertError(call(HttpMethod.GET, BASE + "?status=NOPE", a.token(), null), HttpStatus.BAD_REQUEST,
                 "MALFORMED_REQUEST");
+
+        // ADR-0164 E3 (D075): page × size vượt int → 200 trang rỗng, không 500.
+        Map<String, Object> huge = data(call(HttpMethod.GET, BASE + "?page=2147483647&size=20", a.token(), null),
+                HttpStatus.OK);
+        assertThat((List<?>) huge.get("content")).isEmpty();
+        assertThat(huge).containsEntry("totalElements", 3);
+        // ADR-0164 E3b: id không phải số → 400, không 500.
+        assertError(call(HttpMethod.GET, BASE + "/abc", a.token(), null), HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST");
+        assertError(call(HttpMethod.POST, BASE + "/abc/confirm-received", a.token(), null), HttpStatus.BAD_REQUEST,
+                "MALFORMED_REQUEST");
     }
 
     @Test

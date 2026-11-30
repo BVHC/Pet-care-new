@@ -1,7 +1,9 @@
 package com.petcare.module.shop.service;
 
+import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.stereotype.Component;
@@ -17,6 +19,7 @@ import com.petcare.module.identity.api.AccountContactApi;
 import com.petcare.module.identity.api.AccountContactApi.AccountContact;
 import com.petcare.module.identity.api.NotificationTemplateCode;
 import com.petcare.module.shop.entity.OnlineOrder;
+import com.petcare.platform.config.TimeConfig;
 
 /**
  * Thông báo cho khách của xử lý và giao đơn online (BR-BH-11, 08 §B #6 và #8; docs/adr/0146). Chỉ ghi outbox trong
@@ -26,6 +29,9 @@ import com.petcare.module.shop.entity.OnlineOrder;
  */
 @Component
 class OnlineOrderNotices {
+
+    /** Cùng định dạng hạn thanh toán với ONLINE_ORDER_PLACED ({@code OnlineOrderService.DUE_FORMAT}). */
+    private static final DateTimeFormatter DUE_FORMAT = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
 
     private final NotificationApi notifications;
     private final CustomerQueryApi customers;
@@ -76,6 +82,36 @@ class OnlineOrderNotices {
         payload.put("ly_do", reason);
         send(contact, NotificationTemplateCode.ONLINE_ORDER_CANCELLED, NotificationTemplateCode.ONLINE_ORDER_CANCELLED_APP,
                 payload);
+    }
+
+    /** ONLINE_ORDER_PAID (#2, UC63): {@code ma_don}, {@code tong_tien}, {@code chi_nhanh}. */
+    void paid(OnlineOrder order, long amount) {
+        CustomerContact contact = contact(order);
+        BranchSummary branch = branches.findBranch(order.getBranchId()).orElseThrow(() -> new IllegalStateException(
+                "Chi nhánh #" + order.getBranchId() + " của đơn online " + order.getCode() + " không tồn tại"));
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("ten_khach", contact.fullName());
+        payload.put("ma_don", order.getCode());
+        payload.put("tong_tien", money(amount));
+        payload.put("chi_nhanh", branch.name());
+        send(contact, NotificationTemplateCode.ONLINE_ORDER_PAID, NotificationTemplateCode.ONLINE_ORDER_PAID_APP,
+                payload);
+    }
+
+    /** PAYMENT_FAILED (ADR-0137 D3): {@code ma_don}, {@code tong_tien}, {@code han_thanh_toan}. */
+    void paymentFailed(OnlineOrder order, long amount) {
+        CustomerContact contact = contact(order);
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("ten_khach", contact.fullName());
+        payload.put("ma_don", order.getCode());
+        payload.put("tong_tien", money(amount));
+        payload.put("han_thanh_toan", DUE_FORMAT.format(order.getPaymentDueAt().atZone(TimeConfig.BUSINESS_ZONE)));
+        send(contact, NotificationTemplateCode.PAYMENT_FAILED, NotificationTemplateCode.PAYMENT_FAILED_APP, payload);
+    }
+
+    /** Cùng định dạng với ONLINE_ORDER_PLACED ({@code OnlineOrderService.notifyPlaced}). */
+    private static String money(long amount) {
+        return String.format(Locale.of("vi", "VN"), "%,d đ", amount);
     }
 
     private CustomerContact contact(OnlineOrder order) {

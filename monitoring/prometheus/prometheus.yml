@@ -1,4 +1,4 @@
-# Prometheus của Pet Care (docs/adr/0155). Chạy bằng `docker compose --profile monitoring up -d`.
+# Prometheus của Pet Care (docs/adr/0155, 0160: chỉ đọc BE, không exporter). Chạy cùng stack: `docker compose up -d`.
 # Mọi target nằm trong mạng docker `petcare-network`; không target nào publish cổng số liệu ra host.
 global:
   scrape_interval: 15s
@@ -14,14 +14,6 @@ scrape_configs:
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ["backend:9091"]
-
-  - job_name: postgres
-    static_configs:
-      - targets: ["postgres-exporter:9187"]
-
-  - job_name: redis
-    static_configs:
-      - targets: ["redis-exporter:9121"]
 
   - job_name: prometheus
     static_configs:

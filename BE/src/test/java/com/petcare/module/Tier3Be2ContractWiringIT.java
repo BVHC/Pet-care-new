@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -24,7 +25,7 @@ import com.petcare.module.shop.api.OnlineOrderApi;
  * Nối dây các interface chéo tầng 3 của BE-2 trong Spring thật (T55c, docs/adr/0117): mỗi interface có đúng một bean (không
  * mơ hồ khi tiêm) và method mới mà bản thật chưa ghi đè ném {@link UnsupportedOperationException} chứ không trả giá trị giả.
  * Với interface đã có bản thật (inventory, sales, customer, catalog, branch, boarding) bean là lớp thật kế thừa thân
- * {@code default}; với interface mới của shop bean là {@code *Placeholder} (cổng thanh toán đã có bản thật từ task 127). Gọi trong transaction vì bản
+ * {@code default}; {@code OnlineOrderApi} của shop có bản thật từ UC63 (docs/adr/0159), cổng thanh toán từ task 127. Gọi trong transaction vì bản
  * thật của method ghi chạy {@code MANDATORY} (06 §1).
  */
 @SpringBootTest
@@ -52,10 +53,9 @@ class Tier3Be2ContractWiringIT {
     }
 
     @Test
-    void newInterfacesAreBackedByTheirPlaceholderBean() {
-        assertThat(onlineOrders.getClass().getSimpleName()).isEqualTo("OnlineOrderApiPlaceholder");
-
-        assertPlaceholder(() -> onlineOrders.markPaid(1L, "TXN-1"));
+    void onlineOrderApiIsBackedByItsRealBean() {
+        // UC63 (docs/adr/0159): bản thật thay OnlineOrderApiPlaceholder; đúng một bean (tiêm không mơ hồ)
+        assertThat(AopUtils.getTargetClass(onlineOrders).getSimpleName()).isEqualTo("OnlineOrderPaymentService");
     }
 
     private void assertPlaceholder(Runnable call) {

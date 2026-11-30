@@ -246,6 +246,51 @@ class OnlineOrderFulfillmentServiceTest {
         verifyNoInteractions(notices);
     }
 
+    /** ADR-0163 V3: chỉ khoảng trắng Unicode (U+3000) lọt qua @NotBlank nhưng vẫn là 400 BR-BH-11, không 500. */
+    @Test
+    void failDeliveryWithOnlyUnicodeWhitespaceIs400BrBh11NotA500() {
+        OnlineOrder order = order(OnlineOrderStatus.SHIPPED);
+
+        assertThatThrownBy(() -> service.failDelivery(ONLINE_ID, "　　"))
+                .isInstanceOfSatisfying(BusinessRuleViolationException.class,
+                        e -> assertThat(e.getRuleId()).isEqualTo("BR-BH-11"));
+
+        assertThat(order.getStatus()).isEqualTo(OnlineOrderStatus.SHIPPED);
+        verify(onlineOrders, never()).saveAndFlush(any());
+        verifyNoInteractions(notices);
+    }
+
+    /** ADR-0146 F3 / ADR-0163 V1: trạng thái sai (409) được báo trước đầu vào thiếu (400). */
+    @Test
+    void aWrongStateIs409EvenWhenTheBodyIsAlsoMissing() {
+        ShipRequest empty = new ShipRequest(null, null);
+        order(OnlineOrderStatus.PAID);
+        assertThatThrownBy(() -> service.ship(ONLINE_ID, empty)).isInstanceOf(InvalidStateTransitionException.class);
+        assertThatThrownBy(() -> service.redeliver(ONLINE_ID, empty))
+                .isInstanceOf(InvalidStateTransitionException.class);
+        order(OnlineOrderStatus.PROCESSING);
+        assertThatThrownBy(() -> service.failDelivery(ONLINE_ID, null))
+                .isInstanceOf(InvalidStateTransitionException.class);
+
+        verify(onlineOrders, never()).saveAndFlush(any());
+        verify(config, never()).getInt(any());
+        verifyNoInteractions(notices);
+    }
+
+    /** ADR-0146 F3 / ADR-0163 V1: thiếu đơn vị vận chuyển (400 đầu vào) được báo trước hết lượt giao lại (400 [CFG]). */
+    @Test
+    void aMissingCarrierIsReportedBeforeTheRedeliveryLimit() {
+        OnlineOrder order = order(OnlineOrderStatus.DELIVERY_FAILED);
+        ReflectionTestUtils.setField(order, "redeliveryCount", (short) 2);
+
+        assertThatThrownBy(() -> service.redeliver(ONLINE_ID, new ShipRequest(" ", "T")))
+                .isInstanceOfSatisfying(BusinessRuleViolationException.class,
+                        e -> assertThat(e.getMessage()).contains("Thiếu đơn vị vận chuyển").doesNotContain("tối đa"));
+
+        verify(config, never()).getInt(any());
+        verify(onlineOrders, never()).saveAndFlush(any());
+    }
+
     @Test
     void everyWrongFromStateIs409ForEveryTransitionAndWritesNothing() {
         Map<String, OnlineOrderStatus> only = Map.of("start", OnlineOrderStatus.PAID, "ship", OnlineOrderStatus.PROCESSING,

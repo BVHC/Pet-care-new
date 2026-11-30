@@ -32,6 +32,14 @@ public interface OnlineOrderRepository extends JpaRepository<OnlineOrder, Long> 
     @Query(value = "SELECT id FROM online_orders WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
     Optional<Long> lockById(@Param("id") Long id);
 
+    /**
+     * ST11 (docs/adr/0161 D9): như {@link #lockById} nhưng {@code SKIP LOCKED}, mọi trạng thái; rỗng khi đơn không có
+     * hoặc đang bị luồng khác (IPN, khách hủy, ST10) giữ khóa — job bỏ qua, lượt sau làm.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Query(value = "SELECT id FROM online_orders WHERE id = :id FOR NO KEY UPDATE SKIP LOCKED", nativeQuery = true)
+    Optional<Long> lockByIdSkipLocked(@Param("id") Long id);
+
     /** Chi nhánh xử lý, đọc không khóa và không nạp entity ({@code branch_id} bất biến): kiểm phạm vi (403) trước khi khóa. */
     @Query("SELECT o.branchId FROM OnlineOrder o WHERE o.id = :id")
     Optional<Long> findBranchIdById(@Param("id") Long id);
