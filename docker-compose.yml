@@ -114,7 +114,7 @@ services:
       MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
       MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS:-false}
       MAIL_FROM: ${MAIL_FROM:-no-reply@petcare.local}
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
       # Lịch job dọn phiên (docs/adr/0008); mặc định trùng application.yml.
       APP_JOBS_SESSION_CLEANUP_CRON: ${SESSION_CLEANUP_CRON:-0 0 3 * * *}
       # Lịch ST02 dọn tài khoản PENDING quá hạn (docs/adr/0013); mặc định trùng application.yml.
@@ -222,13 +222,24 @@ services:
   # Frontend Web
   # ===========================================
   frontend:
-    # build:
-    #   context: ./FE
-    #   dockerfile: Dockerfile
+    # Build từ FE/Dockerfile rồi gắn tên image dưới đây. Biến VITE_* nhúng lúc build: đổi giá trị thì phải build lại
+    # (docker compose build frontend). API gọi cùng origin qua nginx (FE/nginx.conf: /api/ → backend:8080).
+    build:
+      context: ./FE
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${FE_API_URL:-/}
+        VITE_API_MOCK: "false"
+        # Đường dẫn BE chưa có vẫn trả bằng mock (cú pháp: FE/.env.example). Trống = mọi đường dẫn gọi BE thật.
+        VITE_API_MOCK_ONLY: ${FE_API_MOCK_ONLY:-}
+        # Cùng OAuth client ID với BE (docs/adr/0152); trống thì ẩn nút Google.
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+        VITE_CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+        VITE_CLOUDINARY_UPLOAD_PRESET: ${CLOUDINARY_UPLOAD_PRESET:-}
     image: pet-care-new-frontend:latest
     container_name: petcare-web
     ports:
-      - "3000:80"
+      - "5173:5173"
     depends_on:
       - backend
     # nginx chỉ phát file tĩnh, rảnh thì dưới 10 MB.
