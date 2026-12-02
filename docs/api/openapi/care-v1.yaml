@@ -15,7 +15,7 @@ tags:
   - name: "Care tasks"
     description: "Việc gọi điện chăm sóc khách (UC87)"
   - name: Notifications
-    description: "Thông báo trong ứng dụng và cài đặt (UC88)"
+    description: "Thông báo trong ứng dụng (UC88)"
 paths:
   "/care-tasks":
     get:
@@ -346,69 +346,6 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  "/me/notification-settings":
-    get:
-      tags: [Notifications]
-      summary: "Cài đặt nhận thông báo"
-      description: "UC88 · BR-TB-02. Actor: A02. Quyền: Chỉ CUSTOMER. Chuyển trạng thái: —."
-      operationId: getMyNotificationSettings
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: OK
-          content:
-            "application/json":
-              schema:
-                type: object
-                required: [data, message, code]
-                properties:
-                  data:
-                    $ref: "#/components/schemas/NotificationSettings"
-                  message:
-                    type: string
-                  code:
-                    type: integer
-                    description: "HTTP status của kết quả, ví dụ 200, 201"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-    put:
-      tags: [Notifications]
-      summary: "Sửa cài đặt nhận thông báo"
-      description: "UC88 · BR-TB-02. Actor: A02. Quyền: Chỉ CUSTOMER. Chuyển trạng thái: —. A1, A2; nội dung chờ Q1."
-      operationId: updateMyNotificationSettings
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              $ref: "#/components/schemas/NotificationSettings"
-      responses:
-        "200":
-          description: OK
-          content:
-            "application/json":
-              schema:
-                type: object
-                required: [data, message, code]
-                properties:
-                  data:
-                    $ref: "#/components/schemas/NotificationSettings"
-                  message:
-                    type: string
-                  code:
-                    type: integer
-                    description: "HTTP status của kết quả, ví dụ 200, 201"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
 components:
   securitySchemes:
     bearerAuth:
@@ -599,25 +536,6 @@ components:
         count:
           type: integer
           format: int32
-    ChannelToggle:
-      type: object
-      required: [email, inApp]
-      properties:
-        email:
-          type: boolean
-        inApp:
-          type: boolean
-    NotificationSettings:
-      type: object
-      description: "Đề xuất, xem A1 / Q1"
-      required: [appointmentReminder, vaccineReminder, followUpReminder]
-      properties:
-        appointmentReminder:
-          $ref: "#/components/schemas/ChannelToggle"
-        vaccineReminder:
-          $ref: "#/components/schemas/ChannelToggle"
-        followUpReminder:
-          $ref: "#/components/schemas/ChannelToggle"
   responses:
     BadRequest:
       description: "VALIDATION_FAILED / MALFORMED_REQUEST: dữ liệu không hợp lệ · BUSINESS_RULE_VIOLATION: vi phạm rule, message kết thúc bằng mã rule \"(BR-…)\"."

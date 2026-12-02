@@ -43,7 +43,11 @@ Team: **BE-1** (branch `manh`) = identity, appointment, visit, care · **BE-2** 
 
 Positions drift: check `git log` / `origin/dev` and the other dev's branch before relying on anything below (`origin/dung` stops at ADR-0071 / V21). History of a feature lives in its ADR and in `docs/architecture/system-overview.md` (§3.2 per feature, §4b per migration), not here.
 
+<<<<<<< HEAD
 **Next free numbers (shared across branches):** Flyway **V73** (in the repo: V1–V48, V50–V64, V66–V72; V49 spare, only by agreement with BE-2; the medical-record lock triggers of ADR-0153, written as V65, are not in the repo and must take the next free number when they land, since `outOfOrder` is off) · ADR **0169** · IT era **1976** (job without lower bound) / **2114** (future). `OpenApiContractParityIT` pins **252** operations. **87** [CFG] keys (`ConfigKey`).
+=======
+**Next free numbers (shared across branches):** Flyway **V69** (in the repo: V1–V48, V50–V64, V66–V68; V49 spare, only by agreement with BE-2; the medical-record lock triggers of ADR-0153, written as V65, are not in the repo and must take the next free number when they land, since `outOfOrder` is off) · ADR **0166** · IT era **1977** (job without lower bound) / **2113** (future). `OpenApiContractParityIT` pins **248** operations. **85** [CFG] keys (`ConfigKey`).
+>>>>>>> c8f3c643 (fix: đóng công nợ D25 cài đặt thông báo)
 
 **Tests baseline:** full run 2026-11-23 (`dev` @ `d466c4d` + PR #33 repair, isolated copy, ~50 min): 6803 unit + 3872 IT (284 classes), 0 red; later targeted runs green (identity 2026-11-24, payment / shop 2026-11-29). Known flaky in a full run: `AuditLogViewIT.queriesUseExpectedIndex` (D021), `ReminderScanIndexIT` (only inside the visit group). A full `mvn clean verify` gets killed by low host memory — run ITs in groups.
 
@@ -52,7 +56,7 @@ Positions drift: check `git log` / `origin/dev` and the other dev's branch befor
 | Module | Owner | Built (detail: system-overview §3.2) | Missing |
 |---|---|---|---|
 | identity | BE-1 | identity-v1 #1–40 (#40 Google sign-in, ADR-0152, awaits BE-1), ST01, ST02, `StaffDirectoryApi`, `AccountContactApi` | D055 (refresh never run ≥ 25 min live) |
-| care | BE-1 | care-v1 #1–8, ST20 outbox, `CareTask` FSM + `CareTaskApi`, ST19 | #9–10 (D025); D050 |
+| care | BE-1 | care-v1 #1–8, ST20 outbox, `CareTask` FSM + `CareTaskApi`, ST19 | D050 (#9–10 dropped, ADR-0165) |
 | appointment | BE-1 | appointment-v1 #1–9, ST03, ST05 | — |
 | visit | BE-1 | visit-v1 #1–20, `VisitQueryApi`, `VaccinationQueryApi`, `PrescriptionApi`, `FollowUpApi`, `VisitApi`, ST04, ST18 | #21 (T28b); D046 |
 | workforce | BE-1 | workforce-v1 #1–17, `StaffLeftBranchEvent` listener (ADR-0148–0150) | — |
@@ -67,7 +71,7 @@ Positions drift: check `git log` / `origin/dev` and the other dev's branch befor
 
 Dropped in the spec but still in the schema: `surgeries` (V37) and enum `SURGERY` (V41) until a migration drops them (D063). Complaints are gone (V51, V55, ST24).
 
-**Debts:** `docs/dept/INDEX.md` (gitignored — **FE-1 and BE-2 never see it**; what BE-2 needs goes into `docs/06-module-contracts.md` §6, what FE-1 needs into `docs/architecture/frontend-notes.md` "Nợ FE"). Open: D020, D025, D026, D046, D050, D051, D057, D058, D059 / D069 (ADR duplicates), D061, D063, D064, D065, D066–D068, D077, D078–D082, D083, D087, D088, D089. **Accepted trade-offs — do not "fix" unless asked:** D056 (Redis without password), D070 (shift-name race → 409), D072-h (`@NotBlank` lets Unicode whitespace through → 500 on two workforce DTOs), D073, D074, D075 (`page × size` over `int` → 500 outside workforce), D076, D090 (online-payment job limits, ADR-0161), D091 (online order stuck in `DELIVERY_FAILED` after the last redelivery, ADR-0163), D092 (online shipping fee not in revenue, ADR-0164).
+**Debts:** `docs/dept/INDEX.md` (gitignored — **FE-1 and BE-2 never see it**; what BE-2 needs goes into `docs/06-module-contracts.md` §6, what FE-1 needs into `docs/architecture/frontend-notes.md` "Nợ FE"). Open: D020 (deferred on purpose: thesis, revisit when `audit_logs` grows), D026, D046, D050, D051, D057, D058, D059 / D069 (ADR duplicates), D061, D063, D064, D065, D066–D068, D077, D078–D082, D083, D087, D088, D089. **Accepted trade-offs — do not "fix" unless asked:** D056 (Redis without password), D070 (shift-name race → 409), D072-h (`@NotBlank` lets Unicode whitespace through → 500 on two workforce DTOs), D073, D074, D075 (`page × size` over `int` → 500 outside workforce), D076, D090 (online-payment job limits, ADR-0161), D091 (online order stuck in `DELIVERY_FAILED` after the last redelivery, ADR-0163), D092 (online shipping fee not in revenue, ADR-0164).
 
 Rule for every mock: it must be **no more lenient than the BE** and follow the contract's error order (`docs/api/00-method.md` §3.5, plus the per-feature order in its ADR).
 
@@ -117,7 +121,7 @@ Never invent a rule, transition, model, column or enum value. When something is 
 | Actors, UC01–UC94, ST01–ST24 (must match the rules) | `docs/01-business-operations.md` |
 | Phase 2 specs (approved T54): AI · BE-2 part · BE-1 part · T54 record + T57 screen inventory · payment sandbox guide | `docs/07-ai-subsystem.md` · `docs/08-tang3-be2-spec.md` · `docs/09-tang3-be1-spec.md` · `docs/10-t54-t57-checklists.md` · `docs/payment-gateway-setup.md` |
 | BE ↔ BE contracts (`module/<m>/api`), who calls what, delivery dates; tier-3 interfaces §6b | `docs/06-module-contracts.md` |
-| FE ↔ BE HTTP contracts (phase 1: 12 modules, 232 endpoints; phase 2: 12 modules, 115 endpoints, built so far: `ai` #1–14, `workforce` #1–17, `shop` #1–18, `fees` #1–2; 347 in total by the yaml count of 2026-11-23) — **generated** from `docs/api/generator/m_<module>.py`, never hand-edit | `docs/api/*-v1.{md,yaml}` |
+| FE ↔ BE HTTP contracts (phase 1: 12 modules, 230 endpoints after ADR-0165; phase 2: 12 modules, 115 endpoints, built so far: `ai` #1–14, `workforce` #1–17, `shop` #1–18, `fees` #1–2; 347 in total by the yaml count of 2026-11-23) — **generated** from `docs/api/generator/m_<module>.py`, never hand-edit | `docs/api/*-v1.{md,yaml}` |
 | What exists in code per feature (§3), placeholders (§3.3), migrations (§4b) | `docs/architecture/system-overview.md` |
 | Which endpoints the BE has vs. which FE screens can be wired | `docs/be-fe-integration.md` |
 | Why a technical decision was made (ADR list by area: `docs/INDEX.md` §5) | `docs/adr/INDEX.md` → `docs/adr/00nn-*.md` |
@@ -130,7 +134,11 @@ Module codes: TK, QT, CN, CK, KH, SP, NS, LH, TN, KB, LT, BH, TG, KO, BV, DG, TB
 
 Open convention TBDs (don't decide silently — ask or write an ADR): command names when no Actor↔Command table exists; how "warn, don't block" rules return warnings (contracts assume a named field in `data`, e.g. `stockWarning`); locking for kennel capacity.
 
+<<<<<<< HEAD
 **ADRs** (`docs/adr/`, immutable once Accepted — supersede instead of editing; `docs/adr/INDEX.md` is the full list, one line each, by area in `docs/INDEX.md` §5). **Next free: 0172** (0171 = guard LLM check, V72, 0170 = OpenAI provider option, 0169 = ai reco co-purchase S6, 0168 = ai reco care reminders S2, 0167 = ai reco events & stats S4, 0166 = ai reco version & structured reasons S9, 0165 = pet allergies & reco safety filter S3, 0164 = online revenue excludes shipping fee, 0163 = UC65 / FSM #14 alignment, 0162 = drop ST14 reconciliation, 0161 = ST11 / ST10 for online payment, 0160 = BE-only monitoring, all Proposed). Reserved: 0118–0120 (BE-2), 0126–0128 (renumbering). **Numbers used twice:** 0088, 0122, 0123, 0124, 0148, 0149 (D083); 0131 / 0132 stay with BE-1 because the comments of V51 / V54 / V55 cite them (checksum). Renumbering is each owner's job: add a **Đánh số lại** line to both files and fix every reference.
+=======
+**ADRs** (`docs/adr/`, immutable once Accepted — supersede instead of editing; `docs/adr/INDEX.md` is the full list, one line each, by area in `docs/INDEX.md` §5). **Next free: 0166** (0165 = drop notification settings, 0164 = online revenue excludes shipping fee, 0163 = UC65 / FSM #14 alignment, 0162 = drop ST14 reconciliation, 0161 = ST11 / ST10 for online payment, 0160 = BE-only monitoring, all Proposed). Reserved: 0118–0120 (BE-2), 0126–0128 (renumbering). **Numbers used twice:** 0088, 0122, 0123, 0124, 0148, 0149 (D083); 0131 / 0132 stay with BE-1 because the comments of V51 / V54 / V55 cite them (checksum). Renumbering is each owner's job: add a **Đánh số lại** line to both files and fix every reference.
+>>>>>>> c8f3c643 (fix: đóng công nợ D25 cài đặt thông báo)
 
 ## Backend architecture
 
