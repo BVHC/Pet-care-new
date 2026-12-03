@@ -1,13 +1,11 @@
 // Giỏ hàng (UC61, shop-v1 #1–4, BR-BH-07): giỏ lưu trên BE, mỗi thao tác là một lệnh ghi; giá chỉ để xem, giá chốt khi đặt.
-import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ChevronRight, Minus, Plus, ShoppingBag, ShoppingCart, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { ErrorPanel, InlineError, LoadingBlock } from '@/components/customer/shop/panels'
 import { vnd } from '@/components/customer/shop/styles'
-import { plainMessage, toApiError } from '@/shared/api/api-error'
+import { useCartEditor } from '@/components/customer/shop/useCartEditor'
 import { shopApi } from '@/shared/api/shop.api'
-import { useCart, useShopMutation } from '@/shared/hooks/useShop'
+import { useCart } from '@/shared/hooks/useShop'
 import { CommonPageHero } from '@/shared/components/layout/CommonPageHero'
 import { SHOP_LIMITS, type CartItem } from '@/shared/types/shop'
 import styles from './CartPage.module.css'
@@ -94,17 +92,7 @@ function Summary({ subtotal, soldOut, onCheckout }: { subtotal: number; soldOut:
 export function CartPage() {
   const navigate = useNavigate()
   const cart = useCart()
-  const [error, setError] = useState('')
-  const change = useShopMutation((fn: () => Promise<unknown>) => fn())
-
-  // Mọi lệnh ghi qua một chỗ: lỗi (400 BR-BH-07, 404 sản phẩm đã ngừng bán) hiện ngay trên giỏ, dữ liệu được tải lại.
-  const run = (fn: () => Promise<unknown>, done?: string) => {
-    setError('')
-    change.mutate(fn, {
-      onSuccess: () => done && toast.success(done),
-      onError: (e) => setError(plainMessage(toApiError(e))),
-    })
-  }
+  const { error, busy, run } = useCartEditor()
 
   const items = cart.data?.items ?? []
   const count = items.reduce((sum, i) => sum + i.quantity, 0)
@@ -137,7 +125,7 @@ export function CartPage() {
               <div className={styles.itemsSection}>
                 <div className={styles.itemsHeader}>
                   <span className={styles.itemsHeaderLabel}>{items.length} dòng hàng</span>
-                  <button type="button" disabled={change.isPending} onClick={() => run(() => shopApi.clearCart(), 'Đã xóa toàn bộ giỏ hàng')} className={styles.clearBtn}>
+                  <button type="button" disabled={busy} onClick={() => run(() => shopApi.clearCart(), 'Đã xóa toàn bộ giỏ hàng')} className={styles.clearBtn}>
                     Xóa tất cả
                   </button>
                 </div>
@@ -145,7 +133,7 @@ export function CartPage() {
                   <CartItemRow
                     key={item.productId}
                     item={item}
-                    busy={change.isPending}
+                    busy={busy}
                     onQuantity={(qty) => run(() => shopApi.setCartItem(item.productId, { quantity: qty }))}
                     onRemove={() => run(() => shopApi.removeCartItem(item.productId), `Đã xóa "${item.name}" khỏi giỏ`)}
                   />

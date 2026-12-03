@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '../../shared/api/axios';
 import { MOCK_PASSWORD } from '../../shared/api/mock/identity.mock';
 import { installMockApi } from '../../shared/api/mock/mock-api';
@@ -12,6 +12,7 @@ import { StaffProfilePage } from './StaffProfilePage';
 
 // Hồ sơ mẫu (identity.mock.ts): SĐT 0900000 + id; BS. Minh Anh (id 5, chi nhánh 1) có chuyên môn và mô tả ngắn.
 beforeAll(() => installMockApi(apiClient));
+afterEach(() => vi.restoreAllMocks());
 
 const signIn = async (email: string) => {
   useSession.getState().clear();
@@ -51,6 +52,24 @@ describe('staff profile (UC06)', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Đã cập nhật hồ sơ');
     expect(useSession.getState().fullName).toBe('Nguyễn Lan Chi');
+  });
+
+  it('does not resend an unchanged avatar (it may be an internal /imgs path the BE rejects), but sends a changed one', async () => {
+    await signIn('reception@store1.vn');
+    const user = userEvent.setup();
+    const update = vi.spyOn(profileApi, 'updateStaffProfile');
+    renderPage();
+    const name = await screen.findByLabelText('Họ tên');
+    await user.clear(name);
+    await user.type(name, 'Lan Chi Mới');
+    await user.click(screen.getByRole('button', { name: 'Lưu thông tin' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Đã cập nhật hồ sơ');
+    expect(update.mock.calls[0][0].avatarUrl).toBeUndefined();
+
+    await user.type(screen.getByLabelText('Ảnh đại diện'), 'https://anh.vn/a.png');
+    await user.click(screen.getByRole('button', { name: 'Lưu thông tin' }));
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    expect(update.mock.calls[1][0].avatarUrl).toBe('https://anh.vn/a.png');
   });
 
   it('puts the BE errors under their fields', async () => {

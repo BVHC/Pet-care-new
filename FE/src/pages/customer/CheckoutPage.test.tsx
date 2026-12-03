@@ -36,7 +36,8 @@ function renderCheckout() {
   );
 }
 const summary = () => screen.getByRole('complementary', { name: 'Tóm tắt đơn hàng' });
-const quoted = () => waitFor(() => expect(within(summary()).getByRole('button', { name: 'Đặt hàng và thanh toán' })).toBeEnabled());
+const placeBtn = () => screen.getByRole('button', { name: 'Đặt hàng và thanh toán' });
+const quoted = () => waitFor(() => expect(placeBtn()).toBeEnabled());
 
 describe('CheckoutPage (UC62)', () => {
   it('hiện địa chỉ trong sổ (mặc định chọn sẵn), chi nhánh xử lý và báo giá có phí vận chuyển', async () => {
@@ -46,10 +47,39 @@ describe('CheckoutPage (UC62)', () => {
     expect(screen.getByRole('radio', { name: /Nguyễn Văn Bình/ })).not.toBeChecked();
     expect(await screen.findByRole('radio', { name: /PetCare Cầu Giấy/ })).toBeChecked();
     await quoted();
-    expect(summary()).toHaveTextContent('Hạt Royal Canin Mini Adult 2kg × 1');
+    expect(summary()).toHaveTextContent('Hạt Royal Canin Mini Adult 2kg');
+    expect(within(summary()).getByLabelText('Số lượng Hạt Royal Canin Mini Adult 2kg')).toHaveTextContent('1');
+    expect(summary()).toHaveTextContent('Tạm tính486.000 đ');
     expect(summary()).toHaveTextContent('Phí vận chuyển30.000 đ');
     expect(summary()).toHaveTextContent('Tổng cộng516.000 đ');
-    expect(document.body).not.toHaveTextContent(/COD|MoMo|voucher|khuyến mãi/i);
+    expect(document.body).not.toHaveTextContent(/voucher|khuyến mãi/i);
+  });
+
+  it('phương thức thanh toán: VNPay chọn sẵn, COD chọn được, ví MoMo / ZaloPay mờ "Sắp có"', async () => {
+    renderCheckout();
+    expect(await screen.findByRole('radio', { name: /VNPay/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /COD/ })).toBeEnabled();
+    expect(screen.getByRole('radio', { name: /MoMo/ })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /ZaloPay/ })).toBeDisabled();
+    expect(screen.getAllByText('Sắp có')).toHaveLength(2);
+    expect(screen.getByText('Thẻ ATM nội địa')).toBeInTheDocument();
+    // Ảnh thương hiệu nằm trong public/imgs/payment (COD không có logo nên dùng biểu tượng).
+    expect(document.querySelector('img[src="/imgs/payment/momo.png"]')).toBeInTheDocument();
+    expect(document.querySelector('img[src="/imgs/payment/vnpay.svg"]')).toBeInTheDocument();
+    expect(document.querySelector('img[src="/imgs/payment/zalopay.svg"]')).toBeInTheDocument();
+  });
+
+  it('chọn COD: báo chưa hỗ trợ, khóa nút đặt, không gọi placeOrder; chọn lại VNPay thì đặt được', async () => {
+    const place = vi.spyOn(shopApi, 'placeOrder');
+    const { user } = renderCheckout();
+    await quoted();
+    await user.click(screen.getByRole('radio', { name: /COD/ }));
+    expect(screen.getByRole('note')).toHaveTextContent('chưa hỗ trợ thanh toán khi nhận hàng');
+    expect(placeBtn()).toBeDisabled();
+    await user.click(placeBtn());
+    expect(place).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('radio', { name: /VNPay/ }));
+    expect(placeBtn()).toBeEnabled();
   });
 
   it('tiền hàng đạt ngưỡng: báo giá ghi miễn phí vận chuyển', async () => {
@@ -71,7 +101,7 @@ describe('CheckoutPage (UC62)', () => {
   it('đặt hàng: tạo đơn PENDING_PAYMENT, dọn giỏ rồi chuyển sang cổng giả lập', async () => {
     const { user } = renderCheckout();
     await quoted();
-    await user.click(within(summary()).getByRole('button', { name: 'Đặt hàng và thanh toán' }));
+    await user.click(placeBtn());
     expect(await screen.findByText('Cổng thanh toán giả lập')).toBeInTheDocument();
     expect(screen.getByTestId('url')).toHaveTextContent(/^\/payment\/mock-gateway\?code=TT-.+&amount=516000$/);
     expect((await shopApi.getCart()).items).toEqual([]);
@@ -84,7 +114,7 @@ describe('CheckoutPage (UC62)', () => {
     await quoted();
     await shopApi.clearCart();
     const before = (await shopApi.listMyOrders()).totalElements;
-    await user.click(within(summary()).getByRole('button', { name: 'Đặt hàng và thanh toán' }));
+    await user.click(placeBtn());
     expect(await screen.findByRole('alert')).toHaveTextContent('Giỏ hàng trống hoặc không còn sản phẩm bán được');
     expect((await shopApi.listMyOrders()).totalElements).toBe(before);
     expect(screen.getByTestId('url')).toHaveTextContent('/checkout');
@@ -94,8 +124,10 @@ describe('CheckoutPage (UC62)', () => {
     vi.spyOn(shopApi, 'placeOrder').mockRejectedValueOnce(new ApiError('BUSINESS_RULE_VIOLATION', 'Chi nhánh không đủ hàng cho Pate Whiskas 85g (cần 4, còn 3) (BR-BH-08)', 400));
     const { user } = renderCheckout();
     await quoted();
-    await user.click(within(summary()).getByRole('button', { name: 'Đặt hàng và thanh toán' }));
+    await user.click(placeBtn());
     expect(await screen.findByRole('alert')).toHaveTextContent('Chi nhánh không đủ hàng cho Pate Whiskas 85g (cần 4, còn 3)');
+    // Lỗi nằm cùng khung với nút đặt, không ở đầu trang.
+    expect(screen.getByRole('alert').closest('aside')).toContainElement(placeBtn());
     expect(screen.getByTestId('url')).toHaveTextContent('/checkout');
     await quoted();
   });
@@ -104,7 +136,7 @@ describe('CheckoutPage (UC62)', () => {
     vi.spyOn(shopApi, 'placeOrder').mockRejectedValueOnce(new ApiError('RESOURCE_NOT_FOUND', 'Không tìm thấy địa chỉ giao hàng #1', 404));
     const { user } = renderCheckout();
     await quoted();
-    await user.click(within(summary()).getByRole('button', { name: 'Đặt hàng và thanh toán' }));
+    await user.click(placeBtn());
     expect(await screen.findByRole('alert')).toHaveTextContent('Địa chỉ giao hàng không hợp lệ');
     expect(screen.getByTestId('url')).toHaveTextContent('/checkout');
     await quoted();
@@ -113,9 +145,8 @@ describe('CheckoutPage (UC62)', () => {
   it('báo giá lỗi 404 địa chỉ: cùng thông báo "địa chỉ giao hàng không hợp lệ", khóa nút đặt', async () => {
     vi.spyOn(shopApi, 'quote').mockRejectedValue(new ApiError('RESOURCE_NOT_FOUND', 'Không tìm thấy địa chỉ giao hàng #1', 404));
     renderCheckout();
-    const aside = await screen.findByRole('complementary', { name: 'Tóm tắt đơn hàng' });
-    expect(await within(aside).findByRole('alert')).toHaveTextContent('Địa chỉ giao hàng không hợp lệ');
-    expect(within(aside).getByRole('button', { name: 'Đặt hàng và thanh toán' })).toBeDisabled();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Địa chỉ giao hàng không hợp lệ');
+    expect(placeBtn()).toBeDisabled();
   });
 
   it('chế độ hỗn hợp (đặt đơn thật, pay còn mock): đặt xong KHÔNG gọi pay, sang chi tiết đơn PENDING_PAYMENT kèm "Cổng thanh toán chưa mở (T65)"', async () => {
@@ -123,7 +154,7 @@ describe('CheckoutPage (UC62)', () => {
     const pay = vi.spyOn(paymentApi, 'pay');
     const { user } = renderCheckout();
     await quoted();
-    await user.click(within(summary()).getByRole('button', { name: 'Đặt hàng và thanh toán' }));
+    await user.click(placeBtn());
     expect(await screen.findByText('Chi tiết đơn')).toBeInTheDocument();
     expect(await screen.findByText(/Cổng thanh toán chưa mở \(T65\)/)).toBeInTheDocument();
     expect(pay).not.toHaveBeenCalled();
@@ -136,7 +167,7 @@ describe('CheckoutPage (UC62)', () => {
     vi.spyOn(paymentApi, 'pay').mockRejectedValueOnce(new ApiError('INVALID_STATE_TRANSITION', 'Đơn hàng đang có giao dịch chờ thanh toán TT-1', 409));
     const { user } = renderCheckout();
     await quoted();
-    await user.click(within(summary()).getByRole('button', { name: 'Đặt hàng và thanh toán' }));
+    await user.click(placeBtn());
     expect(await screen.findByText('Chi tiết đơn')).toBeInTheDocument();
     expect(await screen.findByText(/chưa mở được cổng thanh toán: Đơn hàng đang có giao dịch chờ thanh toán TT-1/)).toBeInTheDocument();
   });
@@ -146,7 +177,7 @@ describe('CheckoutPage (UC62)', () => {
     renderCheckout();
     expect(await screen.findByText(/chưa có chi nhánh nào còn đủ hàng/)).toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: /PetCare Cầu Giấy/ })).not.toBeInTheDocument();
-    expect(within(summary()).getByRole('button', { name: 'Đặt hàng và thanh toán' })).toBeDisabled();
+    expect(placeBtn()).toBeDisabled();
   });
 
   it('chưa có địa chỉ nào: hướng dẫn thêm vào sổ địa chỉ, khóa nút đặt', async () => {
@@ -154,7 +185,7 @@ describe('CheckoutPage (UC62)', () => {
     renderCheckout();
     expect(await screen.findByText('Bạn chưa có địa chỉ nào trong sổ địa chỉ.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Thêm địa chỉ trong sổ địa chỉ' })).toHaveAttribute('href', '/account/addresses');
-    expect(within(summary()).getByRole('button', { name: 'Đặt hàng và thanh toán' })).toBeDisabled();
+    expect(placeBtn()).toBeDisabled();
   });
 
   it('giỏ rỗng (khachmoi@): khung giỏ trống thay cho form', async () => {

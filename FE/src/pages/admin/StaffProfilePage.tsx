@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { Field, FormError, NoticeBar, type Notice } from '../../components/admin/form-ui';
+import { ImageUploadButton } from '../../components/admin/ImageUploadButton';
 import { fieldErrorsOf, plainMessage, toApiError } from '../../shared/api/api-error';
 import { profileApi } from '../../shared/api/profile.api';
 import { doctorInitials } from '../doctors/initials';
@@ -64,6 +65,7 @@ function PersonalCard({ account, profile }: { account: AccountSummary; profile: 
   const [fullName, setFullName] = useState(profile.fullName);
   const [phone, setPhone] = useState(profile.phone);
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl ?? '');
+  const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<Notice | null>(null);
   const save = useProfileMutation(profileApi.updateStaffProfile);
@@ -73,8 +75,8 @@ function PersonalCard({ account, profile }: { account: AccountSummary; profile: 
     setErrors({});
     setNotice(null);
     try {
-      // Chuỗi rỗng ở ảnh đại diện = bỏ ảnh.
-      const saved = await save.mutateAsync({ fullName, phone, avatarUrl });
+      // Chuỗi rỗng ở ảnh đại diện = bỏ ảnh. Không đổi thì không gửi (undefined = giữ nguyên): ảnh có thể là đường dẫn nội bộ /imgs/… mà BE chỉ nhận https://.
+      const saved = await save.mutateAsync({ fullName, phone, avatarUrl: avatarUrl === (profile.avatarUrl ?? '') ? undefined : avatarUrl });
       setSessionName(saved.fullName);
       setNotice({ kind: 'success', text: 'Đã cập nhật hồ sơ' });
     } catch (err) {
@@ -103,6 +105,9 @@ function PersonalCard({ account, profile }: { account: AccountSummary; profile: 
                 )}
               </p>
             </div>
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+              <ImageUploadButton label="Tải ảnh lên" onUploaded={([url]) => setAvatarUrl(url)} onBusyChange={setUploading} />
+            </div>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
@@ -112,7 +117,7 @@ function PersonalCard({ account, profile }: { account: AccountSummary; profile: 
             <Field label="Số điện thoại" error={errors.phone}>
               {(id) => <Input id={id} type="tel" value={phone} placeholder="0xxxxxxxxx" onChange={(e) => setPhone(e.target.value)} />}
             </Field>
-            <Field label="Ảnh đại diện" hint="Dán đường dẫn ảnh https://…; để trống để bỏ ảnh." error={errors.avatarUrl}>
+            <Field label="Ảnh đại diện" hint="Tải ảnh lên (tối đa 5 MB) hoặc dán đường dẫn https://…; để trống để bỏ ảnh. Nhớ bấm Lưu thông tin." error={errors.avatarUrl}>
               {(id) => <Input id={id} value={avatarUrl} placeholder="https://" onChange={(e) => setAvatarUrl(e.target.value)} />}
             </Field>
             <Field label="Email" hint="Không tự sửa được; liên hệ cấp trên để được sửa hộ (BR-TK-15).">
@@ -131,7 +136,7 @@ function PersonalCard({ account, profile }: { account: AccountSummary; profile: 
               <KeyRound className="h-4 w-4" />
               Đổi mật khẩu
             </Link>
-            <Button type="submit" disabled={save.isPending}>
+            <Button type="submit" disabled={save.isPending || uploading}>
               <Save className="h-4 w-4" />
               Lưu thông tin
             </Button>

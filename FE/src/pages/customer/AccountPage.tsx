@@ -7,6 +7,7 @@ import { AccountSidebar } from '@/components/customer/AccountSidebar';
 import { AddressBook } from '@/components/customer/AddressBook';
 import { ProfileLinking } from '@/components/customer/ProfileLinking';
 import { Field, FormError, NoticeBar, type Notice } from '@/components/admin/form-ui';
+import { ImageUploadButton } from '@/components/admin/ImageUploadButton';
 import { cn } from '@/lib/utils';
 import { doctorInitials } from '@/pages/doctors/initials';
 import { fieldErrorsOf, plainMessage, toApiError } from '@/shared/api/api-error';
@@ -118,6 +119,7 @@ function ProfileForm({ profile }: { profile: CustomerProfile }) {
   const [fullName, setFullName] = useState(profile.fullName);
   const [phone, setPhone] = useState(profile.phone ?? '');
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl ?? '');
+  const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<Notice | null>(null);
   const save = useProfileMutation(profileApi.updateCustomerProfile);
@@ -154,7 +156,10 @@ function ProfileForm({ profile }: { profile: CustomerProfile }) {
           <div className={styles.avatarCircle}>
             {avatarUrl.trim().startsWith('https://') ? <img src={avatarUrl.trim()} alt="" className={styles.avatarImg} /> : <span>{initials}</span>}
           </div>
-          <p className={styles.avatarHint}>Dán đường dẫn ảnh https://… vào ô "Ảnh đại diện"; để trống để bỏ ảnh.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <ImageUploadButton label="Tải ảnh lên" onUploaded={([url]) => setAvatarUrl(url)} onBusyChange={setUploading} />
+            <p className={`${styles.avatarHint} basis-full`}>Chọn ảnh từ máy (tối đa 5 MB) hoặc dán đường dẫn https://… vào ô "Ảnh đại diện"; để trống để bỏ ảnh. Nhớ bấm "Lưu thay đổi".</p>
+          </div>
         </div>
 
         <div className={styles.formGrid}>
@@ -181,7 +186,7 @@ function ProfileForm({ profile }: { profile: CustomerProfile }) {
         <NoticeBar notice={notice} />
 
         <div className={styles.formActions}>
-          <button type="submit" className={styles.saveBtn} disabled={save.isPending}>
+          <button type="submit" className={styles.saveBtn} disabled={save.isPending || uploading}>
             {save.isPending ? <Loader2 size={16} className={styles.spinner} /> : <Save size={16} />}
             Lưu thay đổi
           </button>

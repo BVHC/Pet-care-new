@@ -10,6 +10,10 @@ import { profileApi } from '../../shared/api/profile.api';
 import { useSession } from '../../shared/stores/session.store';
 import { AccountPage } from './AccountPage';
 
+// Tải ảnh đại diện lên Cloudinary (ADR-0158) bị thay bằng bản giả: không gọi mạng ngoài.
+const AVATAR_URL = 'https://res.cloudinary.com/demo/image/upload/avatar.jpg';
+vi.mock('../../shared/utils/cloudinary', () => ({ isUploadConfigured: () => true, uploadImage: vi.fn(async () => AVATAR_URL) }));
+
 // Dữ liệu mẫu (customer.mock.ts): khach@petcare.vn có 2 địa chỉ (mặc định: 12 Trần Thái Tông) và đã có thú cưng;
 // khachmoi@petcare.vn đang chờ quyết định liên kết, SĐT trùng hồ sơ tại quầy #3 (có email) và #4 (không có email).
 beforeAll(() => installMockApi(apiClient));
@@ -55,6 +59,20 @@ describe('customer profile (UC06)', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Đã cập nhật hồ sơ');
     expect(useSession.getState().fullName).toBe('Nguyễn Thu Trang Anh');
+  });
+
+  it('uploads an avatar from the machine, fills the field, and saves it with the profile', async () => {
+    await signIn('khach@petcare.vn');
+    const user = userEvent.setup();
+    const update = vi.spyOn(profileApi, 'updateCustomerProfile');
+    renderAt('/account');
+    await screen.findByLabelText('Họ tên');
+    await user.upload(screen.getByLabelText('Tải ảnh lên (chọn tệp)'), new File(['x'], 'me.png', { type: 'image/png' }));
+    expect(await screen.findByDisplayValue(AVATAR_URL)).toBe(screen.getByLabelText('Ảnh đại diện'));
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Đã cập nhật hồ sơ');
+    // react-query có thể truyền thêm tham số thứ hai cho mutationFn: chỉ kiểm phần thân gửi đi.
+    expect(update.mock.calls[0][0]).toMatchObject({ avatarUrl: AVATAR_URL });
   });
 
   it('puts the BE errors under their fields', async () => {

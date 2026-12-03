@@ -1,7 +1,7 @@
 # Nguồn ảnh sản phẩm demo
 
 Ảnh đồ ăn có thương hiệu: Open Pet Food Facts (https://openpetfoodfacts.org, cộng đồng đóng góp, CC BY-SA 3.0). Ảnh đồ dùng và hàng không thương hiệu: Pixabay (Pixabay Content License, https://pixabay.com/service/license-summary/) và Wikimedia Commons (CC0, miền công cộng, CC BY hoặc CC BY-SA, theo từng ảnh).
-Chỉ để minh họa trong đồ án; ảnh khớp LOẠI hàng, không phải đúng mẫu hay đúng bao bì. Tác giả và giấy phép từng ảnh ở bảng dưới.
+Chỉ để minh họa trong đồ án; ảnh khớp LOẠI hàng, không phải đúng mẫu hay đúng bao bì (cột `match` trong SOURCES.json: exact = cùng sản phẩm/hoạt chất, type = cùng loại hàng khác thương hiệu hoặc biến thể). Tác giả và giấy phép từng ảnh ở bảng dưới.
 
 | SKU | File | Nguồn | Tên / mô tả | Tác giả | Giấy phép | Trang gốc |
 |---|---|---|---|---|---|---|
@@ -36,3 +36,68 @@ Chỉ để minh họa trong đồ án; ảnh khớp LOẠI hàng, không phải
 | WK-PATE-TUNA-85 | wk-pate-tuna-85.jpg | OPFF | Whiskas Cat food whiskas pouch 85gr tuna & fish | foodless | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/0112215703451 |
 | YEM-NGUC-M | yem-nguc-m.jpg | Commons | Dog Harness.JPG | Juppi | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Dog_Harness.JPG |
 | YEM-NGUC-S | yem-nguc-s.jpg | Commons | Dog in a harness and leather muzzle.jpg | Sobaki2016 | CC0 | https://commons.wikimedia.org/wiki/File:Dog_in_a_harness_and_leather_muzzle.jpg |
+| BALO-PHI-HANH | balo-phi-hanh.jpg | Commons | Ruffit Dog Carrier.jpg | Edgar González | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Ruffit_Dog_Carrier.jpg |
+| TOY-SCRATCH-BOARD | toy-scratch-board.jpg | Commons | Corrugated fiberboard scratch pad with cat.jpg | Arria Belli | CC BY-SA 2.0 | https://commons.wikimedia.org/wiki/File:Corrugated_fiberboard_scratch_pad_with_cat.jpg |
+| AMX-250 | amx-250.jpg | Commons | Medication amoxycillin capsule.JPG | Mk2010 | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Medication_amoxycillin_capsule.JPG |
+| SH-ADULT-BEEF-3KG | sh-adult-beef-3kg.jpg | OPFF | DOG FOOD S BREED ROASTED BEEF 1.5/1.3KG | foodless | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/8850477812024 |
+| RF-MEDIUM-CHICKEN-3KG | rf-medium-chicken-3kg.jpg | OPFF | Chien medium maxi croquettes riches en poulet frais (Auchan) | org-auchan-apaw | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/3596710523559 |
+| SH-SENIOR-3KG | sh-senior-3kg.jpg | OPFF | Croquettes chien senior toutes races (Canichef Bio) | elefan-grenoble | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/3700971800414 |
+| KC-ADULT-SEAFOOD-1.4KG | kc-adult-seafood-1.4kg.jpg | OPFF | SMARTHEART SEAFOOD 10KG | xpiry | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/8850477017122 |
+| SNK-JERKY-CHICKEN-100G | snk-jerky-chicken-100g.jpg | OPFF | Dogs chicken jerky treats (Farmland Traditions) | kiliweb | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/0884713000713 |
+| SNK-FREEZEDRIED-SALMON-30G | snk-freezedried-salmon-30g.jpg | OPFF | freeze dried salmon (Nutri Bites) | smoothie-app | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/0629013003367 |
+| TOY-BALL-RUBBER-M | toy-ball-rubber-m.jpg | Commons | Dog ball and Chihuahua 2026-05-03.jpg | Nakonana | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Dog_ball_and_Chihuahua_2026-05-03.jpg |
+| OM-NEM-M | om-nem-m.jpg | Commons | Small dog in doggy bed.jpg | KarinaHolosko | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Small_dog_in_doggy_bed.jpg |
+| TUI-VC-TRONGSUOT | tui-vc-trongsuot.jpg | Commons | Catpod (47697936272).jpg | Andrew Scheer | CC0 | https://commons.wikimedia.org/wiki/File:Catpod_(47697936272).jpg |
+| FS-OMEGA3-60 | fs-omega3-60.jpg | Commons | NutriFlex OmegaMax omega-3 fish oil 120 softgels jar.jpg | SharonMilaniSA | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:NutriFlex_OmegaMax_omega-3_fish_oil_120_softgels_jar.jpg |
+| FS-MILK-DOG-400 | fs-milk-dog-400.jpg | OPFF | Esbilac puppy milk replacer | kiliweb | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/0020279995005 |
+| PRED-5 | pred-5.jpg | Commons | 006035339lg Prednisone 20 MG Oral Tablet.jpg | NLM (US National Library of Medicine) | Public domain | https://commons.wikimedia.org/wiki/File:006035339lg_Prednisone_20_MG_Oral_Tablet.jpg |
+| OMEP-20 | omep-20.jpg | Commons | Omeprazol Activis bottle.jpg | W.carter | CC0 | https://commons.wikimedia.org/wiki/File:Omeprazol_Activis_bottle.jpg |
+| VITA-PET | vita-pet.jpg | OPFF | Floof Pets All Furr One Senior Dog Multivitamins 75g | openfoodfacts-contributors | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/0612477515149 |
+| RC-GOLDEN-ADULT-3KG | rc-golden-adult-3kg.jpg | OPFF | Golden retriever (Royal Canin Adult) | foodless | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/3182550743433 |
+| PED-ADULT-BEEF-10KG | ped-adult-beef-10kg.jpg | OPFF | adult 3 kg beef vege (Pedigree) | foodless | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/9334214022932 |
+| RC-INDOOR-CAT-2KG | rc-indoor-cat-2kg.jpg | OPFF | Royal canin Indoor 2 kg | foodless | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/3182550704625 |
+| MEO-POUCH-TUNA-80G | meo-pouch-tuna-80g.jpg | OPFF | Me-O Tuna with WhiteFish | foodless | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/8850477017245 |
+| CM-ADULT-MIX-1.2KG | cm-adult-mix-1.2kg.jpg | OPFF | friskies adult seafood | foodless | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/8850125072893 |
+| CM-CRUNCHY-TUNA-60G | cm-crunchy-tuna-60g.jpg | OPFF | Cattyman fish | foodless | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/00286979 |
+| SNK-TRAIN-100G | snk-train-100g.jpg | OPFF | puppy training treats (Train your Dog) | openfoodfacts-contributors | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/8717249774662 |
+| SH-ANTITICK-250 | sh-antitick-250.jpg | Commons | Shingoli shampoo Tick n flea front.jpg | Shingoli | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Shingoli_shampoo_Tick_n_flea_front.jpg |
+| LITTER-BENTONITE-10L | litter-bentonite-10l.jpg | OPFF | Super Premium Clumping Cat Litter Lavender (Ever Clean 10L) | odinh | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/5060255492291 |
+| BRUSH-SLICKER | brush-slicker.jpg | Commons | Slickerbrush horizontaal.jpg | Absintalsem | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Slickerbrush_horizontaal.jpg |
+| DAY-DAT-M | day-dat-m.jpg | Commons | Lühike nahast korea jalutusrihm.jpg | Kristina.averina | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:L%C3%BChike_nahast_korea_jalutusrihm.jpg |
+| OM-NEM-L | om-nem-l.jpg | Commons | Small dog in doggy bed.jpg | KarinaHolosko | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Small_dog_in_doggy_bed.jpg |
+| FS-LACTO-30 | fs-lacto-30.jpg | OPFF | Probiotic Supplements For Dogs (Native Pet) | jelly | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/0850191800046 |
+| FS-MILK-CAT-300 | fs-milk-cat-300.jpg | OPFF | Kit Cat Kitten Milk Replacer 200g | shazpay | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/0664533287392 |
+| TH-TICK-SPOT-M | th-tick-spot-m.jpg | OPFF | Frontline Combo 10 20 kg | openfoodfacts-contributors | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/5909997033976 |
+| DOXY-100 | doxy-100.jpg | Commons | Doxycycline 100mg capsules.jpg | Shorelander (Wikimedia Commons user) | CC BY 2.5 | https://commons.wikimedia.org/wiki/File:Doxycycline_100mg_capsules.jpg |
+| RC-PUG-ADULT-1.5KG | rc-pug-adult-1.5kg.jpg | OPFF | Royal Canin Pug Filhote 2,5kg | foodless | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/7908248300308 |
+| PED-POUCH-BEEF-130G | ped-pouch-beef-130g.jpg | OPFF | Pedigree pouch beef | foodless | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/8853301530019 |
+| MG-MEDIUM-ADULT-2.5KG | mg-medium-adult-2.5kg.jpg | OPFF | special dog exellence medium adulti pollo | openfoodfacts-contributors | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/8009470060028 |
+| ANF-6FREE-ADULT-2KG | anf-6free-adult-2kg.jpg | OPFF | acana adulte small | openfoodfacts-contributors | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/0064992523206 |
+| WK-ADULT-MACKEREL-1.2KG | wk-adult-mackerel-1.2kg.jpg | OPFF | CAT FOOD WHISKAS MAKEREL 1.2KG | foodless | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/8853301140652 |
+| NEKKO-POUCH-CHICKEN-70G | nekko-pouch-chicken-70g.jpg | OPFF | whiskas pouch with chicken and tuna ingravy | foodless | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/8853301550062 |
+| CM-CREAMY-CHICKEN-4X15G | cm-creamy-chicken-4x15g.jpg | OPFF | chicken with crab flavour recipe | freddylovesus | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/8859387700759 |
+| SNK-CATNIP-BISCUIT | snk-catnip-biscuit.jpg | OPFF | Whiskas Temptations Blissful Catnip Flavor Cat Treats | kiliweb | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/0023100000992 |
+| TOY-SQUEAKY-DUCK | toy-squeaky-duck.jpg | Commons | Yellow Rubber Duck.jpg | RandomPerson238 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Yellow_Rubber_Duck.jpg |
+| TOY-CAT-MOUSE-3PCS | toy-cat-mouse-3pcs.jpg | Commons | Mindy Mouse cat toy.jpg | Patricia from Pendleton, SC, USA | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Mindy_Mouse_cat_toy.jpg |
+| TOY-CAT-LASER | toy-cat-laser.jpg | Commons | Laser pointer pen.jpg | Netweb01 | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Laser_pointer_pen.jpg |
+| CN-CONDITIONER-300 | cn-conditioner-300.jpg | Commons | Շան շամպուն և փափկացուցիչ.JPG | Chaojoker | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:%D5%87%D5%A1%D5%B6_%D5%B7%D5%A1%D5%B4%D5%BA%D5%B8%D6%82%D5%B6_%D6%87_%D6%83%D5%A1%D6%83%D5%AF%D5%A1%D6%81%D5%B8%D6%82%D6%81%D5%AB%D5%B9.JPG |
+| NAIL-CLIPPER | nail-clipper.jpg | Commons | 1980s pet nail clippers model 743 by Millers Forge USA.jpg | R. Henrik Nilsson | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:1980s_pet_nail_clippers_model_743_by_Millers_Forge_USA.jpg |
+| BINH-NUOC-TREO | binh-nuoc-treo.jpg | Commons | Drinking bowl for small animals.JPG | Pogrebnoj-Alexandroff | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Drinking_bowl_for_small_animals.JPG |
+| THE-TEN-KHAC | the-ten-khac.jpg | Commons | HundemarkeDillingen1964.jpg | Phrontis | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:HundemarkeDillingen1964.jpg |
+| PED-ADULT-BEEF-1.5KG | ped-adult-beef-1.5kg.jpg | OPFF | Pedigree adult 3 kg beef vege | openfoodfacts-contributors | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/9334214022932 |
+| MG-MINI-ADULT-800G | mg-mini-adult-800g.jpg | OPFF | special dog eccellenza agnello 800 gr | openfoodfacts-contributors | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/8009470059886 |
+| ANF-ORGANIC-PUPPY-2KG | anf-organic-puppy-2kg.jpg | OPFF | Lily's Kitchen Puppy Chicken With Salmon | kiliweb | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/5060184240727 |
+| NEKKO-TUNA-JELLY-70G | nekko-tuna-jelly-70g.jpg | OPFF | Felix wet cat food (tuna in jelly) | foodless | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/4902201206860 |
+| MEO-CREAMY-TUNA-4X15G | meo-creamy-tuna-4x15g.jpg | OPFF | ME-O creamy treats | foodless | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/8850477012745 |
+| SNK-BONE-M | snk-bone-m.jpg | Commons | Doplňkové krmivo.JPG | Wikidu7 | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Dopl%C5%88kov%C3%A9_krmivo.JPG |
+| TOY-BALL-RUBBER-S | toy-ball-rubber-s.jpg | Commons | Me and my ball.jpg | Bjorn Bednarek | CC BY-SA 2.0 | https://commons.wikimedia.org/wiki/File:Me_and_my_ball.jpg |
+| TOY-PLUSH-BONE | toy-plush-bone.jpg | Commons | Blue dog bone toy.JPG | Blackey1234 | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Blue_dog_bone_toy.JPG |
+| TOY-CAT-TUNNEL | toy-cat-tunnel.jpg | Commons | Tunnel cat (7252517804) (2012; cropped 2024).jpg | Takashi Hososhima from Tokyo, Japan | CC BY-SA 2.0 | https://commons.wikimedia.org/wiki/File:Tunnel_cat_(7252517804)_(2012;_cropped_2024).jpg |
+| POOP-BAG-ROLL | poop-bag-roll.jpg | Commons | Portable dog waste bag dispenser, Hillegersberg, Rotterdam (2022) 02.jpg | Donald Trung Quoc Don | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Portable_dog_waste_bag_dispenser,_Hillegersberg,_Rotterdam_(2022)_02.jpg |
+| VONG-CO-M | vong-co-m.jpg | Commons | BuckleCollar wb.jpg | Elf (original uploader, English Wikipedia) | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:BuckleCollar_wb.jpg |
+| RO-MOM-M | ro-mom-m.jpg | Commons | Bozal talla 3, de piel, para perro mediano, mostrando hebilla.jpg | ELTORO.VET | CC0 | https://commons.wikimedia.org/wiki/File:Bozal_talla_3,_de_piel,_para_perro_mediano,_mostrando_hebilla.jpg |
+| OM-BAT-LONG | om-bat-long.jpg | Commons | Small dog in doggy bed.jpg | KarinaHolosko | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Small_dog_in_doggy_bed.jpg |
+| FS-SKINCOAT-60 | fs-skincoat-60.jpg | Commons | Omega 3 Fish oil softgel capsules.jpg | Gpkp | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Omega_3_Fish_oil_softgel_capsules.jpg |
+| FS-HAIRBALL-GEL-50 | fs-hairball-gel-50.jpg | OPFF | Malt Paste (beaphar) | dkaparis | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/8711231129645 |
+| MET-250 | met-250.jpg | Commons | 20120127-MetronidazoleTablets-from-TKOH-SDC13824.JPG | Tomchiukc | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:20120127-MetronidazoleTablets-from-TKOH-SDC13824.JPG |
+| FURO-20 | furo-20.jpg | Commons | Furosemide for veterinary use.jpg | Mx. Granger | CC0 | https://commons.wikimedia.org/wiki/File:Furosemide_for_veterinary_use.jpg |

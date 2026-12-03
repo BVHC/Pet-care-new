@@ -1,4 +1,4 @@
-// "Thêm vào giỏ" (UC61, shop-v1 #2): giỏ nằm trên BE nên khách vãng lai được chuyển sang đăng nhập, nhân viên không thấy nút.
+// "Thêm vào giỏ" (UC61, shop-v1 #2): giỏ nằm trên BE nên khách vãng lai được chuyển sang đăng nhập, nhân viên không thấy nút. Thêm xong mở ngăn giỏ bên phải.
 import { ShoppingCart } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -6,6 +6,7 @@ import { plainMessage, toApiError } from '@/shared/api/api-error';
 import { shopApi } from '@/shared/api/shop.api';
 import { ROUTES } from '@/shared/constants/routes';
 import { useShopMutation } from '@/shared/hooks/useShop';
+import { useCartDrawer } from '@/shared/stores/cart-drawer.store';
 import { useAccount } from '@/shared/stores/session.store';
 import { SHOP_LIMITS } from '@/shared/types/shop';
 
@@ -22,6 +23,7 @@ export function AddToCartButton({ productId, quantity = 1, className }: { produc
   const navigate = useNavigate();
   const location = useLocation();
   const add = useShopMutation(addToCart);
+  const openDrawer = useCartDrawer((s) => s.setOpen);
 
   // Chức năng ngoài vai trò thì ẩn: chỉ khách hàng (hoặc người chưa đăng nhập) mua online.
   if (account && account.role !== 'CUSTOMER') return null;
@@ -36,7 +38,7 @@ export function AddToCartButton({ productId, quantity = 1, className }: { produc
       {
         onSuccess: (cart) => {
           if (!cart) return void toast.info(`Giỏ hàng đã có tối đa ${SHOP_LIMITS.maxQuantity} sản phẩm này`);
-          toast.success('Đã thêm vào giỏ hàng', { action: { label: 'Xem giỏ hàng', onClick: () => navigate(ROUTES.cart) } });
+          openDrawer(true);
         },
         onError: (e) => toast.error(plainMessage(toApiError(e))),
       },

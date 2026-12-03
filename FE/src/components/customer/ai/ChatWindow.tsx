@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { CalendarClock, CalendarDays, Info, Minimize2, RotateCcw, Send, Sparkles, Stethoscope, Syringe } from 'lucide-react'
 import { AI_LIMITS, AI_PROVIDER_NOTICE } from '../../../shared/types/ai'
 import { ChatEntryView } from './ChatMessages'
@@ -11,10 +11,39 @@ const QUICK_PROMPTS = [
   { icon: CalendarClock, query: 'Sắp tới tôi có lịch hẹn không?' },
 ]
 
-/** Cửa sổ chat của mascot: tin nhắn, gợi ý nhanh, ô nhập và dòng thông báo bắt buộc BR-AI-25. */
+// Khung neo ở góc dưới phải nên kéo góc trên trái ra ngoài là phình to. Cỡ không nhớ qua lần đóng / mở (shortcut: dùng lại cỡ cũ khi cần thì lưu localStorage).
+const MIN_SIZE = { w: 320, h: 360 };
+const KEY_STEP = 24;
+const clampSize = (w: number, h: number) => ({
+  w: Math.min(Math.max(w, MIN_SIZE.w), window.innerWidth - 32),
+  h: Math.min(Math.max(h, MIN_SIZE.h), window.innerHeight - 128),
+});
+
+/** Cửa sổ chat của mascot: tin nhắn, gợi ý nhanh, ô nhập và dòng thông báo bắt buộc BR-AI-25. Đổi cỡ bằng kéo góc trên trái, phím mũi tên, bấm đúp để về mặc định. */
 export function ChatWindow({ chat, onClose }: { chat: ReturnType<typeof useChat>; onClose: () => void }) {
   const [text, setText] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLElement>(null)
+  const drag = useRef<{ x: number; y: number; w: number; h: number } | null>(null)
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null)
+
+  const startDrag = (e: PointerEvent<HTMLButtonElement>) => {
+    const r = box.current?.getBoundingClientRect()
+    if (!r) return
+    drag.current = { x: e.clientX, y: e.clientY, w: r.width, h: r.height }
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+  }
+  const moveDrag = (e: PointerEvent<HTMLButtonElement>) => {
+    const d = drag.current
+    if (d) setSize(clampSize(d.w + d.x - e.clientX, d.h + d.y - e.clientY))
+  }
+  const resizeByKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const grow = { ArrowLeft: [KEY_STEP, 0], ArrowUp: [0, KEY_STEP], ArrowRight: [-KEY_STEP, 0], ArrowDown: [0, -KEY_STEP] }[e.key]
+    const r = box.current?.getBoundingClientRect()
+    if (!grow || !r) return
+    e.preventDefault()
+    setSize(clampSize(r.width + grow[0], r.height + grow[1]))
+  }
 
   useEffect(() => {
     // jsdom không có scrollIntoView
@@ -29,9 +58,27 @@ export function ChatWindow({ chat, onClose }: { chat: ReturnType<typeof useChat>
 
   return (
     <section
+      ref={box}
       aria-label="Trò chuyện với trợ lý AI"
-      className="ai-chat-window pointer-events-auto mb-3 w-[360px] sm:w-[400px] h-[520px] max-h-[80vh] flex flex-col rounded-3xl bg-white shadow-[0_20px_50px_rgba(59,42,30,0.22)] border border-(--color-border-default) overflow-hidden"
+      style={size ? { width: size.w, height: size.h, maxHeight: 'none' } : undefined}
+      className="ai-chat-window pointer-events-auto relative mb-3 w-[360px] sm:w-[400px] h-[520px] max-h-[80vh] flex flex-col rounded-3xl bg-white shadow-[0_20px_50px_rgba(59,42,30,0.22)] border border-(--color-border-default) overflow-hidden"
     >
+      <button
+        type="button"
+        aria-label="Đổi kích thước khung chat"
+        title="Kéo góc để đổi kích thước (hoặc phím mũi tên), bấm đúp để về mặc định"
+        onPointerDown={startDrag}
+        onPointerMove={moveDrag}
+        onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+        onKeyDown={resizeByKey}
+        onDoubleClick={() => setSize(null)}
+        className="absolute left-0 top-0 z-10 h-6 w-6 cursor-nwse-resize touch-none p-1 text-white/70 hover:text-white focus-visible:outline-2 focus-visible:outline-white"
+      >
+        <svg viewBox="0 0 12 12" aria-hidden className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+          <path d="M1 7 7 1M1 11 11 1" />
+        </svg>
+      </button>
       <div className="bg-linear-to-r from-accent via-[#b63d2d] to-accent-hover px-4 py-3.5 text-white flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-full bg-white/15 p-1 border border-white/30 flex items-center justify-center">
