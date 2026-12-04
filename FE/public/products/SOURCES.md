@@ -101,3 +101,25 @@ Chỉ để minh họa trong đồ án; ảnh khớp LOẠI hàng, không phải
 | FS-HAIRBALL-GEL-50 | fs-hairball-gel-50.jpg | OPFF | Malt Paste (beaphar) | dkaparis | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/8711231129645 |
 | MET-250 | met-250.jpg | Commons | 20120127-MetronidazoleTablets-from-TKOH-SDC13824.JPG | Tomchiukc | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:20120127-MetronidazoleTablets-from-TKOH-SDC13824.JPG |
 | FURO-20 | furo-20.jpg | Commons | Furosemide for veterinary use.jpg | Mx. Granger | CC0 | https://commons.wikimedia.org/wiki/File:Furosemide_for_veterinary_use.jpg |
+| VAC-RABISIN | vac-rabisin.jpg | Commons | Rabisin | Ringer | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Rabisin.jpg |
+| SH-CAT-SENSITIVE-250 | sh-cat-sensitive-250.jpg | OBF | pet shampoo white tea (Paws n Tails) | Open Beauty Facts contributors | CC BY-SA 3.0 | https://world.openbeautyfacts.org/product/10583709 |
+| PAD-TRAIN-50 | pad-train-50.jpg | Openverse | puppy training pads (giấy phép chưa xác minh: có vẻ ảnh catalog đăng lại) | djg0333 | CC BY-SA 2.0 | https://www.flickr.com/photos/34654978@N02/5284124949 |
+| BAT-AN-DOI | bat-an-doi.jpg | Openverse | pedestal-pet-bowl-1 (giấy phép chưa xác minh: có vẻ ảnh catalog đăng lại, chỉ 500x284) | Choclateink | CC BY 2.0 | https://www.flickr.com/photos/99158557@N07/9328398307 |
+| OM-HANG-MEO | om-hang-meo.jpg | Commons | The Cat House (44823313312) | Lisa Zins from Mount Juliet, TN, U.S.A | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:The_Cat_House_(44823313312).jpg |
+| LONG-VC-M | long-vc-m.jpg | Commons | Cat cage red and light-gray | User:Mattes | Public domain | https://commons.wikimedia.org/wiki/File:Cat_cage_red_and_light-gray.jpg |
+| ENRO-50 | enro-50.jpg | Openverse | Encrofloxacin 50mg for dogs | digitaleducationunit | CC BY 2.0 | https://www.flickr.com/photos/184927410@N08/49434283431 |
+| VAC-DHPPI | vac-dhppi.jpg | Commons | Vial by SCHOTT Pharma | Schott Pharma | CC BY-SA 4.0 | https://commons.wikimedia.org/w/index.php?curid=146786256 |
+| GA-ADULT-LAMB-3KG | ga-adult-lamb-3kg.jpg | OPFF | DOG FOOD ADULT LAMB AND RICE (SmartHeart) | foodless | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/8850477001237 |
+| TOY-ROPE-KNOT | toy-rope-knot.jpg | Openverse | new-dog-rope-chew-2 | rharrison | CC BY-SA 2.0 | https://www.flickr.com/photos/67867196@N00/3002448015 |
+| EAR-CLEAN-60 | ear-clean-60.jpg | OPF | Ear Cleanser (Johnson's Veterinary) | detrumpezvous | CC BY-SA 3.0 | https://world.openproductsfacts.org/product/5000476010768 |
+| DEOD-SPRAY-200 | deod-spray-200.jpg | Commons | 30ml PET mist spray bottle | Plasticbottlesupplier | CC BY-SA 4.0 | https://commons.wikimedia.org/w/index.php?curid=74763439 |
+| LITTER-CRYSTAL-5L | litter-crystal-5l.jpg | OPF | Crystal Cat Litter (Feline Friend) | foodless | CC BY-SA 3.0 | https://world.openproductsfacts.org/product/9310246063068 |
+| LONG-VC-L | long-vc-l.jpg | Openverse | SOLD: Like new pet carrier | TheLivingRoominKenmore | CC BY 2.0 | https://www.flickr.com/photos/36910487@N07/4476275775 |
+| TH-EYE-DROP-10 | th-eye-drop-10.jpg | Openverse |  |  | CC0 1.0 | https://www.rawpixel.com/image/5945833/free-public-domain-cc0-photo |
+| VAC-NOBIVAC-RABIES | vac-nobivac-rabies.jpg | Openverse | Syringe 2 With Drops | ZaldyImg | CC BY 2.0 | https://www.flickr.com/photos/8499561@N02/2756332192 |
+| VAC-KENNEL-COUGH | vac-kennel-cough.jpg | Commons | Vial by SCHOTT Pharma | Schott Pharma | CC BY-SA 4.0 | https://commons.wikimedia.org/w/index.php?curid=146786256 |
+| TOY-CAT-WAND | toy-cat-wand.jpg | Commons | Tabby kitten playing with lure.jpg | Dcoetzee | Public domain | https://commons.wikimedia.org/wiki/File:Tabby_kitten_playing_with_lure.jpg |
+| TOY-FEED-BALL | toy-feed-ball.jpg | Commons | KONG - the perfect toy for a dog (50750992992).jpg | Olgierd (Creative Commons licensed only) | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:KONG_-_the_perfect_toy_for_a_dog_(50750992992).jpg |
+| SH-DOG-OATMEAL-500 | sh-dog-oatmeal-500.jpg | Openverse | Ayrton Senna dog shampoo | markhillary | CC BY 2.0 | https://www.flickr.com/photos/56087830@N00/5884217500 |
+| LITTER-TOFU-6L | litter-tofu-6l.jpg | OPFF | OPFF CleverCat litter | odinh | CC BY-SA 3.0 | https://world.openpetfoodfacts.org/product/7350055004786 |
+| VAC-RABIES-CAT | vac-rabies-cat.jpg | Commons | Rabisin.jpg | Ringer | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Rabisin.jpg |
