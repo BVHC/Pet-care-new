@@ -23,6 +23,7 @@ import com.petcare.module.catalog.api.CatalogQueryApi.ProtocolDose;
 import com.petcare.module.customer.api.CustomerQueryApi;
 import com.petcare.module.customer.api.PetQueryApi;
 import com.petcare.module.customer.api.PetQueryApi.PetSummary;
+import com.petcare.module.customer.api.Species;
 import com.petcare.module.identity.api.ConfigKey;
 import com.petcare.module.identity.api.SystemConfigApi;
 import com.petcare.module.visit.api.VaccinationQueryApi;
@@ -75,19 +76,24 @@ public class VaccinationSummaryService {
             throw new BusinessRuleViolationException("BR-KH-05", "Thú cưng đã mất, không tra được lịch tiêm");
         }
         LocalDate today = LocalDate.now(clock);
+        List<VaccinationItem> items = summarizeItems(petId, pet.species(), pet.birthDate(), today);
+        return new VaccinationSummary(petId, pet.name(), items, message(pet.name(), items), ChatTexts.DISCLAIMER);
+    }
+
+    /** Tính danh sách trạng thái vaccine cho thú đã xác thực quyền sở hữu; dùng chung cho #3 và CareReminderService. */
+    public List<VaccinationItem> summarizeItems(Long petId, Species species, LocalDate birthDate, LocalDate today) {
         int soonDays = config.getInt(ConfigKey.REMINDER_VACCINE_DAYS_BEFORE);
 
-        Map<Long, List<ProtocolDose>> protocol = catalog.listActiveProtocols(pet.species()).stream()
+        Map<Long, List<ProtocolDose>> protocol = catalog.listActiveProtocols(species).stream()
                 .collect(Collectors.groupingBy(ProtocolDose::vaccineTypeId, LinkedHashMap::new, Collectors.toList()));
         Map<Long, DoseRecord> latest = doses.findDoseHistory(petId).stream().filter(dose -> !dose.superseded())
                 .collect(Collectors.toMap(DoseRecord::vaccineTypeId, Function.identity(), latestOf()));
         Map<Long, String> names = catalog.findVaccineTypeNames(protocol.keySet());
 
-        List<VaccinationItem> items = protocol.entrySet().stream()
+        return protocol.entrySet().stream()
                 .map(entry -> item(entry.getKey(), names.getOrDefault(entry.getKey(), "Vaccine #" + entry.getKey()),
-                        entry.getValue(), latest.get(entry.getKey()), pet, today, soonDays))
+                        entry.getValue(), latest.get(entry.getKey()), birthDate, today, soonDays))
                 .toList();
-        return new VaccinationSummary(petId, pet.name(), items, message(pet.name(), items), ChatTexts.DISCLAIMER);
     }
 
     /** Mũi tiêm sau cùng của một loại: ngày tiêm lớn hơn thắng, cùng ngày thì mũi ghi sau (id lớn hơn). */
@@ -96,11 +102,11 @@ public class VaccinationSummaryService {
     }
 
     private static VaccinationItem item(Long vaccineTypeId, String name, List<ProtocolDose> rows, DoseRecord last,
-            PetSummary pet, LocalDate today, int soonDays) {
+            LocalDate birthDate, LocalDate today, int soonDays) {
         if (last == null) {
             int firstDoseWeeks = rows.stream().min(Comparator.comparingInt(ProtocolDose::doseNumber)).orElseThrow()
                     .minAgeWeeks();
-            boolean tooYoung = pet.birthDate() != null && ChronoUnit.WEEKS.between(pet.birthDate(), today) < firstDoseWeeks;
+            boolean tooYoung = birthDate != null && ChronoUnit.WEEKS.between(birthDate, today) < firstDoseWeeks;
             return new VaccinationItem(vaccineTypeId, name,
                     tooYoung ? VaccinationStatus.NOT_YET_ELIGIBLE : VaccinationStatus.NOT_STARTED, null, null, null, null,
                     firstDoseWeeks);

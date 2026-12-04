@@ -354,6 +354,46 @@ describe('tab Hồ sơ gợi ý', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Đã xóa hồ sơ gợi ý của “Cắt tỉa lông”');
     await waitFor(() => expect(within(screen.getByText('Cắt tỉa lông').closest('tr')!).getByText('Chưa có hồ sơ')).toBeInTheDocument());
   });
+
+  it("lưu thành phần: tóm tắt hiện 'Không phải đồ ăn · Có: Gà'", async () => {
+    const user = renderPage();
+    await openTab(user);
+    await user.click(within(await rowOf('Hạt Royal Canin Mini Adult 2kg')).getByRole('button', { name: /Sửa hồ sơ/ }));
+    const form = await screen.findByRole('dialog', { name: /Hồ sơ gợi ý: Hạt Royal Canin Mini Adult 2kg/ });
+    await user.selectOptions(within(form).getByLabelText('Là đồ ăn'), 'false');
+    const verified = within(form).getByLabelText('Đã xác minh thành phần') as HTMLInputElement;
+    if (verified.checked) await user.click(verified);
+    const chicken = within(form).getByRole('button', { name: 'Gà' });
+    if (chicken.getAttribute('aria-pressed') !== 'true') await user.click(chicken);
+    await user.click(within(form).getByRole('button', { name: 'Lưu hồ sơ' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Đã lưu hồ sơ gợi ý của “Hạt Royal Canin Mini Adult 2kg”');
+    const row = await rowOf('Hạt Royal Canin Mini Adult 2kg');
+    expect(within(row).getByText(/Không phải đồ ăn · Có: Gà/)).toBeInTheDocument();
+  });
+});
+
+describe('tab Thống kê gợi ý', () => {
+  it('hiển thị bảng thống kê sau khi có sự kiện gợi ý và đổi được khoảng thời gian', async () => {
+    await login('khach@petcare.vn');
+    await aiApi.recordRecoEvents({
+      petId: 1,
+      algorithmVersion: 'reco-v2.0',
+      events: [
+        { eventType: 'SHOWN', group: 'PRODUCT', itemType: 'PRODUCT', itemId: 1 },
+        { eventType: 'CLICKED', group: 'PRODUCT', itemType: 'PRODUCT', itemId: 1 },
+        { eventType: 'ADDED_TO_CART', group: 'PRODUCT', itemType: 'PRODUCT', itemId: 1 },
+      ],
+    });
+    await login('chuoi@petcare.vn');
+    const user = renderPage();
+    await user.click(screen.getByRole('tab', { name: 'Thống kê gợi ý' }));
+    const table = await screen.findByRole('table', { name: 'Thống kê gợi ý' });
+    await waitFor(() => expect(within(table).getByText('reco-v2.0')).toBeInTheDocument());
+    expect(within(table).getByText('Bán lẻ')).toBeInTheDocument();
+    expect(within(table).getAllByText('100.0%')).toHaveLength(2);
+    await user.selectOptions(screen.getByLabelText('Khoảng thời gian'), '7');
+    expect(await within(table).findByText('reco-v2.0')).toBeInTheDocument();
+  });
 });
 
 describe('vai trò', () => {

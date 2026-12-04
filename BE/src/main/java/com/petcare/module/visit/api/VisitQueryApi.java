@@ -94,6 +94,14 @@ public interface VisitQueryApi {
     Map<Long, Long> countCompletedByService(Species species, AgeGroup ageGroup, LocalDate since);
 
     /**
+     * I-14 (docs/07 §11, UC92, BR-AI-39, docs/adr/0168): ngày hẹn tái khám sớm nhất đang trong cửa sổ nhắc
+     * {@code [today, today + reminder.follow_up_days_before]} của bệnh án đã khóa ({@code locked_at IS NOT NULL}),
+     * chưa bị hủy nhắc ({@code follow_up_cancelled_at IS NULL}), và chưa có Visit không hủy mới hơn mang dịch vụ
+     * {@code EXAM}. Không lọc {@code follow_up_reminded_at} để thẻ trong ứng dụng vẫn hiện sau khi ST04 gửi email.
+     */
+    Optional<LocalDate> findPendingFollowUpDate(long petId, LocalDate today);
+
+    /**
      * BR-CN-07, BR-CN-08 (docs/08 §F.1): số Visit {@code WAITING} / {@code IN_PROGRESS} của chi nhánh. Đọc không khóa.
      * Bản thật trước 7/12 (T75).
      */

@@ -31,6 +31,7 @@ import com.petcare.module.catalog.api.CatalogQueryApi.ProductInfo;
 import com.petcare.module.catalog.api.CatalogQueryApi.ServiceInfo;
 import com.petcare.module.catalog.api.ProductType;
 import com.petcare.module.catalog.api.ServiceGroup;
+import com.petcare.module.customer.api.Allergen;
 import com.petcare.platform.audit.AuditEntry;
 import com.petcare.platform.audit.AuditRecorder;
 import com.petcare.platform.exception.BusinessRuleViolationException;
@@ -108,6 +109,9 @@ public class ItemProfileService {
     public ItemProfileRow save(ItemType itemType, Long itemId, ItemProfile body) {
         Item item = resolve(itemType, itemId);
         ProfileCriteria criteria = normalized(body);
+        if (itemType == ItemType.SERVICE && criteria.hasIngredientInfo()) {
+            throw new ProfileValidationException("Thông tin thành phần chỉ dành cho sản phẩm");
+        }
         Optional<AiItemProfile> existing = itemType == ItemType.SERVICE ? profiles.findByServiceId(itemId)
                 : profiles.findByProductId(itemId);
         ProfileCriteria before = existing.map(AiItemProfile::criteria).filter(c -> !c.isEmpty()).orElse(null);
@@ -178,7 +182,8 @@ public class ItemProfileService {
         List<String> keywords = raw.breedKeywords().stream().filter(k -> k != null).map(k -> PlainText.normalize(k).trim())
                 .filter(k -> !k.isEmpty()).collect(Collectors.toCollection(LinkedHashSet::new)).stream().toList();
         return new ProfileCriteria(raw.species(), raw.minAgeWeeks(), raw.maxAgeWeeks(), raw.minWeightKg(),
-                raw.maxWeightKg(), keywords, raw.repeatIntervalDays());
+                raw.maxWeightKg(), keywords, raw.repeatIntervalDays(), raw.edible(), raw.ingredientsVerified(),
+                raw.ingredientTags());
     }
 
     private static ItemProfileRow row(ItemType type, Long id, String name, RecoGroup group, ProfileCriteria criteria) {
@@ -202,6 +207,9 @@ public class ItemProfileService {
         snapshot.put("maxWeightKg", c.maxWeightKg() == null ? null : c.maxWeightKg().toPlainString());
         snapshot.put("breedKeywords", c.breedKeywords());
         snapshot.put("repeatIntervalDays", c.repeatIntervalDays());
+        snapshot.put("edible", c.edible());
+        snapshot.put("ingredientsVerified", c.ingredientsVerified());
+        snapshot.put("ingredientTags", c.ingredientTags().stream().map(Allergen::name).toList());
         return snapshot;
     }
 

@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** Owner: customer (KH) · BE-2. */
 public interface PetQueryApi {
@@ -66,4 +67,10 @@ public interface PetQueryApi {
 
     /** I-1 (07 §11): thú chưa mất ({@code deceased_on IS NULL}) của khách, theo tên rồi id. */
     List<LivingPet> findLivingPetsOfCustomer(Long customerId);
+
+    /**
+     * I-13 (07 §11, BR-KH-15, BR-AI-36): dị nguyên đang hiệu lực của thú ({@code removed_at IS NULL}), để UC92 ẩn
+     * sản phẩm có thành phần trùng. Thú không có dị ứng hoặc không tồn tại → tập rỗng. Đọc không khóa.
+     */
+    Set<Allergen> findAllergens(Long petId);
 }

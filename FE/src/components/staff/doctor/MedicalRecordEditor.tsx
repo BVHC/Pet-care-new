@@ -1,12 +1,14 @@
 // Bệnh án của lượt Khám/Tiêm (UC48, UC53; visit-v1 #10, #12–17; BR-KB-01, 02, 03, 06, BR-KH-04): 5 trường của hợp đồng, cân nặng, tiêm chủng, đơn thuốc, hoàn tất lượt, bản bổ sung khi đã khóa.
 // Chỉ VET được gán lượt đang IN_PROGRESS mới sửa được; lượt COMPLETED là bệnh án đã khóa. KHÔNG tự lưu: mỗi lần lưu có thay đổi BE ghi một dòng audit (ADR-0066), nên lưu khi bấm "Lưu"
 // hoặc Ctrl+S, và hoàn tất lưu trước. FE không tự kiểm BR-KB-02: hỏi BE và hiện nguyên câu BE trả để luật không lệch.
-import { useRef, useState, type ReactNode, type Ref } from 'react';
+import { useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatCurrency } from '../../../lib/utils';
-import { usePetDetail } from '../../../domains/pets/hooks/useCustomerPet';
+import { usePetAllergies, usePetDetail, useReplaceAllergies } from '../../../domains/pets/hooks/useCustomerPet';
+import { normalizeAllergies, type PetAllergyInput } from '../../../domains/pets/types';
 import { toApiError } from '../../../shared/api/api-error';
+import { AllergyList, AllergyPicker } from '../../customer/pets/PetAllergies';
 import { useCompleteVisit, useMedicalRecord, useRecordWeight, useSaveMedicalRecord } from '../../../shared/hooks/useExam';
 import { useHotkeys } from '../../../shared/hooks/useHotkeys';
 import { useOrder } from '../../../shared/hooks/useSales';
@@ -156,6 +158,7 @@ function Editor({ visit, userId, perms, summary, onCompleted, record }: Props & 
           </div>
 
           {editable && perms.writeRecord && <WeightBox visit={visit} />}
+          <AllergyBox visit={visit} editable={editable && perms.writeRecord} />
           {visit.serviceGroup === 'MEDICAL' && <VaccinationSection visit={visit} doses={record.vaccinations} canVaccinate={editable && perms.vaccinate} />}
           <OrderLines orderId={visit.orderId} />
           <PrescriptionSection visitId={visit.visitId} items={record.prescriptions} canPrescribe={editable && perms.prescribe} />
@@ -246,6 +249,63 @@ function WeightBox({ visit }: { visit: Visit }) {
         </p>
       )}
     </div>
+  );
+}
+
+function AllergyBox({ visit, editable }: { visit: Visit; editable: boolean }) {
+  const allergies = usePetAllergies(visit.petId);
+  const replace = useReplaceAllergies(visit.petId);
+  const [draft, setDraft] = useState<PetAllergyInput[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const baseline = useMemo(
+    () => (allergies.data ? normalizeAllergies(allergies.data) : null),
+    [allergies.data],
+  );
+  const current = draft ?? baseline ?? [];
+  const dirty =
+    baseline !== null && JSON.stringify(normalizeAllergies(current)) !== JSON.stringify(baseline);
+
+  const submit = async () => {
+    setError(null);
+    try {
+      await replace.mutateAsync({ allergies: normalizeAllergies(current) });
+      setDraft(null);
+      toast.success(`Đã cập nhật dị ứng cho ${visit.petName}`);
+    } catch (e) {
+      setError(visitErrorMessage(e, 'writeRecord'));
+    }
+  };
+
+  return (
+    <section aria-label="Dị ứng" className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-semibold">Dị ứng</span>
+        <AllergyList allergies={allergies.data} />
+      </div>
+      {editable && (
+        <div className="space-y-2 rounded-lg border border-(--ws-line) p-3">
+          <AllergyPicker
+            value={current}
+            onChange={setDraft}
+            disabled={!baseline || replace.isPending}
+          />
+          <div className="flex items-center gap-2">
+            <WsButton
+              disabled={!baseline || replace.isPending || !dirty}
+              onClick={() => void submit()}
+            >
+              Lưu dị ứng
+            </WsButton>
+            {error && (
+              <p role="alert" className="text-sm font-medium text-(--ws-urgent-ink)">
+                {error}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 

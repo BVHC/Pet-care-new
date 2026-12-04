@@ -148,6 +148,12 @@ class RecommendationIT {
         }
 
         Map<String, Object> data = data(get(owner.token(), path(mochi, "")));
+        assertThat(data).containsEntry("algorithmVersion", "reco-v2.0");
+        assertThat((Map<String, Object>) data.get("weights"))
+                .containsKeys("wA", "wH", "wP", "wC");
+        List<Map<String, Object>> groom = items(data).stream()
+                .filter(i -> "GROOMING".equals(i.get("group"))).toList();
+        assertThat(groom).allSatisfy(i -> assertThat((List<?>) i.get("reasonCodes")).isNotEmpty());
 
         List<Map<String, Object>> items = items(data);
         assertThat(ids(items)).as("92,0 → 47,0 → 37,0; \"Cắt tỉa lông chó lớn\" bị loại (3,2 kg < 15 kg)")
@@ -275,6 +281,107 @@ class RecommendationIT {
         assertThat(llm.calls()).isEmpty();
     }
 
+    // ================================================================ S3: dị ứng & cùng danh mục theo loài
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aDeclaredAllergyHidesTheTaggedAndTheUnverifiedFoodButKeepsTheToyAndTheVerifiedFood() {
+        Customer owner = customer("Chủ dị ứng");
+        long pet = fx.pet(owner.customerId(), "Mochi", "DOG", today().minusWeeks(20), null, null);
+        long chicken = stockedProduct("GOODS", false);
+        profileOfProduct(chicken, null, true, true, "CHICKEN");
+        long unknown = stockedProduct("GOODS", false);
+        long toy = stockedProduct("GOODS", false);
+        profileOfProduct(toy, null, false, false);
+        long safe = stockedProduct("GOODS", false);
+        profileOfProduct(safe, null, true, true);
+
+        putAllergies(owner.token(), pet, "CHICKEN");
+        Map<String, Object> body = data(get(owner.token(), path(pet, "?group=PRODUCT&limit=12")));
+        List<Long> productIds = idsOf(items(body), "PRODUCT");
+        assertThat(productIds).contains(toy, safe).doesNotContain(chicken, unknown);
+
+        List<Map<String, Object>> notes = (List<Map<String, Object>>) body.get("safetyNotes");
+        assertThat(notes).anySatisfy(n -> {
+            assertThat(n.get("code")).isEqualTo("ALLERGEN_MATCH");
+            assertThat((Map<String, Object>) n.get("params")).containsEntry("allergens", "Gà");
+        });
+        assertThat(notes).anySatisfy(n -> assertThat(n.get("code")).isEqualTo("INGREDIENTS_UNKNOWN"));
+    }
+
+    @Test
+    void removingTheAllergyBringsTheProductBackEvenWhileTheCacheIsWarm() {
+        Customer owner = customer("Chủ đổi dị ứng");
+        long pet = fx.pet(owner.customerId(), "Mochi", "DOG", today().minusWeeks(20), null, null);
+        long chicken = stockedProduct("GOODS", false);
+        profileOfProduct(chicken, null, true, true, "CHICKEN");
+
+        assertThat(ids(items(data(get(owner.token(), path(pet, "?group=PRODUCT&limit=12")))))).contains(chicken);
+
+        putAllergies(owner.token(), pet, "CHICKEN");
+        assertThat(ids(items(data(get(owner.token(), path(pet, "?group=PRODUCT&limit=12")))))).doesNotContain(chicken);
+
+        putAllergies(owner.token(), pet);
+        assertThat(ids(items(data(get(owner.token(), path(pet, "?group=PRODUCT&limit=12")))))).contains(chicken);
+    }
+
+    @Test
+    void aCatFoodPurchaseDoesNotBoostDogFoodOfTheSameCategory() {
+        Customer owner = customer("Chủ cả chó mèo");
+        long dog = fx.pet(owner.customerId(), "Mực", "DOG", today().minusWeeks(20), null, null);
+        long dogFood = stockedProduct("GOODS", false);
+        long catFood = fx.product("GOODS", false, true);
+        profileOfProduct(catFood, "CAT", null, false);
+        long order = fx.order(owner.customerId(), null, "PAID", noonVn(today().minusDays(10)));
+        fx.goodsLine(order, catFood, 1);
+
+        Map<String, Object> body = data(get(owner.token(), path(dog, "?group=PRODUCT&limit=12")));
+        Map<String, Object> dogItem = items(body).stream()
+                .filter(i -> ((Number) i.get("itemId")).longValue() == dogFood).findFirst().orElseThrow();
+        assertThat(reasons(dogItem)).doesNotContain("Bạn từng mua sản phẩm cùng danh mục");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void careRemindersRunOutsideCacheInUrgencyOrderAndClearWhenBookedMedical() {
+        Customer owner = customer("Chủ nhắc S2");
+        LocalDate t = today();
+        long examSvc = fx.service("MEDICAL", true);
+        fx.branchService(branch, examSvc, true);
+        long vaxOverdue = fx.vaccineType("Dại S2", "DOG", true);
+        long vaxSoon = fx.vaccineType("5 bệnh S2", "DOG", true);
+        fx.protocol("DOG", vaxOverdue, 1, true);
+        fx.protocol("DOG", vaxSoon, 1, true);
+
+        long dog = fx.pet(owner.customerId(), "Bông S2", "DOG", t.minusYears(2).plusDays(5), null, "Poodle");
+        fx.vaccination(dog, vaxOverdue, 1, t.minusDays(400), t.minusDays(3), false);
+        fx.vaccination(dog, vaxSoon, 1, t.minusDays(28), t.plusDays(2), false);
+        long vOld = fx.visitAt(owner.customerId(), dog, "MEDICAL", "COMPLETED", noonVn(t.minusDays(10)),
+                noonVn(t.minusDays(10)));
+        fx.serviceLine(fx.order(owner.customerId(), vOld, "PAID", noonVn(t.minusDays(10))), examSvc);
+        fx.medicalRecord(vOld, t.plusDays(1), noonVn(t.minusDays(10)), null, null);
+
+        Map<String, Object> first = data(get(owner.token(), path(dog, "")));
+        List<Map<String, Object>> reminders = (List<Map<String, Object>>) first.get("reminders");
+        assertThat(reminders).extracting(r -> (String) r.get("type")).containsExactly(
+                "VACCINE_OVERDUE", "FOLLOW_UP_DUE", "VACCINE_DUE_SOON", "BIRTHDAY_SOON");
+        assertThat((List<?>) data(get(owner.token(), path(dog, "?group=PRODUCT"))).get("reminders")).isEmpty();
+        for (Map<String, Object> r : reminders) {
+            String lower = (r.get("title") + " " + r.get("actionLabel")).toLowerCase();
+            for (String bad : List.of("thuốc", "liều", "mg", "ml", "viên", "kê đơn", "chẩn đoán", "an toàn")) {
+                assertThat(lower).doesNotContain(bad);
+            }
+        }
+
+        // Đặt lịch Khám BOOKED: dù cache đang ấm (generatedAt không đổi), thẻ FOLLOW_UP_DUE biến mất ngay
+        fx.appointment(owner.customerId(), dog, examSvc, "BOOKED", t.plusDays(1), java.time.LocalTime.of(9, 0));
+        Map<String, Object> afterBook = data(get(owner.token(), path(dog, "")));
+        assertThat(afterBook.get("generatedAt")).isEqualTo(first.get("generatedAt"));
+        List<Map<String, Object>> afterReminders = (List<Map<String, Object>>) afterBook.get("reminders");
+        assertThat(afterReminders).extracting(r -> (String) r.get("type"))
+                .containsExactly("VACCINE_OVERDUE", "VACCINE_DUE_SOON", "BIRTHDAY_SOON");
+    }
+
     // ================================================================ hỗ trợ
 
     private LocalDate today() {
@@ -332,9 +439,95 @@ class RecommendationIT {
                 breed, repeat);
     }
 
+    private void profileOfProduct(long productId, String species, Boolean edible, boolean verified, String... tags) {
+        profiledProducts.add(productId);
+        String pgTags = "{" + String.join(",", tags) + "}";
+        jdbc.update("""
+                INSERT INTO ai_item_profiles (product_id, species, edible, ingredients_verified, ingredient_tags)
+                VALUES (?, ?, ?, ?, ?::varchar(30)[])""", productId, species, edible, verified, pgTags);
+    }
+
+    private void putAllergies(String token, long petId, String... codes) {
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (String code : codes) {
+            items.add(Map.of("allergen", code));
+        }
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(token);
+        ResponseEntity<Map<String, Object>> res = http.exchange(
+                URI.create(http.getRootUri() + "/api/pets/" + petId + "/allergies"),
+                HttpMethod.PUT, new HttpEntity<>(Map.of("allergies", items), headers), MAP);
+        assertThat(res.getStatusCode().value()).as(String.valueOf(res.getBody())).isEqualTo(200);
+    }
+
     private void completedVisit(long customerId, long petId, long serviceId, LocalDate day) {
         long visit = fx.visit(customerId, petId, "COMPLETED", noonVn(day));
         fx.serviceLine(fx.order(customerId, visit, "PAID", noonVn(day)), serviceId);
+    }
+
+    // ================================================================ S6: đồng xuất hiện mua chung
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void coPurchaseBoostsProductWhenSupportMetAndRevertsWhenMinSupportRaisedEvenWithWarmCache() {
+        Customer owner = customer("Chủ S6");
+        Customer peer1 = customer("Bạn S6-1");
+        Customer peer2 = customer("Bạn S6-2");
+        long dog = fx.pet(owner.customerId(), "Bim", "DOG", today().minusWeeks(30), null, null);
+        long anchor = stockedProduct("GOODS", false);
+        long companion = stockedProduct("GOODS", false);
+        profileOfProduct(anchor, "DOG", true, true);
+        profileOfProduct(companion, "DOG", true, true);
+        String anchorName = jdbc.queryForObject("SELECT name FROM products WHERE id = ?", String.class, anchor);
+
+        // 3 đơn PAID (owner + 2 khách khác) trong 90 ngày đều mua chung anchor & companion -> đạt min_support = 3
+        Instant recent = noonVn(today().minusDays(10));
+        for (long cid : List.of(owner.customerId(), peer1.customerId(), peer2.customerId())) {
+            long order = fx.order(cid, null, "PAID", recent);
+            fx.goodsLine(order, anchor, 1);
+            fx.goodsLine(order, companion, 1);
+        }
+
+        String admin = login(support.staff("ADMIN", null));
+        putConfig(admin, "ai.reco.cache_minutes", "10");
+        try {
+            Map<String, Object> hitBody = data(get(owner.token(), path(dog, "?group=PRODUCT&limit=12")));
+            Map<String, Object> wHit = (Map<String, Object>) hitBody.get("weights");
+            assertThat(((Number) wHit.get("wA")).doubleValue()).isEqualTo(0.4);
+            assertThat(((Number) wHit.get("wH")).doubleValue()).isEqualTo(0.24);
+            assertThat(((Number) wHit.get("wP")).doubleValue()).isEqualTo(0.16);
+            assertThat(((Number) wHit.get("wC")).doubleValue()).isEqualTo(0.2);
+
+            Map<String, Object> compItem = items(hitBody).stream()
+                    .filter(i -> companion == ((Number) i.get("itemId")).longValue()).findFirst().orElseThrow();
+            assertThat(reasons(compItem)).contains("Khách mua " + anchorName + " thường mua thêm");
+
+            // Cache đang ấm (10 phút): tăng ngưỡng lên 4 -> rớt ngưỡng ngay và quay về 0.5/0.3/0.2
+            putConfig(admin, "ai.reco.copurchase_min_support", "4");
+            Map<String, Object> missBody = data(get(owner.token(), path(dog, "?group=PRODUCT&limit=12")));
+            Map<String, Object> wMiss = (Map<String, Object>) missBody.get("weights");
+            assertThat(((Number) wMiss.get("wA")).doubleValue()).isEqualTo(0.5);
+            assertThat(wMiss.get("wC")).isNull();
+            Map<String, Object> compAfter = items(missBody).stream()
+                    .filter(i -> companion == ((Number) i.get("itemId")).longValue()).findFirst().orElseThrow();
+            assertThat(reasons(compAfter)).noneMatch(r -> r.contains("thường mua thêm"));
+        } finally {
+            putConfig(admin, "ai.reco.copurchase_min_support", "3");
+            putConfig(admin, "ai.reco.cache_minutes", "0");
+            jdbc.update(
+                    "UPDATE system_configs SET updated_by = NULL WHERE key IN ('ai.reco.copurchase_min_support', 'ai.reco.cache_minutes')");
+        }
+    }
+
+    private void putConfig(String token, String key, String value) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(token);
+        ResponseEntity<Map<String, Object>> res = http.exchange(
+                URI.create(http.getRootUri() + "/api/system-configs/" + key),
+                HttpMethod.PUT, new HttpEntity<>(Map.of("value", value), headers), MAP);
+        assertThat(res.getStatusCode().value()).as(String.valueOf(res.getBody())).isEqualTo(200);
     }
 
     private static String path(long petId, String query) {

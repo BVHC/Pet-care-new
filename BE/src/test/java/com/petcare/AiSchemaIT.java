@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,9 +22,12 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
+
+import com.petcare.module.customer.api.Allergen;
 
 /**
  * Schema AI của V34 trên pgvector thật (docs/adr/0110, T55a; đặc tả docs/07-ai-subsystem.md §8, §5.1, §13). Mọi kỳ vọng
@@ -66,6 +70,7 @@ class AiSchemaIT {
                 TAG + "%");
         jdbc.update("DELETE FROM ai_documents WHERE title LIKE ?", TAG + "%");
         jdbc.update("DELETE FROM ai_chat_logs WHERE llm_model = ?", TAG);
+        jdbc.update("DELETE FROM ai_reco_events WHERE algorithm_version = ?", TAG);
         jdbc.update("DELETE FROM services WHERE name LIKE ?", TAG + "%");
         jdbc.update("DELETE FROM products WHERE name LIKE ?", TAG + "%");
         jdbc.update("DELETE FROM product_categories WHERE name LIKE ?", TAG + "%");
@@ -386,6 +391,48 @@ class AiSchemaIT {
                 .as("biên bằng nhau hợp lệ; NULL = không giới hạn").isOne();
     }
 
+    /** V69 (docs/adr/0165, BR-AI-36): ba cột thành phần mặc định "chưa biết"; nhãn phải thuộc 10 dị nguyên. */
+    @Test
+    void itemIngredientTagsAreASubsetOfTheAllergensAndDefaultToEmpty() {
+        long product = product();
+        jdbc.update("INSERT INTO ai_item_profiles (product_id) VALUES (?)", product);
+        assertThat(jdbc.queryForMap("SELECT edible, ingredients_verified, cardinality(ingredient_tags) AS n "
+                + "FROM ai_item_profiles WHERE product_id = ?", product))
+                .containsEntry("edible", null).containsEntry("ingredients_verified", false).containsEntry("n", 0);
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO ai_item_profiles (product_id, ingredient_tags) "
+                + "VALUES (?, ARRAY['CHICKEN','FEATHER'])", product())).hasMessageContaining("ck_ai_item_profiles_ingredient_tags");
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO ai_item_profiles (product_id, ingredient_tags) VALUES (?, NULL)",
+                product())).hasMessageContaining("ingredient_tags");
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO ai_item_profiles (service_id, edible) VALUES (?, false)",
+                service())).hasMessageContaining("ck_ai_item_profiles_service_no_ingredients");
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO ai_item_profiles (service_id, ingredient_tags) "
+                + "VALUES (?, ARRAY['EGG'])", service())).hasMessageContaining("ck_ai_item_profiles_service_no_ingredients");
+    }
+
+    /**
+     * V69: mọi mã của enum {@code Allergen} phải qua cả hai CHECK (pet_allergies.allergen, ai_item_profiles.ingredient_tags).
+     * Thêm / đổi giá trị enum mà không có migration thay CHECK thì test này đỏ. Vòng lặp lấy từ enum, không chép danh sách.
+     */
+    @Test
+    void everyAllergenCodeIsAcceptedByBothChecks() {
+        String codes = Arrays.stream(Allergen.values()).map(Allergen::name).collect(Collectors.joining(","));
+        long product = product();
+        jdbc.update("INSERT INTO ai_item_profiles (product_id, ingredient_tags) "
+                + "VALUES (?, string_to_array(?, ',')::varchar(30)[])", product, codes);
+        assertThat(jdbc.queryForObject("SELECT cardinality(ingredient_tags) FROM ai_item_profiles WHERE product_id = ?",
+                Integer.class, product)).isEqualTo(Allergen.values().length);
+
+        // Dòng giả (FK tắt ở replica), hoàn tác cuối transaction: không để lại gì.
+        Integer stored = tx.execute(status -> {
+            jdbc.execute("SET LOCAL session_replication_role = replica");
+            int inserted = jdbc.update("INSERT INTO pet_allergies (pet_id, allergen, recorded_by) "
+                    + "SELECT 999999, unnest(string_to_array(?, ',')), 999999", codes);
+            status.setRollbackOnly();
+            return inserted;
+        });
+        assertThat(stored).isEqualTo(Allergen.values().length);
+    }
+
     // ---------------------------------------------------------------- P6: truy hồi cosine
 
     /**
@@ -544,5 +591,26 @@ class AiSchemaIT {
                 INSERT INTO products (category_id, sku, name, product_type, tracks_expiry, unit, price)
                 VALUES (?, ?, ?, 'GOODS', false, 'gói', 1000) RETURNING id""", Long.class, category,
                 "AI-" + UUID.randomUUID().toString().substring(0, 8), TAG + " " + UUID.randomUUID());
+    }
+
+    @Test
+    void aiRecoEventsDeduplicatesShownPerDayAndRejectsAddedToCartForService() {
+        jdbc.update("""
+                INSERT INTO ai_reco_events (customer_id, pet_id, reco_group, item_type, item_id, event_type,
+                                            event_date, score, algorithm_version)
+                VALUES (1, 2, 'PRODUCT', 'PRODUCT', 3, 'SHOWN', DATE '2026-12-04', 85.0, ?)""", TAG);
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO ai_reco_events (customer_id, pet_id, reco_group, item_type, item_id, event_type,
+                                            event_date, score, algorithm_version)
+                VALUES (1, 2, 'PRODUCT', 'PRODUCT', 3, 'SHOWN', DATE '2026-12-04', 85.0, ?)""", TAG))
+                .isInstanceOf(DataAccessException.class)
+                .hasMessageContaining("ux_ai_reco_events_shown_daily");
+
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO ai_reco_events (customer_id, pet_id, reco_group, item_type, item_id, event_type,
+                                            event_date, score, algorithm_version)
+                VALUES (1, 2, 'GROOMING', 'SERVICE', 3, 'ADDED_TO_CART', DATE '2026-12-04', 85.0, ?)""", TAG))
+                .isInstanceOf(DataAccessException.class)
+                .hasMessageContaining("ck_ai_reco_events_cart_product_only");
     }
 }

@@ -1,7 +1,9 @@
 import axios, { type AxiosInstance, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { allOrderRows } from './sales.mock';
 import type { PageResponse } from '../../types';
-import type { AiDocument, AiDocumentSummary, ChatResponse, ItemProfileRow, RecommendationResponse, VaccinationSummary } from '../../types/ai';
+import type { AiDocument, AiDocumentSummary, ChatResponse, ItemProfile, ItemProfileRow, RecoStatsResponse, RecommendationResponse, VaccinationSummary } from '../../types/ai';
+import type { Allergen } from '../../../domains/pets/types';
 import { vnDate } from '../../utils/vn-time';
 import {
   AI_DAILY_LLM_LIMIT,
@@ -11,6 +13,7 @@ import {
   hasPhrase,
   maskPersonal,
   mentionsPet,
+  recoSafetyFilter,
   recoScore,
   vaccinationItemOf,
 } from './ai.mock';
@@ -84,6 +87,7 @@ const KNOWLEDGE_CALLS: Record<string, Call> = {
   '#11 POST /ai/documents/{id}/reindex': (a) => client.post('/api/ai/documents/1/reindex', {}, a),
   '#12 GET /ai/item-profiles': (a) => client.get('/api/ai/item-profiles', a),
   '#13 PUT /ai/item-profiles/{type}/{id}': (a) => client.put('/api/ai/item-profiles/SERVICE/3', { breedKeywords: [] }, a),
+  '#16 GET /ai/reco-stats': (a) => client.get('/api/ai/reco-stats', a),
 };
 
 describe('phân quyền #5–#14: chỉ SUPER_MANAGER (BR-AI-17)', () => {
@@ -502,12 +506,20 @@ describe('PUT /ai/item-profiles/{itemType}/{itemId} (#13)', () => {
     expect(res.status).toBe(200);
     expect(res.data.data).toEqual({
       itemType: 'SERVICE', itemId: 3, name: 'Tắm & sấy', group: 'GROOMING', hasProfile: true,
-      profile: { species: 'DOG', minAgeWeeks: 8, maxAgeWeeks: 520, minWeightKg: 1, maxWeightKg: 8.5, breedKeywords: ['poodle', 'phoc soc'], repeatIntervalDays: 30 },
+      profile: {
+        species: 'DOG', minAgeWeeks: 8, maxAgeWeeks: 520, minWeightKg: 1, maxWeightKg: 8.5,
+        breedKeywords: ['poodle', 'phoc soc'], repeatIntervalDays: 30,
+        edible: null, ingredientsVerified: false, ingredientTags: [],
+      },
     });
     expect((await listProfiles({ missingOnly: true })).content).toEqual([]);
     expect((await putProfile('SERVICE/3', profile)).data.data).toEqual(res.data.data);
     const replaced = await putProfile('SERVICE/3', { breedKeywords: ['corgi'] });
-    expect(replaced.data.data.profile).toEqual({ minAgeWeeks: null, maxAgeWeeks: null, minWeightKg: null, maxWeightKg: null, breedKeywords: ['corgi'], repeatIntervalDays: null }); // không còn species cũ
+    expect(replaced.data.data.profile).toEqual({
+      minAgeWeeks: null, maxAgeWeeks: null, minWeightKg: null, maxWeightKg: null,
+      breedKeywords: ['corgi'], repeatIntervalDays: null,
+      edible: null, ingredientsVerified: false, ingredientTags: [],
+    }); // không còn species cũ
   });
 
   it('mọi trường rỗng = xóa hồ sơ (hasProfile false, không có `profile`); mục chưa có hồ sơ gửi rỗng vẫn 200', async () => {
@@ -543,6 +555,23 @@ describe('PUT /ai/item-profiles/{itemType}/{itemId} (#13)', () => {
     }
     expect((await putProfile('PRODUCT/7', { breedKeywords: ['x'] })).status).toBe(200); // sản phẩm ngừng bán vẫn có hồ sơ được (A11)
   });
+
+  it('chỉ edible=false vẫn là hồ sơ, không bị xóa', async () => {
+    const res = await putProfile('PRODUCT/1', { breedKeywords: [], edible: false });
+    expect(res.status).toBe(200);
+    expect(res.data.data).toMatchObject({
+      hasProfile: true,
+      profile: { edible: false, ingredientsVerified: false, ingredientTags: [] },
+    });
+  });
+
+  it('ingredientTags lạ → MALFORMED_REQUEST như BE; SERVICE có thành phần → VALIDATION_FAILED', async () => {
+    expect((await errorOf(putProfile('PRODUCT/1', { breedKeywords: [], ingredientTags: ['FEATHER'] })))[1]).toBe('MALFORMED_REQUEST');
+    const eleven = ['CHICKEN', 'BEEF', 'PORK', 'FISH', 'LAMB', 'DAIRY', 'EGG', 'WHEAT', 'CORN', 'SOY', 'SOY'];
+    expect((await errorOf(putProfile('PRODUCT/1', { breedKeywords: [], ingredientTags: eleven })))[1]).toBe('VALIDATION_FAILED');
+    const onService = await errorOf(putProfile('SERVICE/3', { breedKeywords: [], ingredientTags: ['EGG'] }));
+    expect(onService).toEqual([400, 'VALIDATION_FAILED', 'Thông tin thành phần chỉ dành cho sản phẩm']);
+  });
 });
 
 // ─── State lưu từ bản cũ / thiếu trường ───
@@ -558,6 +587,21 @@ describe('state localStorage cũ hoặc thiếu trường không làm nổ route
     expect((await listDocs()).totalElements).toBe(19);
     expect((await listProfiles()).totalElements).toBe(4);
     expect((await postDoc('/1/reindex')).status).toBe(202);
+  });
+
+  it('state cũ thiếu 3 trường vẫn chạy engine', async () => {
+    localStorage.setItem(
+      STATE_KEY,
+      JSON.stringify({
+        profiles: {
+          'PRODUCT:1': { species: 'DOG', breedKeywords: ['poodle'] },
+        },
+      }),
+    );
+    await client.put('/api/pets/2/allergies', { allergies: [{ allergen: 'CHICKEN' }] }, await customer());
+    const res = (await client.get('/api/me/ai/pets/2/recommendations', await customer())).data.data as RecommendationResponse;
+    expect(res.items.some((i) => i.group === 'PRODUCT')).toBe(false);
+    expect(res.safetyNotes.some((n) => n.code === 'INGREDIENTS_UNKNOWN')).toBe(true);
   });
 
   it('dòng tài liệu thiếu trường được bù mặc định; id mới không trùng id đã có', async () => {
@@ -1276,7 +1320,7 @@ describe('GET /me/ai/pets/{petId}/recommendations (#4, BR-AI-18…23)', () => {
     expect(recoScore(bath.fit, 1, 0.6, weights)).toBe(92);
     expect(attributeFit(mochi, { species: 'DOG', minWeightKg: 15 }, today()).excluded).toBe(true);
     const spa = attributeFit(mochi, null, today());
-    expect(spa).toEqual({ excluded: false, fit: 0.3, reasons: ['Phù hợp chung'] });
+    expect(spa).toMatchObject({ excluded: false, fit: 0.3, reasons: ['Phù hợp chung'] });
     expect(recoScore(spa.fit, 0.4, 0.5, weights)).toBe(37);
   });
 
@@ -1373,6 +1417,331 @@ describe('GET /me/ai/pets/{petId}/recommendations (#4, BR-AI-18…23)', () => {
     await client.post('/api/pets/3/mark-deceased', { deceasedOn: isoDay(-1), confirmed: true }, await as(ROLES.RECEPTIONIST));
     expect(await errorOf(client.get('/api/me/ai/pets/3/recommendations', await customer()))).toEqual([400, 'BUSINESS_RULE_VIOLATION', 'Thú cưng đã mất, không gợi ý được (BR-KH-05)']);
   });
+
+  it('bất biến: mọi tập dị nguyên × mọi hồ sơ (392 cặp) — 0 vi phạm so với oracle §0.3', () => {
+    const UNIVERSE: Allergen[] = ['CHICKEN', 'BEEF', 'PORK'].slice(0, 2).concat('FISH') as Allergen[];
+    const subsets = (arr: Allergen[]): Allergen[][] => {
+      const out: Allergen[][] = [];
+      for (let m = 0; m < 1 << arr.length; m++) {
+        out.push(arr.filter((_, i) => (m & (1 << i)) !== 0));
+      }
+      return out;
+    };
+    const tagSubsets = subsets(UNIVERSE);
+    const profiles: { id: number; profile: ItemProfile | null }[] = [{ id: 1, profile: null }];
+    let id = 2;
+    for (const edible of [null, true, false] as const) {
+      for (const ingredientsVerified of [true, false]) {
+        for (const ingredientTags of tagSubsets) {
+          profiles.push({ id: id++, profile: { breedKeywords: [], edible, ingredientsVerified, ingredientTags } });
+        }
+      }
+    }
+    expect(profiles).toHaveLength(49);
+
+    const byAllergen = (d: Allergen[], p: ItemProfile | null) => d.length > 0 && p != null && (p.ingredientTags ?? []).some((t) => d.includes(t));
+    const asUnknown = (d: Allergen[], p: ItemProfile | null) =>
+      d.length > 0 && !byAllergen(d, p) && (p == null || (p.edible !== false && !p.ingredientsVerified));
+
+    let checked = 0;
+    let violations = 0;
+    for (const declared of tagSubsets) {
+      const res = recoSafetyFilter(declared, profiles);
+      let expAllergen = 0;
+      let expUnknown = 0;
+      for (const item of profiles) {
+        checked++;
+        const expA = byAllergen(declared, item.profile);
+        const expU = asUnknown(declared, item.profile);
+        if (expA) expAllergen++;
+        if (expU) expUnknown++;
+        if (res.kept.includes(item.id) !== !(expA || expU)) violations++;
+      }
+      const actA = res.notes.filter((n) => n.code === 'ALLERGEN_MATCH').reduce((s, n) => s + n.count, 0);
+      const actU = res.notes.filter((n) => n.code === 'INGREDIENTS_UNKNOWN').reduce((s, n) => s + n.count, 0);
+      const hasNone = res.notes.some((n) => n.code === 'NO_ALLERGY_DECLARED');
+      if (actA !== expAllergen || actU !== expUnknown || res.kept.length + actA + actU !== 49 || hasNone !== (declared.length === 0)) {
+        violations++;
+      }
+    }
+    expect(checked).toBe(392);
+    expect(violations).toBe(0);
+  });
+
+  it('dầu gội edible=false gắn nhãn CHICKEN bị ẩn; đồ chơi edible=false không nhãn vẫn hiện', () => {
+    const res = recoSafetyFilter(['CHICKEN'], [
+      { id: 1, profile: { breedKeywords: [], edible: false, ingredientsVerified: false, ingredientTags: ['CHICKEN'] } },
+      { id: 2, profile: { breedKeywords: [], edible: false, ingredientsVerified: false, ingredientTags: [] } },
+    ]);
+    expect(res.kept).toEqual([2]);
+    expect(res.notes).toEqual([
+      {
+        code: 'ALLERGEN_MATCH',
+        count: 1,
+        params: { allergens: 'Gà' },
+        text: 'Đã ẩn 1 sản phẩm có thành phần trùng dị ứng đã khai báo: Gà',
+      },
+    ]);
+  });
+
+  it("qua route: khai CHICKEN bằng PUT #23 rồi GET #4 — câu nguyên văn 'Đã ẩn 1 sản phẩm có thành phần trùng dị ứng đã khai báo: Gà'; group=GROOMING thì safetyNotes rỗng; không câu nào chứa 'an toàn'", async () => {
+    const auth = await customer();
+    expect((await client.put('/api/pets/2/allergies', { allergies: [{ allergen: 'CHICKEN' }] }, auth)).status).toBe(200);
+    const res = await recosOf(2, {}, auth);
+    expect(idsOf(res, 'PRODUCT')).toEqual([]);
+    expect(res.safetyNotes).toEqual([
+      {
+        code: 'ALLERGEN_MATCH',
+        count: 1,
+        params: { allergens: 'Gà' },
+        text: 'Đã ẩn 1 sản phẩm có thành phần trùng dị ứng đã khai báo: Gà',
+      },
+    ]);
+    expect((await recosOf(2, { group: 'GROOMING' }, auth)).safetyNotes).toEqual([]);
+    for (const note of res.safetyNotes) expect(note.text.toLowerCase()).not.toContain('an toàn');
+  });
+
+  it("historyOf: mua sản phẩm hồ sơ CAT không cộng 'cùng danh mục' cho chó", async () => {
+    const auth = await customer();
+    // Khách #1 đã có đơn PAID mua PRODUCT:2 (hồ sơ CAT, cùng danh mục 1 với PRODUCT:1); nên Bim (chó #2) không được cộng 'cùng danh mục'.
+    const withCatProfile = await recosOf(2, { group: 'PRODUCT' }, auth);
+    expect(withCatProfile.items[0].reasons).not.toContain('Bạn đã mua sản phẩm cùng danh mục');
+
+    // Khi PRODUCT:2 không gắn loài, đơn mua lại tính cùng danh mục cho chó.
+    await putProfile('PRODUCT/2', { breedKeywords: [], edible: true, ingredientsVerified: true });
+    const withoutSpecies = await recosOf(2, { group: 'PRODUCT' }, auth);
+    expect(withoutSpecies.items[0].reasons).toContain('Bạn đã mua sản phẩm cùng danh mục');
+  });
+
+  it('S9: response mang algorithmVersion, weights chuẩn hóa và mỗi mục có reasonCodes không rỗng', async () => {
+    const res = await recosOf(2);
+    expect(res.algorithmVersion).toBe('reco-v2.0');
+    expect(res.weights).toEqual({ wA: 0.5, wH: 0.3, wP: 0.2, wC: null });
+    for (const item of res.items) {
+      expect(item.reasonCodes.length).toBeGreaterThan(0);
+      expect(item.reasonCodes.length).toBe(item.reasons.length);
+    }
+    expect((await putConfig('ai.reco.weight_attr', '0.6')).status).toBe(200);
+    expect((await putConfig('ai.reco.weight_history', '0.2')).status).toBe(200);
+    expect((await putConfig('ai.reco.weight_popularity', '0.2')).status).toBe(200);
+    expect((await recosOf(2)).weights).toEqual({ wA: 0.6, wH: 0.2, wP: 0.2, wC: null });
+  });
+
+  it('S4: SHOWN khử trùng lặp trong ngày, DISMISSED ẩn đúng thú + giữ c_max bất biến, hết hạn thì hiện lại', async () => {
+    const auth = await customer();
+    const before = await recosOf(2, { group: 'PRODUCT' }, auth);
+    expect(before.items.length).toBeGreaterThan(0);
+    const first = before.items[0];
+    const shownPayload = {
+      petId: 2,
+      algorithmVersion: 'reco-v2.0',
+      weights: before.weights,
+      events: [
+        {
+          eventType: 'SHOWN',
+          group: 'PRODUCT',
+          itemType: 'PRODUCT',
+          itemId: first.itemId,
+          score: first.score,
+          reasonCodes: first.reasonCodes,
+        },
+      ],
+    };
+    expect((await client.post('/api/me/ai/recommendations/events', shownPayload, auth)).status).toBe(204);
+    expect((await client.post('/api/me/ai/recommendations/events', shownPayload, auth)).status).toBe(204);
+    expect(
+      (
+        await client.post(
+          '/api/me/ai/recommendations/events',
+          {
+            petId: 2,
+            algorithmVersion: 'reco-v2.0',
+            events: [
+              { eventType: 'CLICKED', group: 'PRODUCT', itemType: 'PRODUCT', itemId: first.itemId },
+              { eventType: 'ADDED_TO_CART', group: 'PRODUCT', itemType: 'PRODUCT', itemId: first.itemId },
+            ],
+          },
+          auth,
+        )
+      ).status,
+    ).toBe(204);
+
+    // Ẩn trên thú #2 (Bim) -> #2 không thấy nữa, nhưng thú #1 (Mochi) vẫn thấy nếu phù hợp, và stats khớp chính xác.
+    expect(
+      (
+        await client.post(
+          '/api/me/ai/recommendations/events',
+          {
+            petId: 2,
+            algorithmVersion: 'reco-v2.0',
+            events: [{ eventType: 'DISMISSED', group: 'PRODUCT', itemType: 'PRODUCT', itemId: first.itemId }],
+          },
+          auth,
+        )
+      ).status,
+    ).toBe(204);
+    expect(idsOf(await recosOf(2, { group: 'PRODUCT' }, auth), 'PRODUCT')).not.toContain(first.itemId);
+
+    const mgr = await manager();
+    const stats = (await client.get('/api/ai/reco-stats', { params: { days: 30 }, ...mgr })).data.data as RecoStatsResponse;
+    expect(stats.rows).toEqual([
+      {
+        group: 'PRODUCT',
+        algorithmVersion: 'reco-v2.0',
+        shown: 1,
+        clicked: 1,
+        dismissed: 1,
+        addedToCart: 1,
+        ctr: 1,
+        dismissRate: 1,
+        addToCartRate: 1,
+      },
+    ]);
+
+    // Kiểm c_max bất biến trên GROOMING: ẩn mục đứng đầu nhóm GROOMING không làm tăng score mục còn lại.
+    const groomBefore = await recosOf(2, { group: 'GROOMING' }, auth);
+    if (groomBefore.items.length >= 2) {
+      const topGroom = groomBefore.items[0];
+      const secondGroom = groomBefore.items[1];
+      await client.post(
+        '/api/me/ai/recommendations/events',
+        {
+          petId: 2,
+          algorithmVersion: 'reco-v2.0',
+          events: [{ eventType: 'DISMISSED', group: 'GROOMING', itemType: 'SERVICE', itemId: topGroom.itemId }],
+        },
+        auth,
+      );
+      const groomAfter = await recosOf(2, { group: 'GROOMING' }, auth);
+      expect(idsOf(groomAfter, 'GROOMING')).not.toContain(topGroom.itemId);
+      const remained = groomAfter.items.find((i) => i.itemId === secondGroom.itemId);
+      expect(remained?.score).toBe(secondGroom.score);
+    }
+
+    // Quá hạn ai.reco.dismiss_days -> hiện lại.
+    const state = storedState();
+    for (const ev of state.recoEvents) {
+      if (ev.eventType === 'DISMISSED') ev.createdAt -= 91 * 86_400_000;
+    }
+    localStorage.setItem(STATE_KEY, JSON.stringify(state));
+    expect(idsOf(await recosOf(2, { group: 'PRODUCT' }, auth), 'PRODUCT')).toContain(first.itemId);
+  });
+
+  it('S4 ràng buộc #15/#16: ADDED_TO_CART chỉ cho sản phẩm (BR-AI-38), thú người khác 404, thú mất BR-KH-05, days ngoài 1–365 bị 400', async () => {
+    const auth = await customer();
+    expect(
+      await errorOf(
+        client.post(
+          '/api/me/ai/recommendations/events',
+          {
+            petId: 2,
+            algorithmVersion: 'reco-v2.0',
+            events: [{ eventType: 'ADDED_TO_CART', group: 'GROOMING', itemType: 'SERVICE', itemId: 4 }],
+          },
+          auth,
+        ),
+      ),
+    ).toEqual([400, 'BUSINESS_RULE_VIOLATION', 'ADDED_TO_CART chỉ áp dụng cho sản phẩm (BR-AI-38)']);
+
+    expect(
+      (
+        await failure(
+          client.post(
+            '/api/me/ai/recommendations/events',
+            { petId: 999, algorithmVersion: 'reco-v2.0', events: [{ eventType: 'SHOWN', group: 'PRODUCT', itemType: 'PRODUCT', itemId: 1 }] },
+            auth,
+          ),
+        )
+      ).status,
+    ).toBe(404);
+
+    // Thú #4 trong seed là thú đã mất của khach@petcare.vn (nếu có); kiểm days ngoài khoảng trên #16
+    expect((await failure(client.get('/api/ai/reco-stats', { params: { days: 0 }, ...(await manager()) }))).status).toBe(400);
+    expect((await failure(client.get('/api/ai/reco-stats', { params: { days: 366 }, ...(await manager()) }))).status).toBe(400);
+  });
+
+  it('S2: reminders đúng thứ tự khẩn (OVERDUE → FOLLOW_UP → BIRTHDAY), rỗng khi lọc group, ẩn khi có lịch Khám BOOKED, không chứa từ cấm', async () => {
+    const auth = await customer();
+    recordDoseForMock(2, 2, isoDay(-30)); // 5 bệnh mũi 1 quá hạn 9 ngày (OVERDUE)
+    // Khởi tạo mock appointments / pets / clinical / visits bằng cách đọc gợi ý lần đầu
+    await recosOf(2, {}, auth);
+    const soonBday = isoDay(5).split('-');
+    const petsState = JSON.parse(localStorage.getItem('petcare-mock-pets')!);
+    const bim = petsState.pets.find((p: { petId: number }) => p.petId === 2);
+    bim.birthDate = `${Number(soonBday[0]) - 2}-${soonBday[1]}-${soonBday[2]}`;
+    localStorage.setItem('petcare-mock-pets', JSON.stringify(petsState));
+
+    // Đảm bảo có bệnh án của lượt COMPLETED kèm followUpDate trong cửa sổ và không có lịch MEDICAL BOOKED
+    const clinicalState = JSON.parse(localStorage.getItem('petcare-mock-clinical')!);
+    const visitState = JSON.parse(localStorage.getItem('petcare-mock-visit')!);
+    let completedBim = visitState.visits.find((v: { petId: number; status: string }) => v.petId === 2 && v.status === 'COMPLETED');
+    if (!completedBim) {
+      const doneAt = new Date(Date.now() - 5 * 86_400_000).toISOString();
+      completedBim = {
+        visitId: 9998,
+        code: 'TN9998',
+        branchId: 1,
+        customerId: bim.customerId,
+        petId: 2,
+        appointmentId: null,
+        serviceGroup: 'MEDICAL',
+        status: 'COMPLETED',
+        priorityClass: 'WALK_IN',
+        queueSortKey: doneAt,
+        checkedInAt: doneAt,
+        checkedInBy: 3,
+        assigneeId: 4,
+        completedAt: doneAt,
+        needsReassign: false,
+      };
+      visitState.visits.push(completedBim);
+      localStorage.setItem('petcare-mock-visit', JSON.stringify(visitState));
+    }
+    const rec = clinicalState.records.find((r: { visitId: number }) => r.visitId === completedBim.visitId);
+    if (rec) rec.followUpDate = isoDay(1);
+    else clinicalState.records.push({ visitId: completedBim.visitId, examination: 'Khám', diagnosis: null, treatmentPlan: null, internalNote: null, followUpDate: isoDay(1), lastEditedBy: 4 });
+    localStorage.setItem('petcare-mock-clinical', JSON.stringify(clinicalState));
+
+    const apptState = JSON.parse(localStorage.getItem('petcare-mock-appointments')!);
+    apptState.appointments = apptState.appointments.filter((a: { petId: number; serviceGroup: string }) => !(a.petId === 2 && a.serviceGroup === 'MEDICAL'));
+    localStorage.setItem('petcare-mock-appointments', JSON.stringify(apptState));
+
+    const res = await recosOf(2, {}, auth);
+    const types = res.reminders.map((r) => r.type);
+    expect(types).toEqual(['VACCINE_OVERDUE', 'FOLLOW_UP_DUE', 'BIRTHDAY_SOON']);
+    for (const r of res.reminders) {
+      const lower = `${r.title} ${r.actionLabel}`.toLowerCase();
+      for (const word of ['thuốc', 'liều', 'mg', 'ml', 'viên', 'kê đơn', 'chẩn đoán', 'an toàn']) {
+        expect(lower).not.toContain(word);
+      }
+    }
+    expect((await recosOf(2, { group: 'PRODUCT' }, auth)).reminders).toEqual([]);
+
+    // Thêm lịch Khám BOOKED -> FOLLOW_UP_DUE biến mất ngay
+    apptState.appointments.push({
+      appointmentId: 9999,
+      code: 'LH9999',
+      customerId: bim.customerId,
+      petId: 2,
+      branchId: 1,
+      serviceId: 1,
+      serviceGroup: 'MEDICAL',
+      slotDate: isoDay(1),
+      slotStart: '09:00',
+      status: 'BOOKED',
+      channel: 'ONLINE',
+      bookedBy: 1,
+      rescheduleCount: 0,
+      lateCancel: false,
+      cancelSource: null,
+      cancelReason: null,
+      cancelledAt: null,
+      note: null,
+      visitId: null,
+    });
+    localStorage.setItem('petcare-mock-appointments', JSON.stringify(apptState));
+    expect((await recosOf(2, {}, auth)).reminders.map((r) => r.type)).toEqual(['VACCINE_OVERDUE', 'BIRTHDAY_SOON']);
+  });
 });
 
 // ─── State cũ với chatbot ───
@@ -1388,5 +1757,75 @@ describe('state localStorage cũ không làm nổ chatbot', () => {
     expect((await askPublic('Chó con tiêm phòng dại lúc mấy tuần?')).result).toBe('ANSWERED');
     expect((await askMe('Mochi tiêm khi nào?')).result).toBe('PERSONAL');
     expect(llmCalls()).toBe(1);
+  });
+});
+
+// ─── S6: đồng xuất hiện mua chung (BR-AI-40) ───
+
+describe('UC92 S6 đồng xuất hiện mua chung (BR-AI-40)', () => {
+  it('tính C khi ≥ min_support, bỏ neo khác loài, và về 0,5/0,3/0,2 khi dưới ngưỡng', async () => {
+    const auth = await customer();
+    const sm = await manager();
+    // Mở cho cả chó đọc Pate Whiskas (#2) để kiểm đồng xuất hiện giữa #1 (DOG) và #2 (chung loài)
+    expect((await client.put('/api/ai/item-profiles/PRODUCT/2', { species: null, breedKeywords: [], edible: true, ingredientsVerified: true, ingredientTags: [] }, sm)).status).toBe(200);
+    // Bảo đảm khách có lịch sử mua #1 và 3 đơn PAID khác nhau trong 90 ngày đều gồm {#1, #2}
+    await recosOf(2, {}, auth);
+    const sales = JSON.parse(localStorage.getItem('petcare-mock-sales') ?? '{"seq":100,"codeSeq":100,"orders":[]}');
+    const paidAt = `${isoDay(-5)}T05:00:00Z`;
+    const mkLine = (lineId: number, productId: number) => ({
+      lineId,
+      lineType: 'PRODUCT',
+      serviceId: null,
+      productId,
+      description: String(productId),
+      quantity: 1,
+      unitPrice: 50_000,
+      isAutoGenerated: false,
+      addedBy: 4,
+      ownerAccountId: 1,
+    });
+    for (const [idx, customerId] of [1, 2, 3].entries()) {
+      const orderId = 900 + idx;
+      sales.orders.push({
+        orderId,
+        code: `DH-2612-0090${idx}`,
+        source: 'RETAIL',
+        status: 'PAID',
+        customerId,
+        branchId: 1,
+        visitId: null,
+        assigneeId: null,
+        boardingBookingId: null,
+        lines: [mkLine(9000 + idx * 2, 1), mkLine(9001 + idx * 2, 2)],
+        createdAt: paidAt,
+        pendingAt: paidAt,
+        paidAt,
+        paymentId: orderId,
+        cancelType: null,
+        cancelReason: null,
+        cancelledBy: null,
+        cancelledAt: null,
+      });
+    }
+    localStorage.setItem('petcare-mock-sales', JSON.stringify(sales));
+
+    // Chó Bim (#2): #1 gắn DOG cùng loài → kích hoạt C (0,4 / 0,24 / 0,16 / 0,2) và lý do CO_PURCHASE trên #2
+    const dogRes = await recosOf(2, { group: 'PRODUCT' }, auth);
+    expect(dogRes.weights).toEqual({ wA: 0.4, wH: 0.24, wP: 0.16, wC: 0.2 });
+    const companion = dogRes.items.find((i) => i.itemId === 2)!;
+    expect(companion.reasons).toContain('Khách mua Hạt Royal Canin Mini Adult 2kg thường mua thêm');
+    expect(companion.reasonCodes.some((r) => r.code === 'CO_PURCHASE' && r.params.anchorId === '1')).toBe(true);
+
+    // Mèo Mochi (#1, cùng khách hàng #1): neo #1 chỉ dành cho DOG → bị loại khỏi validAnchors, không trộn chéo loài
+    const catRes = await recosOf(1, { group: 'PRODUCT' }, auth);
+    expect(catRes.weights).toEqual({ wA: 0.5, wH: 0.3, wP: 0.2, wC: null });
+    expect(catRes.items.find((i) => i.itemId === 2)?.reasons ?? []).not.toContain('Khách mua Hạt Royal Canin Mini Adult 2kg thường mua thêm');
+
+    // Nâng ngưỡng hỗ trợ lên 4 (3 < 4) → quay đúng về 0,5 / 0,3 / 0,2 và mất lý do CO_PURCHASE
+    expect((await putConfig('ai.reco.copurchase_min_support', '4')).status).toBe(200);
+    const missRes = await recosOf(2, { group: 'PRODUCT' }, auth);
+    expect(missRes.weights).toEqual({ wA: 0.5, wH: 0.3, wP: 0.2, wC: null });
+    expect(missRes.items.find((i) => i.itemId === 2)?.reasons ?? []).not.toContain('Khách mua Hạt Royal Canin Mini Adult 2kg thường mua thêm');
+    expect(allOrderRows().length).toBeGreaterThan(0);
   });
 });

@@ -141,9 +141,11 @@ class OpenApiContractParityIT {
         // + 2 inpatient #9–10 (POST / GET /admissions/{id}/observations, theo dõi nội trú, T69 N6, docs/adr/0149).
         // − 1 content #22 (đánh dấu feedback đã xử lý; feedback không trạng thái, V55, docs/adr/0122, 0131): content còn 21.
         // + 1 identity #40 (POST /auth/google, đăng nhập / đăng ký bằng Google, T94, docs/adr/0152)
+        // + 2 customer #22–23 (GET / PUT /pets/{petId}/allergies, T95, docs/adr/0165)
+        // + 2 ai #15–16 (POST /me/ai/recommendations/events, GET /ai/reco-stats, T97, docs/adr/0167)
         assertThat(documentedOps())
                 .as("số endpoint identity + care + customer + inventory + sales + appointment + visit + boarding + content + report + ai + fees + shop + workforce + inpatient đã cài")
-                .hasSize(248);
+                .hasSize(252);
     }
 
     @Test

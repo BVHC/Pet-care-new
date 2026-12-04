@@ -2,7 +2,7 @@ from lib import Module
 
 m = Module(
     key="customer", title="Customer & Pet API v1", codes="KH (và phần hồ sơ khách của UC06)", owner="BE-2",
-    sources="01 UC06, UC22–UC26; 02 BR-KH-01…10, BR-TK-15, 18, 19; 04 §3; 05 §3 (customers, addresses, pets, weight_records)",
+    sources="01 UC06, UC22–UC26; 02 BR-KH-01…10, BR-KH-15, BR-TK-15, 18, 19; 04 §3; 05 §3 (customers, addresses, pets, weight_records, pet_allergies)",
     intro="Hồ sơ khách (online và tại quầy), sổ địa chỉ, tra cứu, thú cưng, cân nặng, đánh dấu đã mất, chuyển chủ.",
     frozen=[
         "UC27 gộp hồ sơ khách trùng là tầng 3, không có endpoint.",
@@ -116,6 +116,13 @@ m.schema("WeightRecord", {
     "visitId": "int64?", "boardingBookingId": "int64?", "measuredAt": "datetime",
 })
 m.schema("AddWeightRequest", {"weightKg": "decimal|> 0 (BR-KH-04)", "measuredAt": "datetime?|Mặc định là lúc gửi"})
+m.schema("Allergen", None, enum=["CHICKEN", "BEEF", "PORK", "FISH", "LAMB", "DAIRY", "EGG", "WHEAT", "CORN", "SOY"],
+         desc="Gà, Bò, Heo, Cá, Cừu, Sữa, Trứng, Lúa mì, Ngô, Đậu nành (BR-KH-15)")
+m.schema("PetAllergy", {"allergen": "ref:Allergen", "note": "string:200?", "recordedAt": "datetime"})
+m.schema("PetAllergyInput", {"allergen": "ref:Allergen", "note": "string:200?|Ghi chú ngắn"})
+m.schema("UpdatePetAllergiesRequest", {
+    "allergies": "array<=10:ref:PetAllergyInput|Thay cả danh sách; mỗi dị nguyên một lần",
+})
 
 PET_OWNER = "Khách là chủ hiện tại · A06"
 m.op("get", "/me/customer-profile", "getMyCustomerProfile", "Hồ sơ khách của tôi", "My profile", "UC06",
@@ -193,3 +200,13 @@ m.op("post", "/pets/{petId}/weights", "addOwnerWeight", "Chủ tự khai cân n�
      "A02", "Khách là chủ hiện tại", body="AddWeightRequest", resp="WeightRecord", status=201, path_params=["PetId"],
      errors=(400, 401, 403, 404), err_desc={400: "`BR-KH-04` cân nặng ≤ 0 · `BR-KH-05` thú đã mất · `BR-TK-19` hồ sơ còn chờ quyết định liên kết"},
      notes="source = OWNER (đánh dấu chủ tự khai).")
+
+m.op("get", "/pets/{petId}/allergies", "listPetAllergies", "Dị ứng của thú cưng", "Pets", "UC24", "BR-KH-15",
+     "A02, A06, A07, A08", "Chủ hiện tại; nhân viên mọi chi nhánh", resp="array:PetAllergy",
+     path_params=["PetId"], errors=(400, 401, 403, 404),
+     err_desc={400: "`BR-TK-19` hồ sơ còn chờ quyết định liên kết"})
+m.op("put", "/pets/{petId}/allergies", "replacePetAllergies", "Khai báo dị ứng của thú cưng", "Pets", "UC24",
+     "BR-KH-15, 05", "A02, A07", "Khách là chủ hiện tại · A07", body="UpdatePetAllergiesRequest",
+     resp="array:PetAllergy", path_params=["PetId"], errors=(400, 401, 403, 404), idem="Có",
+     err_desc={400: "`VALIDATION_FAILED` trùng dị nguyên, quá 10 mục, ghi chú quá 200 ký tự · `MALFORMED_REQUEST` mã dị nguyên lạ · `BR-KH-05` thú đã mất · `BR-TK-19` hồ sơ còn chờ quyết định liên kết"},
+     notes="Thay cả danh sách: dị ứng bỏ đi bị xóa mềm; đổi ghi chú = xóa mềm dòng cũ rồi thêm dòng mới. Không audit.")

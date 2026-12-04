@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -38,6 +39,7 @@ import com.petcare.module.catalog.api.CatalogQueryApi.ServiceInfo;
 import com.petcare.module.catalog.api.MedicalType;
 import com.petcare.module.catalog.api.ProductType;
 import com.petcare.module.catalog.api.ServiceGroup;
+import com.petcare.module.customer.api.Allergen;
 import com.petcare.module.customer.api.Species;
 import com.petcare.platform.audit.AuditEntry;
 import com.petcare.platform.audit.AuditRecorder;
@@ -102,8 +104,13 @@ class ItemProfileServiceTest {
 
     private static ItemProfile body(ProfileSpecies species, Integer minAge, Integer maxAge, String minKg, String maxKg,
             List<String> breeds, Integer repeat) {
+        return body(species, minAge, maxAge, minKg, maxKg, breeds, repeat, null, false, List.of());
+    }
+
+    private static ItemProfile body(ProfileSpecies species, Integer minAge, Integer maxAge, String minKg, String maxKg,
+            List<String> breeds, Integer repeat, Boolean edible, Boolean verified, List<Allergen> tags) {
         return new ItemProfile(species, minAge, maxAge, minKg == null ? null : new BigDecimal(minKg),
-                maxKg == null ? null : new BigDecimal(maxKg), breeds, repeat);
+                maxKg == null ? null : new BigDecimal(maxKg), breeds, repeat, edible, verified, tags);
     }
 
     private static ItemProfile emptyBody() {
@@ -134,7 +141,7 @@ class ItemProfileServiceTest {
         assertThat(saved.getValue().getProductId()).isNull();
         assertThat(saved.getValue().getUpdatedBy()).isEqualTo(ACTOR);
         assertThat(saved.getValue().criteria()).isEqualTo(new ProfileCriteria(ProfileSpecies.DOG, 12, null,
-                new BigDecimal("1"), new BigDecimal("8"), List.of("poodle"), 30));
+                new BigDecimal("1"), new BigDecimal("8"), List.of("poodle"), 30, null, false, List.of()));
         assertThat(row.hasProfile()).isTrue();
         assertThat(row.itemType()).isEqualTo(ItemType.SERVICE);
         assertThat(row.group()).isEqualTo(RecoGroup.GROOMING);
@@ -160,12 +167,18 @@ class ItemProfileServiceTest {
     void putReplacesTheWholeProfileSoAnOmittedFieldIsCleared() {
         groom(101, "Tắm");
         AiItemProfile existing = AiItemProfile.forService(101L, new ProfileCriteria(ProfileSpecies.DOG, 12, 52,
-                new BigDecimal("1"), new BigDecimal("8"), List.of("poodle"), 30), 1L);
+                new BigDecimal("1"), new BigDecimal("8"), List.of("poodle"), 30, true, true, List.of(Allergen.EGG)),
+                1L);
         serviceRows.put(101L, existing);
 
         service.save(ItemType.SERVICE, 101L, body(null, null, null, "2", null, List.of(), null));
 
-        assertThat(existing.criteria()).isEqualTo(new ProfileCriteria(null, null, null, new BigDecimal("2"), null, List.of(), null));
+        assertThat(existing.criteria()).isEqualTo(
+                new ProfileCriteria(null, null, null, new BigDecimal("2"), null, List.of(), null, null, false,
+                        List.of()));
+        assertThat(existing.criteria().edible()).isNull();
+        assertThat(existing.criteria().ingredientsVerified()).isFalse();
+        assertThat(existing.criteria().ingredientTags()).isEmpty();
         assertThat(existing.getUpdatedBy()).isEqualTo(ACTOR);
         verify(profiles).saveAndFlush(existing);
     }
@@ -219,7 +232,7 @@ class ItemProfileServiceTest {
     void anUnchangedPutComparesWeightsByValueNotByScale() {
         groom(101, "Tắm");
         serviceRows.put(101L, AiItemProfile.forService(101L, new ProfileCriteria(ProfileSpecies.DOG, 12, null,
-                new BigDecimal("1.00"), new BigDecimal("8.00"), List.of("poodle"), 30), 1L));
+                new BigDecimal("1.00"), new BigDecimal("8.00"), List.of("poodle"), 30, null, false, List.of()), 1L));
 
         service.save(ItemType.SERVICE, 101L, dogSmall());
 
@@ -309,6 +322,82 @@ class ItemProfileServiceTest {
         verify(audit).record(any());
     }
 
+    // ---- PUT: thành phần sản phẩm (BR-AI-36) ------------------------------------------------------------------------
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aBodyWithOnlyEdibleFalseIsAProfileNotAnEmptyBody() {
+        goods(201, "Đồ chơi");
+
+        ItemProfileRow row = service.save(ItemType.PRODUCT, 201L,
+                body(null, null, null, null, null, List.of(), null, false, false, List.of()));
+
+        verify(profiles, times(1)).saveAndFlush(any());
+        assertThat(row.hasProfile()).isTrue();
+        assertThat(row.profile().edible()).isFalse();
+        AuditEntry entry = auditedEntry();
+        assertThat(entry.action()).isEqualTo("AI_ITEM_PROFILE_SAVED");
+        assertThat((Map<String, Object>) entry.after()).containsEntry("edible", false);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aBodyWithOnlyIngredientsVerifiedTrueIsAProfile() {
+        goods(201, "Hạt chay");
+
+        ItemProfileRow row = service.save(ItemType.PRODUCT, 201L,
+                body(null, null, null, null, null, List.of(), null, null, true, List.of()));
+
+        verify(profiles, times(1)).saveAndFlush(any());
+        assertThat(row.hasProfile()).isTrue();
+        assertThat(row.profile().ingredientsVerified()).isTrue();
+        AuditEntry entry = auditedEntry();
+        assertThat(entry.action()).isEqualTo("AI_ITEM_PROFILE_SAVED");
+        assertThat((Map<String, Object>) entry.after()).containsEntry("ingredientsVerified", true)
+                .containsEntry("ingredientTags", List.of());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void changingOnlyIngredientTagsIsARealWriteWithAudit() {
+        goods(201, "Pate");
+        productRows.put(201L, AiItemProfile.forProduct(201L,
+                new ProfileCriteria(null, null, null, null, null, List.of(), null, true, true, List.of(Allergen.CHICKEN)),
+                1L));
+
+        service.save(ItemType.PRODUCT, 201L,
+                body(null, null, null, null, null, List.of(), null, true, true, List.of(Allergen.CHICKEN, Allergen.FISH)));
+
+        verify(profiles, times(1)).saveAndFlush(any());
+        AuditEntry entry = auditedEntry();
+        assertThat((Map<String, Object>) entry.before()).containsEntry("ingredientTags", List.of("CHICKEN"));
+        assertThat((Map<String, Object>) entry.after()).containsEntry("ingredientTags", List.of("CHICKEN", "FISH"));
+        verify(cache).clear();
+    }
+
+    @Test
+    void ingredientTagsAreDeduplicatedAndSortedInEnumOrder() {
+        goods(201, "Pate");
+
+        ItemProfileRow row = service.save(ItemType.PRODUCT, 201L, body(null, null, null, null, null, List.of(), null,
+                true, true, List.of(Allergen.FISH, Allergen.CHICKEN, Allergen.FISH)));
+
+        assertThat(row.profile().ingredientTags()).containsExactly(Allergen.CHICKEN, Allergen.FISH);
+    }
+
+    @Test
+    void ingredientInfoOnAServiceIsRejectedAndNothingIsWritten() {
+        groom(101, "Tắm");
+
+        assertThatThrownBy(() -> service.save(ItemType.SERVICE, 101L,
+                body(null, null, null, null, null, List.of(), null, null, false, List.of(Allergen.EGG))))
+                .isInstanceOf(ProfileValidationException.class)
+                .hasMessage("Thông tin thành phần chỉ dành cho sản phẩm");
+
+        verify(profiles, never()).saveAndFlush(any());
+        verifyNoInteractions(audit);
+    }
+
     // ---- GET: danh sách ----------------------------------------------------------------------------------------------
 
     private void catalogWithEverything() {
@@ -321,7 +410,9 @@ class ItemProfileServiceTest {
         products.add(new ProductInfo(902L, "Thuốc kê đơn", ProductType.DRUG, true, true, null, 1, true));
         products.add(new ProductInfo(903L, "Hàng kê đơn", ProductType.GOODS, true, false, null, 1, true));
         serviceRows.put(101L, AiItemProfile.forService(101L, dogSmall().toCriteria(), 1L));
-        productRows.put(202L, AiItemProfile.forProduct(202L, new ProfileCriteria(ProfileSpecies.CAT, null, null, null, null, List.of(), null), 1L));
+        productRows.put(202L, AiItemProfile.forProduct(202L,
+                new ProfileCriteria(ProfileSpecies.CAT, null, null, null, null, List.of(), null, null, false, List.of()),
+                1L));
     }
 
     private static List<Long> ids(PageResponse<ItemProfileRow> page) {
@@ -354,7 +445,8 @@ class ItemProfileServiceTest {
     @Test
     void anEmptyRowCountsAsMissing() {
         catalogWithEverything();
-        serviceRows.put(102L, AiItemProfile.forService(102L, new ProfileCriteria(null, null, null, null, null, List.of(), null), 1L));
+        serviceRows.put(102L, AiItemProfile.forService(102L,
+                new ProfileCriteria(null, null, null, null, null, List.of(), null, null, false, List.of()), 1L));
 
         assertThat(ids(service.list(null, true, null, 0, 20))).containsExactly(102L, 201L);
     }

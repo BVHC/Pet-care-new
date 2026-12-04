@@ -1,7 +1,7 @@
 # Customer & Pet API v1 — Pet Care v16
 
 > **Module:** KH (và phần hồ sơ khách của UC06) · **Owner:** BE-2. Hồ sơ khách (online và tại quầy), sổ địa chỉ, tra cứu, thú cưng, cân nặng, đánh dấu đã mất, chuyển chủ.
-> **Nguồn chân lý:** 01 UC06, UC22–UC26; 02 BR-KH-01…10, BR-TK-15, 18, 19; 04 §3; 05 §3 (customers, addresses, pets, weight_records).
+> **Nguồn chân lý:** 01 UC06, UC22–UC26; 02 BR-KH-01…10, BR-KH-15, BR-TK-15, 18, 19; 04 §3; 05 §3 (customers, addresses, pets, weight_records, pet_allergies).
 > **Contract máy đọc:** [`./openapi/customer-v1.yaml`](./openapi/customer-v1.yaml) — sinh cùng lúc với file này nên luôn khớp.
 
 **Legend:** `CONFIRMED` = có trong docs · `ASSUMPTION (A#)` = suy luận ít phát minh nhất · `TBD (Q#)` = cần quyết định (mục E). Method/path/shape là **PROPOSED** theo quy ước chung ở [`00-method.md`](./00-method.md); envelope, mã lỗi, phân trang, kiểu dữ liệu theo mục 3 của file đó.
@@ -15,7 +15,7 @@
 
 ---
 
-## A. Danh sách endpoint (21)
+## A. Danh sách endpoint (23)
 
 | # | Endpoint | Thao tác | Use case | Rule |
 |---|---|---|---|---|
@@ -40,6 +40,8 @@
 | 19 | `POST /pets/{petId}/transfer-owner` | Chuyển chủ thú cưng | UC26 | BR-KH-08 |
 | 20 | `GET /pets/{petId}/weights` | Lịch sử cân nặng | UC24, UC25 | BR-KH-04, 07 |
 | 21 | `POST /pets/{petId}/weights` | Chủ tự khai cân nặng | UC24 | BR-KH-04 |
+| 22 | `GET /pets/{petId}/allergies` | Dị ứng của thú cưng | UC24 | BR-KH-15 |
+| 23 | `PUT /pets/{petId}/allergies` | Khai báo dị ứng của thú cưng | UC24 | BR-KH-15, 05 |
 
 ---
 
@@ -68,6 +70,8 @@
 | Chuyển chủ thú cưng | A06 | Lễ tân | Phát PetOwnerTransferredEvent → Lịch hẹn#5, Đặt chỗ#5; Care Task OPEN sang chủ mới | — | Order cũ giữ chủ cũ; ghi audit. |
 | Lịch sử cân nặng | A02, A06, A07, A08 | Chủ hiện tại; nhân viên | — | — | Mới nhất trước. |
 | Chủ tự khai cân nặng | A02 | Khách là chủ hiện tại | — | — | source = OWNER (đánh dấu chủ tự khai). |
+| Dị ứng của thú cưng | A02, A06, A07, A08 | Chủ hiện tại; nhân viên mọi chi nhánh | — | — | — |
+| Khai báo dị ứng của thú cưng | A02, A07 | Khách là chủ hiện tại · A07 | — | Có | Thay cả danh sách: dị ứng bỏ đi bị xóa mềm; đổi ghi chú = xóa mềm dòng cũ rồi thêm dòng mới. Không audit. |
 
 ---
 
@@ -102,6 +106,10 @@
 
 - **`GET /pets/{petId}/weights`** — Lịch sử cân nặng. Response `200` mảng `WeightRecord`. Lỗi: `400` `BR-TK-19` hồ sơ còn chờ quyết định liên kết · `401` · `403` · `404`.
 - **`POST /pets/{petId}/weights`** — Chủ tự khai cân nặng. Request `AddWeightRequest`. Response `201` `WeightRecord`. Lỗi: `400` `BR-KH-04` cân nặng ≤ 0 · `BR-KH-05` thú đã mất · `BR-TK-19` hồ sơ còn chờ quyết định liên kết · `401` · `403` · `404`.
+### Pets
+
+- **`GET /pets/{petId}/allergies`** — Dị ứng của thú cưng. Response `200` mảng `PetAllergy`. Lỗi: `400` `BR-TK-19` hồ sơ còn chờ quyết định liên kết · `401` · `403` · `404`.
+- **`PUT /pets/{petId}/allergies`** — Khai báo dị ứng của thú cưng. Request `UpdatePetAllergiesRequest`. Response `200` mảng `PetAllergy`. Lỗi: `400` `VALIDATION_FAILED` trùng dị nguyên, quá 10 mục, ghi chú quá 200 ký tự · `MALFORMED_REQUEST` mã dị nguyên lạ · `BR-KH-05` thú đã mất · `BR-TK-19` hồ sơ còn chờ quyết định liên kết · `401` · `403` · `404`.
 
 ### Schema
 
@@ -127,6 +135,10 @@ Trường có `?` là không bắt buộc / có thể null. Kiểu `email`, `dat
 - **`TransferOwnerRequest`** — {`newCustomerId`: int64, `previousOwnerConfirmed`: boolean}
 - **`WeightRecord`** — {`weightRecordId`: int64, `weightKg`: number, `source`: VET|INTAKE|OWNER, `visitId?`: int64, `boardingBookingId?`: int64, `measuredAt`: date-time}
 - **`AddWeightRequest`** — {`weightKg`: number, `measuredAt?`: date-time}
+- **`Allergen`** — enum: `CHICKEN`, `BEEF`, `PORK`, `FISH`, `LAMB`, `DAIRY`, `EGG`, `WHEAT`, `CORN`, `SOY`. Gà, Bò, Heo, Cá, Cừu, Sữa, Trứng, Lúa mì, Ngô, Đậu nành (BR-KH-15)
+- **`PetAllergy`** — {`allergen`: Allergen, `note?`: string, `recordedAt`: date-time}
+- **`PetAllergyInput`** — {`allergen`: Allergen, `note?`: string}
+- **`UpdatePetAllergiesRequest`** — {`allergies`: [PetAllergyInput]}
 
 ---
 

@@ -94,4 +94,115 @@ describe('khách hàng', () => {
     await user.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(await screen.findByRole('region', { name: 'Sản phẩm' })).toBeInTheDocument();
   });
+
+  it("thú chưa khai dị ứng: hiện 'Chưa có dị ứng nào được khai báo cho thú cưng này', không có chữ 'an toàn'", async () => {
+    await login('khach@petcare.vn');
+    renderPage();
+    const note = await screen.findByRole('note');
+    expect(note).toHaveTextContent('Chưa có dị ứng nào được khai báo cho thú cưng này');
+    expect(note.textContent?.toLowerCase()).not.toContain('an toàn');
+  });
+
+  it('không còn mục nào vẫn hiện safetyNotes', async () => {
+    await login('khach@petcare.vn');
+    vi.spyOn(aiApi, 'getRecommendations').mockResolvedValueOnce({
+      petId: 1,
+      generatedAt: '2026-11-11T02:00:00Z',
+      algorithmVersion: 'reco-v2.0',
+      weights: { wA: 0.5, wH: 0.3, wP: 0.2, wC: null },
+      items: [],
+      reminders: [],
+      safetyNotes: [
+        {
+          code: 'ALLERGEN_MATCH',
+          count: 1,
+          params: { allergens: 'Gà' },
+          text: 'Đã ẩn 1 sản phẩm có thành phần trùng dị ứng đã khai báo: Gà',
+        },
+      ],
+    });
+    renderPage();
+    expect(await screen.findByRole('note')).toHaveTextContent('Đã ẩn 1 sản phẩm có thành phần trùng dị ứng đã khai báo: Gà');
+    expect(screen.getByRole('heading', { name: /Chưa có gợi ý phù hợp/ })).toBeInTheDocument();
+  });
+
+  it('S4: gửi SHOWN khi hiển thị, CTA PRODUCT gắn ngữ cảnh reco + gửi CLICKED, bấm Không phù hợp ẩn ngay', async () => {
+    await login('khach@petcare.vn');
+    const spy = vi.spyOn(aiApi, 'recordRecoEvents');
+    const user = renderPage();
+    const productRegion = await screen.findByRole('region', { name: 'Sản phẩm' });
+    await waitFor(() =>
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          events: expect.arrayContaining([expect.objectContaining({ eventType: 'SHOWN' })]),
+        }),
+      ),
+    );
+    const dismissButtons = within(productRegion).getAllByRole('button', { name: 'Không phù hợp' });
+    const firstCard = dismissButtons[0].closest('li')!;
+    const link = within(firstCard).getByRole('link', { name: /Xem sản phẩm/ });
+    expect(link.getAttribute('href')).toMatch(/^\/shop\/\d+\?from=reco&petId=\d+&algo=reco-v2\.0$/);
+
+    await user.click(link);
+    await waitFor(() =>
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          events: [expect.objectContaining({ eventType: 'CLICKED', group: 'PRODUCT', itemType: 'PRODUCT' })],
+        }),
+      ),
+    );
+
+    const countBefore = dismissButtons.length;
+    await user.click(dismissButtons[0]);
+    await waitFor(() =>
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          events: [expect.objectContaining({ eventType: 'DISMISSED', group: 'PRODUCT', itemType: 'PRODUCT' })],
+        }),
+      ),
+    );
+    await waitFor(() => {
+      const reg = screen.queryByRole('region', { name: 'Sản phẩm' });
+      const nextCount = reg ? within(reg).getAllByRole('button', { name: 'Không phù hợp' }).length : 0;
+      expect(nextCount).toBe(countBefore - 1);
+    });
+  });
+
+  it('S2: hiện mục Nhắc chăm sóc khi có reminders, ngay cả khi items rỗng', async () => {
+    await login('khach@petcare.vn');
+    vi.spyOn(aiApi, 'getRecommendations').mockResolvedValueOnce({
+      petId: 1,
+      generatedAt: '2026-12-04T02:00:00Z',
+      algorithmVersion: 'reco-v2.0',
+      weights: { wA: 0.5, wH: 0.3, wP: 0.2, wC: null },
+      items: [],
+      safetyNotes: [],
+      reminders: [
+        {
+          type: 'VACCINE_OVERDUE',
+          urgency: 'HIGH',
+          title: 'Lịch tiêm Dại đã quá hạn từ 01/12/2026',
+          dueDate: '2026-12-01',
+          actionPath: '/booking',
+          actionLabel: 'Đặt lịch tiêm',
+          params: { vaccineName: 'Dại', dueDate: '2026-12-01' },
+        },
+        {
+          type: 'BIRTHDAY_SOON',
+          urgency: 'LOW',
+          title: 'Sắp đến sinh nhật lần thứ 3 vào ngày 10/12/2026',
+          dueDate: '2026-12-10',
+          actionPath: '/booking',
+          actionLabel: 'Đặt lịch chăm sóc',
+          params: { dueDate: '2026-12-10', ageYears: '3' },
+        },
+      ],
+    });
+    renderPage();
+    const region = await screen.findByRole('region', { name: 'Nhắc chăm sóc' });
+    expect(within(region).getByText('Lịch tiêm Dại đã quá hạn từ 01/12/2026')).toBeInTheDocument();
+    expect(within(region).getByText('Sắp đến sinh nhật lần thứ 3 vào ngày 10/12/2026')).toBeInTheDocument();
+    expect(within(region).getByRole('link', { name: /Đặt lịch tiêm/ })).toHaveAttribute('href', '/booking');
+    expect(screen.getByRole('heading', { name: /Chưa có gợi ý phù hợp/ })).toBeInTheDocument();
+  });
 });

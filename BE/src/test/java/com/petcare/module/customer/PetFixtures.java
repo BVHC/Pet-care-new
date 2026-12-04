@@ -53,6 +53,17 @@ final class PetFixtures {
                 """, petId, kg, source, measuredAt);
     }
 
+    /**
+     * Dị ứng của thú (V69); {@code removed} đặt cả {@code removed_at} lẫn {@code removed_by} (CHECK
+     * ck_pet_allergies_removed).
+     */
+    void allergy(long petId, String allergen, long recordedBy, boolean removed) {
+        jdbc.update("""
+                INSERT INTO pet_allergies (pet_id, allergen, recorded_by, removed_at, removed_by)
+                VALUES (?, ?, ?, CASE WHEN ? THEN now() END, CASE WHEN ? THEN ?::bigint END)
+                """, petId, allergen, recordedBy, removed, removed, recordedBy);
+    }
+
     long visit(long customerId, long petId, String status) {
         return replica(() -> jdbc.queryForObject("""
                 INSERT INTO visits (code, branch_id, customer_id, pet_id, service_group, status, priority_class,
@@ -164,6 +175,7 @@ final class PetFixtures {
             jdbc.update("DELETE FROM boarding_bookings WHERE customer_id IN (" + in + ")", ids);
             jdbc.update("DELETE FROM feedbacks WHERE customer_id IN (" + in + ")", ids);
             jdbc.update("DELETE FROM weight_records WHERE pet_id IN (" + petsOf + ")", ids);
+            jdbc.update("DELETE FROM pet_allergies WHERE pet_id IN (" + petsOf + ")", ids);
             jdbc.update("DELETE FROM pets WHERE customer_id IN (" + in + ")", ids);
             jdbc.update("DELETE FROM addresses WHERE customer_id IN (" + in + ")", ids);
             jdbc.update("DELETE FROM otp_tokens WHERE customer_id IN (" + in + ")", ids);

@@ -23,6 +23,9 @@ export const useVaccinationSummary = (petId: number | null) =>
 export const useRecommendations = (petId: number | null, query: RecommendationQuery = {}) =>
   useQuery({ queryKey: ['ai', 'recommendations', petId, query], queryFn: () => aiApi.getRecommendations(petId!, query), enabled: petId != null, ...opts });
 
+export const useRecoStats = (days = 30) =>
+  useQuery({ queryKey: ['ai', 'reco-stats', days], queryFn: () => aiApi.getRecoStats(days), ...opts });
+
 export function useAiMutation<A, R>(fn: (args: A) => Promise<R>) {
   const queryClient = useQueryClient();
   return useMutation({ mutationFn: fn, onSettled: () => queryClient.invalidateQueries({ queryKey: ['ai'] }) });

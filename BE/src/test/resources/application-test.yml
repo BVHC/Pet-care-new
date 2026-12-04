@@ -85,6 +85,8 @@ app:
       cron: "-"
     chat-log-cleanup:
       cron: "-"
+    reco-event-cleanup:
+      cron: "-"
     online-order-payment-expiry:
       cron: "-"
     online-order-auto-confirm:

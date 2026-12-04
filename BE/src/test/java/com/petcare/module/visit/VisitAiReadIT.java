@@ -175,6 +175,46 @@ class VisitAiReadIT extends AiReadItSupport {
                 .containsEntry(svc, 2L);
     }
 
+    // ------------------------------------------------------------------ I-14 findPendingFollowUpDate
+
+    @Test
+    void pendingFollowUpReturnsEarliestLockedInWindowEvenWhenRemindedAndHidesWhenCancelledUnlockedOutOfWindowOrFollowedByExam() {
+        long customer = AiReadFixtures.next();
+        long examSvc = fx.service("MEDICAL", true);
+        long groomSvc = fx.service("GROOMING", true);
+        LocalDate t = today();
+
+        long petDue = fx.pet(customer, "DOG", null);
+        long vOld = fx.visitAt(customer, petDue, "MEDICAL", "COMPLETED", noonVn(t.minusDays(10)), noonVn(t.minusDays(10)));
+        fx.serviceLine(fx.order(customer, vOld, "PAID", noonVn(t.minusDays(10))), examSvc);
+        // Đã gửi email nhắc (reminded != null) vẫn phải trả vì thẻ trong app vẫn hiện
+        fx.medicalRecord(vOld, t.plusDays(2), noonVn(t.minusDays(10)), noonVn(t.minusDays(1)), null);
+        // Visit thẩm mỹ mới hơn KHÔNG phải Khám -> không che nhắc tái khám
+        long vGroom = fx.visitAt(customer, petDue, "GROOMING", "COMPLETED", noonVn(t.minusDays(2)), noonVn(t.minusDays(2)));
+        fx.serviceLine(fx.order(customer, vGroom, "PAID", noonVn(t.minusDays(2))), groomSvc);
+        // Visit Khám CANCELLED -> không che nhắc tái khám
+        long vCancelledExam = fx.visitAt(customer, petDue, "MEDICAL", "CANCELLED", noonVn(t.minusDays(1)), null);
+        fx.serviceLine(fx.order(customer, vCancelledExam, "CANCELLED", null), examSvc);
+        assertThat(visits.findPendingFollowUpDate(petDue, t)).contains(t.plusDays(2));
+
+        // Khi phát sinh Visit Khám WAITING mới hơn -> ẩn nhắc tái khám
+        long vNewExam = fx.visitAt(customer, petDue, "MEDICAL", "WAITING", noonVn(t), null);
+        fx.serviceLine(fx.order(customer, vNewExam, "OPEN", null), examSvc);
+        assertThat(visits.findPendingFollowUpDate(petDue, t)).isEmpty();
+
+        // Mở khóa, hủy nhắc, quá hạn, hoặc quá xa cửa sổ -> đều rỗng
+        long petIgnored = fx.pet(customer, "CAT", null);
+        long vUnlocked = fx.visitAt(customer, petIgnored, "MEDICAL", "COMPLETED", noonVn(t.minusDays(5)), noonVn(t.minusDays(5)));
+        fx.medicalRecord(vUnlocked, t.plusDays(1), null, null, null);
+        long vCancelled = fx.visitAt(customer, petIgnored, "MEDICAL", "COMPLETED", noonVn(t.minusDays(4)), noonVn(t.minusDays(4)));
+        fx.medicalRecord(vCancelled, t.plusDays(1), noonVn(t.minusDays(4)), null, noonVn(t.minusDays(1)));
+        long vOverdue = fx.visitAt(customer, petIgnored, "MEDICAL", "COMPLETED", noonVn(t.minusDays(3)), noonVn(t.minusDays(3)));
+        fx.medicalRecord(vOverdue, t.minusDays(1), noonVn(t.minusDays(3)), null, null);
+        long vTooFar = fx.visitAt(customer, petIgnored, "MEDICAL", "COMPLETED", noonVn(t.minusDays(2)), noonVn(t.minusDays(2)));
+        fx.medicalRecord(vTooFar, t.plusDays(30), noonVn(t.minusDays(2)), null, null);
+        assertThat(visits.findPendingFollowUpDate(petIgnored, t)).isEmpty();
+    }
+
     // ------------------------------------------------------------------ dữ liệu
 
     private long completedVisit(long customer, long pet, Instant completedAt, long... serviceIds) {

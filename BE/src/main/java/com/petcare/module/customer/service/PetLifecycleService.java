@@ -17,6 +17,7 @@ import com.petcare.module.customer.dto.PetResponse;
 import com.petcare.module.customer.dto.TransferOwnerRequest;
 import com.petcare.module.customer.entity.Pet;
 import com.petcare.module.customer.repository.CustomerRepository;
+import com.petcare.module.customer.repository.PetAllergyRepository;
 import com.petcare.module.customer.repository.PetRepository;
 import com.petcare.module.customer.repository.WeightRecordRepository;
 import com.petcare.module.sales.api.OrderQueryApi;
@@ -51,6 +52,7 @@ public class PetLifecycleService {
     private final PetRepository pets;
     private final CustomerRepository customers;
     private final WeightRecordRepository weights;
+    private final PetAllergyRepository allergies;
     private final PetAccess access;
     private final PetViews views;
     private final VisitQueryApi visits;
@@ -61,11 +63,13 @@ public class PetLifecycleService {
     private final Clock clock;
 
     public PetLifecycleService(PetRepository pets, CustomerRepository customers, WeightRecordRepository weights,
-            PetAccess access, PetViews views, VisitQueryApi visits, BoardingQueryApi boardings, OrderQueryApi orders,
-            ApplicationEventPublisher events, AuditRecorder audit, Clock clock) {
+            PetAllergyRepository allergies, PetAccess access, PetViews views, VisitQueryApi visits,
+            BoardingQueryApi boardings, OrderQueryApi orders, ApplicationEventPublisher events, AuditRecorder audit,
+            Clock clock) {
         this.pets = pets;
         this.customers = customers;
         this.weights = weights;
+        this.allergies = allergies;
         this.access = access;
         this.views = views;
         this.visits = visits;
@@ -120,6 +124,7 @@ public class PetLifecycleService {
                     "Thú cưng đã có lịch hẹn, đặt chỗ, Visit hoặc Order nên không xóa được; hãy đánh dấu đã mất");
         }
         weights.deleteByPet(petId); // chỉ có thể là cân do chủ tự khai (nguồn OWNER)
+        allergies.deleteByPet(petId); // dị ứng là PART của thú: xóa cứng cùng thú, kể cả dòng đã xóa mềm (FK RESTRICT)
         pets.delete(pet);
         pets.flush();
     }

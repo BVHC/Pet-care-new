@@ -89,12 +89,16 @@ public enum ConfigKey {
     AI_PERSONAL_APPOINTMENTS_LIMIT("ai.personal.appointments_limit", INT),               // BR-AI-27
     AI_INDEX_CATALOG_SYNC_MINUTES("ai.index.catalog_sync_minutes", INT),                 // ST22
     AI_RECO_WEIGHT_ATTR("ai.reco.weight_attr", DECIMAL),                                 // BR-AI-21
+    AI_RECO_WEIGHT_COPURCHASE("ai.reco.weight_copurchase", DECIMAL),                     // BR-AI-40 (V71, docs/adr/0169)
     AI_RECO_WEIGHT_HISTORY("ai.reco.weight_history", DECIMAL),                           // BR-AI-21
     AI_RECO_WEIGHT_POPULARITY("ai.reco.weight_popularity", DECIMAL),                     // BR-AI-21
     AI_RECO_MAX_PER_GROUP("ai.reco.max_per_group", INT),                                 // BR-AI-21
     AI_RECO_CACHE_MINUTES("ai.reco.cache_minutes", INT),                                 // BR-AI-23
+    AI_RECO_COPURCHASE_MIN_SUPPORT("ai.reco.copurchase_min_support", INT),               // BR-AI-40 (V71, docs/adr/0169)
     AI_RECO_DEFAULT_GROOM_INTERVAL_DAYS("ai.reco.default_groom_interval_days", INT),     // 07 §7.3
     AI_RECO_DEFAULT_PRODUCT_INTERVAL_DAYS("ai.reco.default_product_interval_days", INT), // 07 §7.3
+    AI_RECO_DISMISS_DAYS("ai.reco.dismiss_days", INT),                                   // BR-AI-38 (V70, docs/adr/0167)
+    AI_RECO_EVENT_RETENTION_DAYS("ai.reco.event_retention_days", INT),                   // BR-AI-38, ST25 (V70, docs/adr/0167)
     AI_RECO_SENIOR_AGE_YEARS_DOG("ai.reco.senior_age_years_dog", INT),                   // 07 §7.3, Q3
     AI_RECO_SENIOR_AGE_YEARS_CAT("ai.reco.senior_age_years_cat", INT),                   // 07 §7.3, Q3
     AI_RECO_SENIOR_AGE_YEARS_OTHER("ai.reco.senior_age_years_other", INT),               // 07 §7.3, Q3

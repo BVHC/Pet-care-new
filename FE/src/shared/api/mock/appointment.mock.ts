@@ -824,6 +824,13 @@ export function completeAppointmentByVisit(appointmentId: number): void {
   save(s);
 }
 
+/** `AppointmentQueryApi.hasBookedMedical(petId)`: thú đang có lịch Khám/Tiêm `BOOKED` (ST04 hoãn nhắc tái khám, S2 BR-AI-39). */
+export function hasBookedMedical(petId: number): boolean {
+  return load(Date.now()).appointments.some(
+    (a) => a.petId === petId && a.status === 'BOOKED' && a.serviceGroup === 'MEDICAL',
+  );
+}
+
 export const appointmentRoutes: Record<string, MockHandler> = {
   'GET /api/branches/:branchId/available-slots': listSlots,
   'POST /api/appointments': bookAppointment,

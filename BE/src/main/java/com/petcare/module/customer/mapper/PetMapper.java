@@ -7,9 +7,11 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
 
+import com.petcare.module.customer.dto.PetAllergyResponse;
 import com.petcare.module.customer.dto.PetResponse;
 import com.petcare.module.customer.dto.WeightRecordResponse;
 import com.petcare.module.customer.entity.Pet;
+import com.petcare.module.customer.entity.PetAllergy;
 import com.petcare.module.customer.entity.WeightRecord;
 
 /**
@@ -41,4 +43,9 @@ public interface PetMapper {
     WeightRecordResponse toWeightResponse(WeightRecord record);
 
     List<WeightRecordResponse> toWeightResponses(List<WeightRecord> records);
+
+    @Mapping(target = "recordedAt", source = "createdAt")
+    PetAllergyResponse toAllergyResponse(PetAllergy allergy);
+
+    List<PetAllergyResponse> toAllergyResponses(List<PetAllergy> allergies);
 }

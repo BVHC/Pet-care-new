@@ -1,4 +1,6 @@
-// AI (tầng 3) — docs/api/ai-v1.md, openapi/ai-v1.yaml (13 endpoint, UC90–UC94). Ngày 'YYYY-MM-DD' (giờ Việt Nam), thời điểm ISO có offset.
+import type { Allergen } from '../../domains/pets/types';
+
+// AI (tầng 3) — docs/api/ai-v1.md, openapi/ai-v1.yaml (16 endpoint, UC90–UC94). Ngày 'YYYY-MM-DD' (giờ Việt Nam), thời điểm ISO có offset.
 
 /** Kết quả của một lượt hỏi đáp; giao diện rẽ theo giá trị này. PERSONAL / NEED_PET_CHOICE chỉ ở `/me/ai/chat`, NEED_LOGIN chỉ ở `/public/ai/chat`. */
 export type ChatResult =
@@ -122,6 +124,33 @@ export interface RecommendationQuery {
   /** 1–12; vắng = `ai.reco.max_per_group` mỗi nhóm. */
   limit?: number;
 }
+export type ReasonCode =
+  | 'GENERIC'
+  | 'SPECIES_MATCH'
+  | 'AGE_RANGE'
+  | 'WEIGHT_RANGE'
+  | 'BREED_MATCH'
+  | 'KENNEL_MAX_WEIGHT'
+  | 'SERVICE_DUE'
+  | 'SERVICE_RECENT'
+  | 'USED_OTHER_GROOMING'
+  | 'STAYED_SAME_KENNEL'
+  | 'STAYED_BEFORE'
+  | 'PRODUCT_DUE'
+  | 'SAME_CATEGORY'
+  | 'CO_PURCHASE'
+  | 'COHORT_POPULAR'
+  | 'RECENTLY_POPULAR';
+export interface ReasonRef {
+  code: ReasonCode;
+  params: Record<string, string>;
+}
+export interface RecoWeightsSnapshot {
+  wA: number;
+  wH: number;
+  wP: number;
+  wC?: number | null;
+}
 export interface RecommendedItem {
   group: RecoGroup;
   itemType: ItemType;
@@ -138,12 +167,40 @@ export interface RecommendedItem {
   score: number;
   /** Sinh từ mẫu, không dùng LLM (BR-AI-22). */
   reasons: string[];
+  /** Mã lý do có cấu trúc (BR-AI-37). */
+  reasonCodes: ReasonRef[];
+}
+export type SafetyNoteCode = 'ALLERGEN_MATCH' | 'INGREDIENTS_UNKNOWN' | 'NO_ALLERGY_DECLARED';
+export interface SafetyNote {
+  code: SafetyNoteCode;
+  count: number;
+  params: Record<string, string>;
+  text: string;
+}
+export type CareReminderType = 'VACCINE_OVERDUE' | 'FOLLOW_UP_DUE' | 'VACCINE_DUE_SOON' | 'BIRTHDAY_SOON';
+export type CareReminderUrgency = 'HIGH' | 'MEDIUM' | 'LOW';
+export interface CareReminder {
+  type: CareReminderType;
+  urgency: CareReminderUrgency;
+  title: string;
+  dueDate?: string | null;
+  actionPath: string;
+  actionLabel: string;
+  params: Record<string, string>;
 }
 export interface RecommendationResponse {
   petId: number;
   generatedAt: string;
+  /** Phiên bản thuật toán, vd reco-v2.0 (BR-AI-37). */
+  algorithmVersion: string;
+  /** Trọng số hiệu lực lúc tính (BR-AI-37). */
+  weights: RecoWeightsSnapshot;
   /** Sắp theo nhóm rồi điểm giảm dần. */
   items: RecommendedItem[];
+  /** Chỉ khi có nhóm PRODUCT (BR-AI-36). */
+  safetyNotes: SafetyNote[];
+  /** Nhắc chăm sóc đúng thời điểm, không điểm, không cache (BR-AI-39). */
+  reminders: CareReminder[];
 }
 
 // ─── Tri thức (#5–#11) ───
@@ -239,6 +296,12 @@ export interface ItemProfile {
   breedKeywords: string[];
   /** Chu kỳ dùng lại (ngày); vắng = mặc định [CFG]. */
   repeatIntervalDays?: number | null;
+  /** Vắng = chưa biết; false = không phải đồ ăn (dầu gội, đồ chơi). */
+  edible?: boolean | null;
+  /** Đã xác minh thành phần; vắng = false. */
+  ingredientsVerified?: boolean | null;
+  /** Dị nguyên có trong sản phẩm (BR-AI-36); vắng = rỗng. */
+  ingredientTags?: Allergen[] | null;
 }
 export interface ItemProfileRow {
   itemType: ItemType;
@@ -247,4 +310,44 @@ export interface ItemProfileRow {
   group: RecoGroup;
   hasProfile: boolean;
   profile?: ItemProfile | null;
+}
+
+// ─── Sự kiện & thống kê gợi ý (#15, #16, BR-AI-38) ───
+
+export const RECO_EVENT_TYPES = ['SHOWN', 'CLICKED', 'DISMISSED', 'ADDED_TO_CART'] as const;
+export type RecoEventType = (typeof RECO_EVENT_TYPES)[number];
+
+export interface RecoEventInput {
+  eventType: RecoEventType;
+  group: RecoGroup;
+  itemType: ItemType;
+  itemId: number;
+  score?: number | null;
+  reasonCodes?: ReasonRef[] | null;
+}
+
+export interface RecordRecoEventsRequest {
+  petId: number;
+  algorithmVersion: string;
+  weights?: RecoWeightsSnapshot | null;
+  events: RecoEventInput[];
+}
+
+export interface RecoStatsRow {
+  group: RecoGroup;
+  algorithmVersion: string;
+  shown: number;
+  clicked: number;
+  dismissed: number;
+  addedToCart: number;
+  ctr: number;
+  dismissRate: number;
+  addToCartRate: number;
+}
+
+export interface RecoStatsResponse {
+  days: number;
+  from: string;
+  to: string;
+  rows: RecoStatsRow[];
 }

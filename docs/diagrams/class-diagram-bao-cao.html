@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Biểu đồ lớp thực thể — Pet Care Ecosystem</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #f8f7f4;
+    font-family: "Segoe UI", "Inter", Arial, sans-serif;
+    color: #1c1917;
+    padding: 0;
+  }
+  .canvas-wrap {
+    width: 1320px;
+    background: #f8f7f4;
+    padding: 24px 24px 20px 24px;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 1.5px solid #2d3142;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+  .header h1 {
+    font-family: "Times New Roman", "Segoe UI", serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: #1c1917;
+    letter-spacing: -0.01em;
+  }
+  .header .meta {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 11px;
+    color: #4f5d75;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  svg {
+    display: block;
+    width: 1272px;
+    height: auto;
+  }
+</style>
+</head>
+<body>
+<div class="canvas-wrap" id="diagram">
+  <div class="header">
+    <h1>Biểu đồ lớp thực thể — Hệ thống quản lý chuỗi dịch vụ thú cưng</h1>
+    <div class="meta">UML Class Diagram · 22 lớp thực thể cốt lõi · DDD (ROOT / PART / REF / LOG)</div>
+  </div>
+  <svg id="svg" viewBox="0 0 1272 1320" width="1272" height="1320" xmlns="http://www.w3.org/2000/svg"></svg>
+</div>
+
+<script>
+(() => {
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('svg');
+
+const defs = document.createElementNS(SVG_NS, 'defs');
+defs.innerHTML = `
+  <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#4f5d75" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <marker id="comp-diamond" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="11" markerHeight="8" orient="auto">
+    <path d="M 1 5 L 7 1.2 L 13 5 L 7 8.8 Z" fill="#2d3142" stroke="#2d3142" stroke-width="1"/>
+  </marker>
+  <marker id="agg-diamond" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="11" markerHeight="8" orient="auto">
+    <path d="M 1 5 L 7 1.2 L 13 5 L 7 8.8 Z" fill="#f8f7f4" stroke="#2d3142" stroke-width="1.2"/>
+  </marker>
+`;
+svg.appendChild(defs);
+
+// Grid: 4 columns, x = 36, 354, 672, 990; box width = 246; gutter = 72
+const COL_X = [36, 354, 672, 990];
+const W = 246;
+const ROW_Y = [16, 212, 424, 644, 876, 1088];
+
+const CLASSES = [
+  // Row 0: Identity & Branch
+  {
+    id: 'Session', col: 0, row: 0, h: 124, stereo: 'PART',
+    attrs: ['- tokenHash: String', '- ipAddress: String', '- expiresAt: Instant', '- revokedAt: Instant'],
+    ops: []
+  },
+  {
+    id: 'Account', col: 1, row: 0, h: 148, stereo: 'ROOT',
+    attrs: ['- email: String', '- role: Role', '- status: AccountStatus', '- locked: boolean'],
+    ops: ['+ lock(reason): void', '+ disable(): void']
+  },
+  {
+    id: 'Customer', col: 2, row: 0, h: 148, stereo: 'ROOT',
+    attrs: ['- fullName: String', '- phone: String', '- email: String', '- linkPending: boolean'],
+    ops: ['+ createAtCounter(...): Customer', '+ linkAccount(id, email): void']
+  },
+  {
+    id: 'Branch', col: 3, row: 0, h: 136, stereo: 'ROOT',
+    attrs: ['- name: String', '- status: BranchStatus', '- emergency: boolean'],
+    ops: ['+ activate(at: Instant): void']
+  },
+
+  // Row 1: Catalog & Pet & Appointment
+  {
+    id: 'VaccineType', col: 0, row: 1, h: 112, stereo: 'REF',
+    attrs: ['- name: String', '- species: Species', '- active: boolean'],
+    ops: []
+  },
+  {
+    id: 'Service', col: 1, row: 1, h: 124, stereo: 'REF',
+    attrs: ['- name: String', '- group: ServiceGroup', '- medicalType: MedicalType', '- price: long'],
+    ops: []
+  },
+  {
+    id: 'Pet', col: 2, row: 1, h: 156, stereo: 'ROOT',
+    attrs: ['- name: String', '- species: Species', '- birthDate: LocalDate', '- deceasedOn: LocalDate'],
+    ops: ['+ markDeceased(date): void', '+ transferTo(ownerId): void']
+  },
+  {
+    id: 'Appointment', col: 3, row: 1, h: 168, stereo: 'ROOT',
+    attrs: ['- code: String', '- slotDate: LocalDate', '- slotStart: LocalTime', '- status: AppointmentStatus'],
+    ops: ['+ reschedule(d, t): void', '+ checkIn(): void', '+ cancel(...): void']
+  },
+
+  // Row 2: Protocol, Boarding, Vaccination, Visit
+  {
+    id: 'VaccinationProtocol', col: 0, row: 2, h: 124, stereo: 'REF',
+    attrs: ['- species: Species', '- doseNumber: int', '- intervalDays: int', '- minAgeWeeks: int'],
+    ops: []
+  },
+  {
+    id: 'BoardingBooking', col: 1, row: 2, h: 156, stereo: 'ROOT',
+    attrs: ['- code: String', '- checkInDate: LocalDate', '- nightlyPrice: long', '- status: BookingStatus'],
+    ops: ['+ checkIn(kennelId, at): void', '+ checkOut(reason, at): void']
+  },
+  {
+    id: 'Vaccination', col: 2, row: 2, h: 156, stereo: 'ROOT',
+    attrs: ['- administeredOn: LocalDate', '- doseNumber: int', '- nextDueDate: LocalDate'],
+    ops: ['+ record(...): Vaccination', '+ isSuperseded(): boolean']
+  },
+  {
+    id: 'Visit', col: 3, row: 2, h: 164, stereo: 'ROOT',
+    attrs: ['- code: String', '- serviceGroup: ServiceGroup', '- status: VisitStatus', '- priorityClass: Priority'],
+    ops: ['+ checkIn(...): Visit', '+ assignTo(id): void', '+ complete(at): void']
+  },
+
+  // Row 3: Product, Order (FOCAL), PrescriptionItem, MedicalRecord (FOCAL)
+  {
+    id: 'Product', col: 0, row: 3, h: 124, stereo: 'REF',
+    attrs: ['- sku: String', '- name: String', '- prescription: boolean', '- tracksExpiry: boolean'],
+    ops: []
+  },
+  {
+    id: 'Order', col: 1, row: 3, h: 176, stereo: 'ROOT', focal: true,
+    attrs: ['- code: String', '- source: OrderSource', '- totalAmount: long', '- status: OrderStatus'],
+    ops: ['+ addLine(line): void', '+ markPending(at): void', '+ markPaid(payId, at): void']
+  },
+  {
+    id: 'PrescriptionItem', col: 2, row: 3, h: 156, stereo: 'PART',
+    attrs: ['- quantity: int', '- dosage: String', '- externalPurchase: boolean'],
+    ops: ['+ prescribe(...): PrescriptionItem']
+  },
+  {
+    id: 'MedicalRecord', col: 3, row: 3, h: 176, stereo: 'PART', focal: true,
+    attrs: ['- examination: String', '- diagnosis: String', '- followUpDate: LocalDate', '- lockedAt: Instant'],
+    ops: ['+ rewrite(...): void', '+ lock(at: Instant): void']
+  },
+
+  // Row 4: StockLot, OrderLine, Payment, MedicalRecordAddendum
+  {
+    id: 'StockLot', col: 0, row: 4, h: 148, stereo: 'PART',
+    attrs: ['- lotNumber: String', '- expiryDate: LocalDate', '- quantity: int'],
+    ops: ['+ apply(delta): LockedLot']
+  },
+  {
+    id: 'OrderLine', col: 1, row: 4, h: 156, stereo: 'PART',
+    attrs: ['- lineType: OrderLineType', '- quantity: int', '- unitPrice: long', '- lineTotal: long'],
+    ops: ['+ changeQuantity(qty): void', '+ replaceService(...): void']
+  },
+  {
+    id: 'Payment', col: 2, row: 4, h: 148, stereo: 'ROOT',
+    attrs: ['- code: String', '- method: PaymentMethod', '- amount: long', '- paidAt: Instant'],
+    ops: ['+ record(...): Payment']
+  },
+  {
+    id: 'MedicalRecordAddendum', col: 3, row: 4, h: 136, stereo: 'LOG',
+    attrs: ['- content: String', '- internal: boolean', '- createdBy: Long'],
+    ops: ['+ of(...): Addendum']
+  },
+
+  // Row 5: OnlineOrder, AiDocument
+  {
+    id: 'OnlineOrder', col: 0, row: 5, h: 156, stereo: 'ROOT',
+    attrs: ['- code: String', '- status: OnlineStatus', '- shippingFee: long', '- shipAddress: String'],
+    ops: ['+ markPaid(now): void', '+ ship(carrier, code): void']
+  },
+  {
+    id: 'AiDocument', col: 1, row: 5, h: 156, stereo: 'ROOT',
+    attrs: ['- title: String', '- sourceType: DocSource', '- status: DocStatus', '- version: int'],
+    ops: ['+ publish(now, by): void', '+ archive(by): void']
+  }
+];
+
+const boxMap = {};
+CLASSES.forEach(c => {
+  c.x = COL_X[c.col];
+  c.y = ROW_Y[c.row];
+  c.w = W;
+  boxMap[c.id] = c;
+});
+
+function el(tag, attrs, parent) {
+  const n = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+
+const gEdges = el('g', { id: 'edges' }, svg);
+const gLabels = el('g', { id: 'edge-labels' }, svg);
+const gNodes = el('g', { id: 'nodes' }, svg);
+
+// Helper: rounded orthogonal path from array of [x, y] points
+function orthoPath(pts, r = 8) {
+  if (pts.length < 2) return '';
+  let d = `M ${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+    const dx1 = x1 - x0, dy1 = y1 - y0;
+    const dx2 = x2 - x1, dy2 = y2 - y1;
+    const len1 = Math.hypot(dx1, dy1), len2 = Math.hypot(dx2, dy2);
+    const rr = Math.min(r, len1 / 2, len2 / 2);
+    const px1 = x1 - (dx1 / len1) * rr, py1 = y1 - (dy1 / len1) * rr;
+    const px2 = x1 + (dx2 / len2) * rr, py2 = y1 + (dy2 / len2) * rr;
+    d += ` L ${px1} ${py1} Q ${x1} ${y1} ${px2} ${py2}`;
+  }
+  const last = pts[pts.length - 1];
+  d += ` L ${last[0]} ${last[1]}`;
+  return d;
+}
+
+function drawEdge({ pts, kind = 'assoc', multFrom, multTo, mFromPos, mToPos, accent = false }) {
+  const stroke = accent ? '#eb6c36' : '#4f5d75';
+  const sw = accent ? '1.5' : '1.2';
+  const attrs = {
+    d: orthoPath(pts, 8),
+    fill: 'none',
+    stroke,
+    'stroke-width': sw
+  };
+  if (kind === 'comp') attrs['marker-start'] = 'url(#comp-diamond)';
+  if (kind === 'agg') attrs['marker-start'] = 'url(#agg-diamond)';
+  if (kind === 'assoc-dir') attrs['marker-end'] = 'url(#arrow-open)';
+  if (kind === 'dep') {
+    attrs['stroke-dasharray'] = '5,4';
+    attrs['marker-end'] = 'url(#arrow-open)';
+  }
+  el('path', attrs, gEdges);
+
+  const placeMult = (txt, pos) => {
+    if (!txt || !pos) return;
+    const bw = txt.length * 6.5 + 8;
+    const bh = 14;
+    el('rect', {
+      x: pos[0] - bw / 2, y: pos[1] - bh / 2, width: bw, height: bh, rx: 3,
+      fill: '#f8f7f4'
+    }, gLabels);
+    const t = el('text', {
+      x: pos[0], y: pos[1] + 3.5,
+      'text-anchor': 'middle',
+      'font-family': 'Consolas, monospace',
+      'font-size': '10',
+      'font-weight': '600',
+      fill: accent ? '#c2410c' : '#2d3142'
+    }, gLabels);
+    t.textContent = txt;
+  };
+  placeMult(multFrom, mFromPos);
+  placeMult(multTo, mToPos);
+}
+
+// Convenience anchors
+const ancTop = (id, dx = 0) => [boxMap[id].x + W / 2 + dx, boxMap[id].y];
+const ancBot = (id, dx = 0) => [boxMap[id].x + W / 2 + dx, boxMap[id].y + boxMap[id].h];
+const ancLeft = (id, dy = 0) => [boxMap[id].x, boxMap[id].y + boxMap[id].h / 2 + dy];
+const ancRight = (id, dy = 0) => [boxMap[id].x + W, boxMap[id].y + boxMap[id].h / 2 + dy];
+
+// Clean, non-crossing orthogonal routes in gutters:
+// Gutters X: g0 = 318 (between c0 & c1), g1 = 636 (between c1 & c2), g2 = 954 (between c2 & c3), outerL = 16, outerR = 1254
+// Gutters Y: y01 = 188, y12 = 396, y23 = 616, y34 = 848, y45 = 1060
+
+// 1. Account ◆── Session (horizontal left)
+drawEdge({ pts: [ancLeft('Account', -12), ancRight('Session')], kind: 'comp', multFrom: '1', mFromPos: [336, 62], multTo: '0..*', mToPos: [300, 62] });
+
+// 2. Account ── Customer (horizontal right)
+drawEdge({ pts: [ancRight('Account'), ancLeft('Customer')], kind: 'assoc', multFrom: '0..1', mFromPos: [618, 76], multTo: '0..1', mToPos: [654, 76] });
+
+// 3. Customer ── Pet (vertical down)
+drawEdge({ pts: [ancBot('Customer'), ancTop('Pet')], kind: 'assoc', multFrom: '1', mFromPos: [812, 178], multTo: '0..*', mToPos: [812, 198] });
+
+// 4. Branch ── Appointment (vertical down)
+drawEdge({ pts: [ancBot('Branch'), ancTop('Appointment')], kind: 'assoc', multFrom: '1', mFromPos: [1130, 166], multTo: '0..*', mToPos: [1130, 198] });
+
+// 5. Pet ── Appointment (horizontal right)
+drawEdge({ pts: [ancRight('Pet'), ancLeft('Appointment')], kind: 'assoc', multFrom: '1', mFromPos: [936, 276], multTo: '0..*', mToPos: [972, 276] });
+
+// 6. Service ── Appointment (through y01=188 above Pet)
+drawEdge({
+  pts: [ancTop('Service'), [ancTop('Service')[0], 188], [1072, 188], ancTop('Appointment', -41)],
+  kind: 'assoc', multFrom: '1', mFromPos: [477, 199], multTo: '0..*', mToPos: [1052, 199]
+});
+
+// 7. VaccineType ◆── VaccinationProtocol (vertical down)
+drawEdge({ pts: [ancBot('VaccineType'), ancTop('VaccinationProtocol')], kind: 'comp', multFrom: '1', mFromPos: [176, 340], multTo: '0..*', mToPos: [176, 408] });
+
+// 8. Appointment ── Visit (vertical down)
+drawEdge({ pts: [ancBot('Appointment'), ancTop('Visit')], kind: 'assoc', multFrom: '0..1', mFromPos: [1132, 392], multTo: '0..1', mToPos: [1132, 412] });
+
+// 9. Visit ── Vaccination (horizontal left)
+drawEdge({ pts: [ancLeft('Visit', -6), ancRight('Vaccination', -2)], kind: 'assoc', multFrom: '1', mFromPos: [974, 486], multTo: '0..*', mToPos: [936, 486] });
+
+// 10. Pet ── BoardingBooking (through y12=396)
+drawEdge({
+  pts: [ancBot('Pet', -48), [ancBot('Pet', -48)[0], 396], [ancTop('BoardingBooking')[0], 396], ancTop('BoardingBooking')],
+  kind: 'assoc', multFrom: '1', mFromPos: [728, 382], multTo: '0..*', mToPos: [477, 410]
+});
+
+// 11. Pet ── Visit (through y12=396, x=954)
+drawEdge({
+  pts: [ancBot('Pet', 48), [ancBot('Pet', 48)[0], 396], [1052, 396], ancTop('Visit', -51)],
+  kind: 'assoc', multFrom: '1', mFromPos: [860, 382], multTo: '0..*', mToPos: [1042, 410]
+});
+
+// 12. VaccineType ── Vaccination (through y12=408, g0=318, g1=636)
+drawEdge({
+  pts: [ancRight('VaccineType'), [318, ancRight('VaccineType')[1]], [318, 408], [636, 408], [636, 464], ancLeft('Vaccination', -38)],
+  kind: 'assoc', multFrom: '1', mFromPos: [300, 254], multTo: '0..*', mToPos: [654, 450]
+});
+
+// 13. Visit ◆── MedicalRecord (vertical down — FOCAL!)
+drawEdge({
+  pts: [ancBot('Visit', 24), ancTop('MedicalRecord', 24)],
+  kind: 'comp', multFrom: '1', mFromPos: [1156, 604], multTo: '0..1', mToPos: [1156, 630], accent: true
+});
+
+// 14. MedicalRecord ◆── PrescriptionItem (horizontal left — FOCAL!)
+drawEdge({
+  pts: [ancLeft('MedicalRecord'), ancRight('PrescriptionItem')],
+  kind: 'comp', multFrom: '1', mFromPos: [974, 718], multTo: '0..*', mToPos: [936, 718], accent: true
+});
+
+// 15. MedicalRecord ◆── MedicalRecordAddendum (vertical down — FOCAL!)
+drawEdge({
+  pts: [ancBot('MedicalRecord'), ancTop('MedicalRecordAddendum')],
+  kind: 'comp', multFrom: '1', mFromPos: [1130, 836], multTo: '0..*', mToPos: [1130, 862], accent: true
+});
+
+// 16. Visit ── Order (through y23=606)
+drawEdge({
+  pts: [ancBot('Visit', -48), [ancBot('Visit', -48)[0], 606], [536, 606], ancTop('Order', 59)],
+  kind: 'assoc', multFrom: '0..1', mFromPos: [1044, 600], multTo: '1', mToPos: [554, 630], accent: true
+});
+
+// 17. BoardingBooking ── Order (vertical down)
+drawEdge({
+  pts: [ancBot('BoardingBooking', -24), ancTop('Order', -24)],
+  kind: 'assoc', multFrom: '1', mFromPos: [434, 594], multTo: '0..*', mToPos: [434, 630]
+});
+
+// 18. Order ◆── OrderLine (vertical down — FOCAL!)
+drawEdge({
+  pts: [ancBot('Order', -24), ancTop('OrderLine', -24)],
+  kind: 'comp', multFrom: '1', mFromPos: [434, 836], multTo: '1..*', mToPos: [434, 862], accent: true
+});
+
+// 19. Payment ── Order (through y34=848)
+drawEdge({
+  pts: [ancTop('Payment', -40), [ancTop('Payment', -40)[0], 848], [540, 848], ancBot('Order', 63)],
+  kind: 'assoc', multFrom: '0..1', mFromPos: [736, 862], multTo: '1..*', mToPos: [558, 836]
+});
+
+// 20. Order ── OnlineOrder (through g0=318 -> y45=1060)
+drawEdge({
+  pts: [ancLeft('Order', 24), [318, ancLeft('Order', 24)[1]], [318, 1060], [ancTop('OnlineOrder')[0], 1060], ancTop('OnlineOrder')],
+  kind: 'assoc', multFrom: '1', mFromPos: [336, 742], multTo: '0..1', mToPos: [180, 1074]
+});
+
+// 21. Product ── StockLot (vertical down)
+drawEdge({
+  pts: [ancBot('Product'), ancTop('StockLot')],
+  kind: 'assoc', multFrom: '1', mFromPos: [176, 784], multTo: '0..*', mToPos: [176, 862]
+});
+
+// 22. Product ── PrescriptionItem (through y23=624 above Order)
+drawEdge({
+  pts: [ancTop('Product', 64), [ancTop('Product', 64)[0], 624], [ancTop('PrescriptionItem')[0], 624], ancTop('PrescriptionItem')],
+  kind: 'assoc', multFrom: '1', mFromPos: [223, 634], multTo: '0..*', mToPos: [776, 634]
+});
+
+// 23. Vaccination ── StockLot (through g0=332 -> y45=1048 -> g2=948)
+drawEdge({
+  pts: [ancRight('StockLot', 24), [332, ancRight('StockLot', 24)[1]], [332, 1048], [948, 1048], [948, 536], ancRight('Vaccination', 34)],
+  kind: 'assoc', multFrom: '1', mFromPos: [302, 960], multTo: '0..*', mToPos: [936, 524]
+});
+
+// 24. VaccineType ── AiDocument (clean outer left track x=14 -> y=1272 -> AiDocument bottom)
+drawEdge({
+  pts: [ancLeft('VaccineType'), [14, ancLeft('VaccineType')[1]], [14, 1272], [477, 1272], ancBot('AiDocument')],
+  kind: 'dep', multFrom: '0..1', mFromPos: [24, 254], multTo: '0..*', mToPos: [494, 1256]
+});
+
+// Draw UML class boxes
+const STEREO_STYLE = {
+  ROOT: { fill: '#ffffff', stroke: '#2d3142', hdr: '#eceef2', tag: '#2d3142' },
+  PART: { fill: '#ffffff', stroke: '#4f5d75', hdr: '#f1f5f9', tag: '#4f5d75' },
+  REF:  { fill: '#fafaf9', stroke: '#78716c', hdr: '#f5f5f4', tag: '#57534e' },
+  LOG:  { fill: '#f8fafc', stroke: '#64748b', hdr: '#e2e8f0', tag: '#475569' }
+};
+
+CLASSES.forEach(c => {
+  const st = STEREO_STYLE[c.stereo];
+  const fill = c.focal ? '#fef5f1' : st.fill;
+  const stroke = c.focal ? '#eb6c36' : st.stroke;
+  const hdrFill = c.focal ? '#fde7dc' : st.hdr;
+  const sw = c.focal ? '1.8' : '1.2';
+
+  const g = el('g', {}, gNodes);
+  // Outer box
+  el('rect', { x: c.x, y: c.y, width: c.w, height: c.h, rx: 6, fill, stroke, 'stroke-width': sw }, g);
+
+  // Header background (top rounded via clip or inner rect)
+  const hdrH = 40;
+  el('rect', { x: c.x + 1, y: c.y + 1, width: c.w - 2, height: hdrH, rx: 5, fill: hdrFill }, g);
+  el('rect', { x: c.x + 1, y: c.y + 20, width: c.w - 2, height: 21, fill: hdrFill }, g);
+  el('line', { x1: c.x, y1: c.y + hdrH, x2: c.x + c.w, y2: c.y + hdrH, stroke, 'stroke-width': '1' }, g);
+
+  // Stereotype
+  const ts = el('text', {
+    x: c.x + c.w / 2, y: c.y + 14, 'text-anchor': 'middle',
+    'font-family': 'Consolas, monospace', 'font-size': '9.5', 'font-weight': '600',
+    fill: c.focal ? '#c2410c' : st.tag
+  }, g);
+  ts.textContent = `«${c.stereo}»`;
+
+  // Class name
+  const tn = el('text', {
+    x: c.x + c.w / 2, y: c.y + 32, 'text-anchor': 'middle',
+    'font-family': 'Segoe UI, Arial, sans-serif', 'font-size': '13.5', 'font-weight': '700',
+    fill: '#1c1917'
+  }, g);
+  tn.textContent = c.id;
+
+  // Attributes
+  let cy = c.y + hdrH + 17;
+  c.attrs.forEach(a => {
+    const t = el('text', {
+      x: c.x + 10, y: cy,
+      'font-family': 'Consolas, monospace', 'font-size': '10.5', fill: '#2d3142'
+    }, g);
+    t.textContent = a;
+    cy += 16;
+  });
+
+  // Operations compartment (if non-empty)
+  if (c.ops.length > 0) {
+    const sepY = c.y + hdrH + 10 + c.attrs.length * 16;
+    el('line', { x1: c.x, y1: sepY, x2: c.x + c.w, y2: sepY, stroke: '#cbd5e1', 'stroke-width': '1' }, g);
+    let oy = sepY + 16;
+    c.ops.forEach(o => {
+      const t = el('text', {
+        x: c.x + 10, y: oy,
+        'font-family': 'Consolas, monospace', 'font-size': '10.5', fill: c.focal ? '#9a3412' : '#4f5d75'
+      }, g);
+      t.textContent = o;
+      oy += 16;
+    });
+  }
+});
+
+// Legend box spanning Cols 2 & 3 on Row 5 (x=672, y=1088, w=564, h=156)
+const lg = el('g', {}, gNodes);
+el('rect', { x: 672, y: 1088, width: 564, height: 156, rx: 8, fill: '#f1f0ec', stroke: '#cbd5e1', 'stroke-width': '1.2' }, lg);
+const lgTitle = el('text', {
+  x: 690, y: 1112, 'font-family': 'Segoe UI, Arial, sans-serif', 'font-size': '12.5', 'font-weight': '700', fill: '#1c1917'
+}, lg);
+lgTitle.textContent = 'Chú giải ký hiệu UML & Vai trò mô hình miền (DDD)';
+
+// Left legend column: Relationships
+const relItems = [
+  { label: 'Hợp thành (Composition)', kind: 'comp' },
+  { label: 'Liên kết (Association) + bội số', kind: 'assoc' },
+  { label: 'Phụ thuộc (Dependency)', kind: 'dep' },
+];
+relItems.forEach((it, idx) => {
+  const y = 1142 + idx * 28;
+  const p = { x1: 688, y1: y, x2: 740, y2: y, stroke: '#4f5d75', 'stroke-width': '1.4' };
+  if (it.kind === 'comp') p['marker-start'] = 'url(#comp-diamond)';
+  if (it.kind === 'dep') { p['stroke-dasharray'] = '5,4'; p['marker-end'] = 'url(#arrow-open)'; }
+  el('line', p, lg);
+  const t = el('text', { x: 750, y: y + 4, 'font-family': 'Segoe UI, Arial, sans-serif', 'font-size': '11', fill: '#2d3142' }, lg);
+  t.textContent = it.label;
+});
+
+// Right legend column: Stereotypes + Focal highlight
+const stItems = [
+  { tag: '«ROOT»', desc: 'Thực thể gốc (vòng đời riêng)', color: '#2d3142' },
+  { tag: '«PART»', desc: 'Thành phần thuộc thực thể gốc', color: '#4f5d75' },
+  { tag: '«REF» / «LOG»', desc: 'Danh mục / Nhật ký chỉ thêm', color: '#57534e' },
+  { tag: 'Viền cam', desc: 'Trọng tâm (Order & MedicalRecord)', color: '#eb6c36' }
+];
+stItems.forEach((it, idx) => {
+  const y = 1140 + idx * 24;
+  const tag = el('text', { x: 966, y, 'font-family': 'Consolas, monospace', 'font-size': '10.5', 'font-weight': '700', fill: it.color }, lg);
+  tag.textContent = it.tag;
+  const d = el('text', { x: 1054, y, 'font-family': 'Segoe UI, Arial, sans-serif', 'font-size': '10.8', fill: '#2d3142' }, lg);
+  d.textContent = it.desc;
+});
+})();
+</script>
+</body>
+</html>

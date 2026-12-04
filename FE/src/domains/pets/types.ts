@@ -19,6 +19,50 @@ export const WEIGHT_SOURCE_LABEL: Record<WeightSource, string> = {
 export const CHANNEL_LABEL: Record<CreatedChannel, string> = { ONLINE: 'Đăng ký online', COUNTER: 'Lập tại quầy' };
 export const SERVICE_GROUP_LABEL: Record<ServiceGroup, string> = { MEDICAL: 'Khám bệnh', GROOMING: 'Thẩm mỹ' };
 
+// ───── Dị ứng (BR-KH-15) ─────
+
+export const ALLERGENS = ['CHICKEN', 'BEEF', 'PORK', 'FISH', 'LAMB', 'DAIRY', 'EGG', 'WHEAT', 'CORN', 'SOY'] as const;
+export type Allergen = (typeof ALLERGENS)[number];
+export const ALLERGEN_LABEL: Record<Allergen, string> = {
+  CHICKEN: 'Gà',
+  BEEF: 'Bò',
+  PORK: 'Heo',
+  FISH: 'Cá',
+  LAMB: 'Cừu',
+  DAIRY: 'Sữa',
+  EGG: 'Trứng',
+  WHEAT: 'Lúa mì',
+  CORN: 'Ngô',
+  SOY: 'Đậu nành',
+};
+
+export interface PetAllergy {
+  allergen: Allergen;
+  note: string | null;
+  recordedAt: string;
+}
+
+export interface PetAllergyInput {
+  allergen: Allergen;
+  note?: string | null;
+}
+
+export interface UpdatePetAllergiesRequest {
+  allergies: PetAllergyInput[];
+}
+
+export function normalizeAllergies(list: readonly (PetAllergyInput | PetAllergy)[]): PetAllergyInput[] {
+  const byCode = new Map<Allergen, string | null>();
+  for (const item of list) {
+    const trimmed = item.note?.trim() ?? '';
+    byCode.set(item.allergen, trimmed === '' ? null : trimmed);
+  }
+  return ALLERGENS.filter((a) => byCode.has(a)).map((allergen) => ({
+    allergen,
+    note: byCode.get(allergen) ?? null,
+  }));
+}
+
 // ───── Thú cưng (UC24, UC26) ─────
 
 export interface PetBrief {

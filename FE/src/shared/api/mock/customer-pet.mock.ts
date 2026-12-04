@@ -5,7 +5,19 @@
 import type { Role } from '../../types/auth';
 import type { CustomerProfile } from '../../types/profile';
 import { foldVi } from '../../utils/text';
-import type { CustomerSearchItem, HealthRecord, HealthVisitEntry, PetResponse, Sex, Species, VaccinationRecord, WeightRecord } from '../../../domains/pets/types';
+import {
+  ALLERGENS,
+  type Allergen,
+  type CustomerSearchItem,
+  type HealthRecord,
+  type HealthVisitEntry,
+  type PetAllergy,
+  type PetResponse,
+  type Sex,
+  type Species,
+  type VaccinationRecord,
+  type WeightRecord,
+} from '../../../domains/pets/types';
 import {
   allCustomers,
   createCounterProfile,
@@ -63,11 +75,17 @@ interface WeightRow extends WeightRecord {
   petId: number;
 }
 
+interface AllergyRow extends PetAllergy {
+  petId: number;
+  removedAt: string | null;
+}
+
 interface State {
   nextPetId: number;
   nextWeightId: number;
   pets: PetRow[];
   weights: WeightRow[];
+  allergies: AllergyRow[];
 }
 
 function seed(): State {
@@ -113,6 +131,7 @@ function seed(): State {
       weight(4, 2, 6.5, 'VET', '2026-08-01T14:00:00+07:00', 1003),
       weight(5, 4, 18.3, 'VET', '2026-10-14T09:00:00+07:00', 1004),
     ],
+    allergies: [],
   };
 }
 
@@ -252,6 +271,17 @@ export function registerStaySource(source: (petId: number) => boolean) {
 
 /** Cân nặng hiện tại (lần đo gần nhất, BR-KH-04); null nếu thú chưa cân hoặc không có. Cho BR-LT-02 (đặt chỗ lưu trú). */
 export const petCurrentWeight = (petId: number): number | null => currentWeight(load(), petId);
+
+const ALLERGEN_ORDER = new Map<Allergen, number>(ALLERGENS.map((a, i) => [a, i]));
+const ALLERGEN_SET = new Set<string>(ALLERGENS);
+
+/** Dị ứng đang hiệu lực của thú (V69, I-13, BR-KH-15), theo thứ tự enum Allergen. */
+export function petAllergens(petId: number): Allergen[] {
+  return load()
+    .allergies.filter((a) => a.petId === petId && a.removedAt === null)
+    .sort((a, b) => (ALLERGEN_ORDER.get(a.allergen) ?? 0) - (ALLERGEN_ORDER.get(b.allergen) ?? 0))
+    .map((a) => a.allergen);
+}
 
 /**
  * `PetApi.recordWeight` lúc nhận thú lưu trú (T48, BR-KH-04, BR-LT-08): nguồn INTAKE, gắn đặt chỗ. Thú không có (đặt chỗ mẫu) hoặc cân không hợp lệ thì bỏ qua và trả null: mock lưu trú đã kiểm
@@ -602,6 +632,7 @@ const deletePet: MockHandler = (req) => {
   if (!pet.deletable || staySource(pet.petId)) return ruleFail('BR-KH-06', 'Thú đã có lịch hẹn, đặt chỗ, lượt khám hoặc Order — hãy dùng đánh dấu đã mất');
   s.pets = s.pets.filter((p) => p.petId !== pet.petId);
   s.weights = s.weights.filter((w) => w.petId !== pet.petId);
+  s.allergies = s.allergies.filter((a) => a.petId !== pet.petId);
   save(s);
   return noContent();
 };
@@ -681,6 +712,112 @@ const addWeight: MockHandler = (req) => {
   return ok(weightOf(record), 201, 'Đã ghi cân nặng');
 };
 
+// ─── Dị ứng (BR-KH-15, #22/#23) ───
+
+const activeAllergyResponses = (s: State, petId: number): PetAllergy[] =>
+  s.allergies
+    .filter((a) => a.petId === petId && a.removedAt === null)
+    .sort((a, b) => (ALLERGEN_ORDER.get(a.allergen) ?? 0) - (ALLERGEN_ORDER.get(b.allergen) ?? 0))
+    .map(({ allergen, note, recordedAt }) => ({ allergen, note, recordedAt }));
+
+const listAllergies: MockHandler = (req) => {
+  const s = load();
+  const pet = petFor(req, s, 'read');
+  if (isReply(pet)) return pet;
+  return ok(activeAllergyResponses(s, pet.petId));
+};
+
+const MALFORMED_MSG = 'Nội dung request không đúng định dạng JSON hoặc sai kiểu dữ liệu';
+
+const replaceAllergies: MockHandler = (req) => {
+  const raw = req.body;
+  if (raw == null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return fail('MALFORMED_REQUEST', MALFORMED_MSG, 400);
+  }
+  const b = raw as Record<string, unknown>;
+  if (b.allergies === undefined || b.allergies === null) {
+    return fail('VALIDATION_FAILED', 'allergies: Vui lòng gửi danh sách dị ứng', 400);
+  }
+  if (!Array.isArray(b.allergies)) {
+    return fail('MALFORMED_REQUEST', MALFORMED_MSG, 400);
+  }
+  for (const item of b.allergies) {
+    if (item === null) continue;
+    if (typeof item !== 'object' || Array.isArray(item)) {
+      return fail('MALFORMED_REQUEST', MALFORMED_MSG, 400);
+    }
+    const obj = item as Record<string, unknown>;
+    if (obj.allergen !== undefined && obj.allergen !== null && (typeof obj.allergen !== 'string' || !ALLERGEN_SET.has(obj.allergen))) {
+      return fail('MALFORMED_REQUEST', MALFORMED_MSG, 400);
+    }
+    if (obj.note !== undefined && obj.note !== null && typeof obj.note !== 'string') {
+      return fail('MALFORMED_REQUEST', MALFORMED_MSG, 400);
+    }
+  }
+
+  const errors: string[] = [];
+  if (b.allergies.length > 10) {
+    errors.push('allergies: Tối đa 10 dị nguyên');
+  }
+  const seen = new Set<string>();
+  let hasDup = false;
+  b.allergies.forEach((item, i) => {
+    if (item === null) {
+      errors.push(`allergies[${i}]: Mục dị ứng không được để trống`);
+      return;
+    }
+    const obj = item as Record<string, unknown>;
+    if (obj.allergen === undefined || obj.allergen === null) {
+      errors.push(`allergies[${i}].allergen: Vui lòng chọn dị nguyên`);
+    } else {
+      const code = String(obj.allergen);
+      if (seen.has(code)) hasDup = true;
+      seen.add(code);
+    }
+    if (typeof obj.note === 'string' && obj.note.length > 200) {
+      errors.push(`allergies[${i}].note: Ghi chú tối đa 200 ký tự`);
+    }
+  });
+  if (hasDup) {
+    errors.push('eachAllergenOnce: Mỗi dị nguyên chỉ khai một lần');
+  }
+  if (errors.length > 0) {
+    return fail('VALIDATION_FAILED', errors.join('; '), 400);
+  }
+
+  if (!isCustomer(req) && req.account!.role !== 'VET') return denied();
+  const s = load();
+  let pet: PetRow | undefined;
+  if (isCustomer(req)) {
+    const own = ownProfile(req);
+    if (isReply(own)) return own;
+    pet = s.pets.find((p) => p.petId === Number(req.params.petId) && p.customerId === own.customerId);
+  } else {
+    pet = s.pets.find((p) => p.petId === Number(req.params.petId));
+  }
+  if (!pet) return notFound('thú cưng', req.params.petId);
+  if (pet.deceasedOn) return ruleFail('BR-KH-05', 'Thú đã mất, hồ sơ chỉ đọc');
+
+  const wanted = new Map<Allergen, string | null>();
+  for (const item of b.allergies as { allergen: Allergen; note?: string | null }[]) {
+    wanted.set(item.allergen, optional(item.note));
+  }
+  const now = new Date().toISOString();
+  for (const row of s.allergies) {
+    if (row.petId !== pet.petId || row.removedAt !== null) continue;
+    if (wanted.has(row.allergen) && wanted.get(row.allergen) === row.note) {
+      wanted.delete(row.allergen);
+    } else {
+      row.removedAt = now;
+    }
+  }
+  for (const [allergen, note] of wanted.entries()) {
+    s.allergies.push({ petId: pet.petId, allergen, note, recordedAt: now, removedAt: null });
+  }
+  save(s);
+  return ok(activeAllergyResponses(s, pet.petId), 200, 'Đã cập nhật dị ứng');
+};
+
 // ─── Hồ sơ sức khỏe (UC25, visit-v1 #21) ───
 
 /** Dữ liệu lâm sàng thật của một thú (lượt đã hoàn tất kèm bệnh án, mũi tiêm tại hệ thống). */
@@ -753,5 +890,7 @@ export const customerPetRoutes: Record<string, MockHandler> = {
   'POST /api/pets/:petId/transfer-owner': transferOwner,
   'GET /api/pets/:petId/weights': listWeights,
   'POST /api/pets/:petId/weights': addWeight,
+  'GET /api/pets/:petId/allergies': listAllergies,
+  'PUT /api/pets/:petId/allergies': replaceAllergies,
   'GET /api/pets/:petId/health-record': getHealthRecord,
 };

@@ -205,7 +205,7 @@ describe('exam room — ghi bệnh án (#12, #13, UC48; BR-KB-01)', () => {
     await new Promise((resolve) => setTimeout(resolve, NO_AUTOSAVE_WAIT_MS));
     expect(save).not.toHaveBeenCalled();
 
-    await user.click(exam().getByRole('button', { name: /^Lưu/ }));
+    await user.click(exam().getByRole('button', { name: /^Lưu Ctrl S/ }));
     await waitFor(() => expect(save).toHaveBeenCalledWith(2002, { examination: null, diagnosis: 'Viêm da dị ứng', treatmentPlan: null, internalNote: null, followUpDate: null }));
     await waitFor(() => expect(status()).toHaveTextContent(/Đã lưu lúc/));
     expect((await visitApi.getMedicalRecord(2002)).diagnosis).toBe('Viêm da dị ứng');
@@ -214,20 +214,20 @@ describe('exam room — ghi bệnh án (#12, #13, UC48; BR-KB-01)', () => {
   it('Ctrl+S lưu ngay khi đang gõ; không có thay đổi thì nút Lưu tắt', async () => {
     const save = vi.spyOn(visitApi, 'saveMedicalRecord');
     const { user } = await renderExamRoom();
-    expect(await exam().findByRole('button', { name: /^Lưu/ })).toBeDisabled();
+    expect(await exam().findByRole('button', { name: /^Lưu Ctrl S/ })).toBeDisabled();
 
     await user.type(await labelOf('Hướng điều trị'), 'Tắm dầu gội y tế');
     await user.keyboard('{Control>}s{/Control}');
 
     await waitFor(() => expect(save).toHaveBeenCalledWith(2002, expect.objectContaining({ treatmentPlan: 'Tắm dầu gội y tế' })));
-    await waitFor(() => expect(exam().getByRole('button', { name: /^Lưu/ })).toBeDisabled());
+    await waitFor(() => expect(exam().getByRole('button', { name: /^Lưu Ctrl S/ })).toBeDisabled());
   });
 
   it('hẹn tái khám sai (BR-KB-06): BE từ chối 400, câu báo hiện ngay trong form, vẫn còn thay đổi chưa lưu', async () => {
     const { user } = await renderExamRoom();
 
     fireEvent.change(await labelOf('Hẹn tái khám'), { target: { value: '2026-10-22' } });
-    await user.click(exam().getByRole('button', { name: /^Lưu/ }));
+    await user.click(exam().getByRole('button', { name: /^Lưu Ctrl S/ }));
 
     expect(await exam().findByRole('alert')).toHaveTextContent('Ngày tái khám phải sau ngày khám và không quá 180 ngày');
     expect(status()).toHaveTextContent('Có thay đổi chưa lưu');
@@ -241,7 +241,7 @@ describe('exam room — ghi bệnh án (#12, #13, UC48; BR-KB-01)', () => {
     expect(date).toHaveAttribute('min', '2026-10-23');
     expect(date).toHaveAttribute('max', '2027-04-20');
     fireEvent.change(date, { target: { value: '2026-11-05' } });
-    await user.click(exam().getByRole('button', { name: /^Lưu/ }));
+    await user.click(exam().getByRole('button', { name: /^Lưu Ctrl S/ }));
 
     await waitFor(() => expect(status()).toHaveTextContent(/Đã lưu lúc/));
     expect((await visitApi.getMedicalRecord(2002)).followUpDate).toBe('2026-11-05');
@@ -967,7 +967,7 @@ describe('exam room — kê đơn thuốc (#16–17, UC48; BR-KB-03, BR-BH-02)',
       expect(read.mock.calls.length).toBeGreaterThan(readsBefore);
 
       await expectDraftKept(save);
-      await user.click(exam().getByRole('button', { name: /^Lưu/ }));
+      await user.click(exam().getByRole('button', { name: /^Lưu Ctrl S/ }));
       await waitFor(() => expect(save).toHaveBeenCalledWith(2002, expect.objectContaining({ diagnosis: DRAFT })));
       await waitFor(() => expect(status()).toHaveTextContent(/Đã lưu lúc/));
       expect((await visitApi.getMedicalRecord(2002)).prescriptions).toHaveLength(1);
@@ -1036,5 +1036,14 @@ describe('exam room — không gửi request vai trò này không được làm 
     expect(exam().queryByRole('button', { name: /Hoàn tất|^Lưu/ })).not.toBeInTheDocument();
     expect(complete).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it("bác sĩ chọn 'Gà', bấm 'Lưu dị ứng': cạnh ô cân nặng hiện 'Gà'", async () => {
+    const { user } = await renderExamRoom();
+    const chicken = await exam().findByRole('button', { name: 'Gà' });
+    await user.click(chicken);
+    await user.click(exam().getByRole('button', { name: 'Lưu dị ứng' }));
+    const list = await exam().findByRole('list', { name: 'Danh sách dị ứng' });
+    expect(await within(list).findByText('Gà')).toBeInTheDocument();
   });
 });

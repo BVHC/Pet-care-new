@@ -20,7 +20,9 @@ import com.petcare.TestcontainersConfiguration;
  * Khi có cron, ST22 và ST23 thật sự được đăng ký với scheduler (docs/adr/0007, 0130): tên property đúng. Lịch mặc định của
  * ST22 chạy ở giây 45 của mọi phút chia 5 (mọi phút lẻ 5 đã có job dài, nên chọn giây lệch để không cùng lúc với chúng).
  */
-@SpringBootTest(properties = {"app.jobs.knowledge-index.cron=45 */5 * * * *", "app.jobs.chat-log-cleanup.cron=29 0 4 * * *"})
+@SpringBootTest(properties = {"app.jobs.knowledge-index.cron=45 */5 * * * *",
+        "app.jobs.chat-log-cleanup.cron=29 0 4 * * *",
+        "app.jobs.reco-event-cleanup.cron=43 10 4 * * *"})
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
 class AiJobScheduleIT {
@@ -46,6 +48,12 @@ class AiJobScheduleIT {
     void chatLogCleanupIsRegisteredAsACronTaskWithTheConfiguredExpression() {
         assertThat(tasksOf("ChatLogCleanupJob.run")).singleElement().extracting(CronTask::getExpression)
                 .isEqualTo("29 0 4 * * *");
+    }
+
+    @Test
+    void recoEventCleanupIsRegisteredAsACronTaskWithTheConfiguredExpression() {
+        assertThat(tasksOf("RecoEventCleanupJob.run")).singleElement().extracting(CronTask::getExpression)
+                .isEqualTo("43 10 4 * * *");
     }
 
     @Test

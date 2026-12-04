@@ -47,6 +47,17 @@ public interface OrderQueryApi {
      */
     Map<Long, Long> sumSoldUnitsByProduct(LocalDate since);
 
+    /** Cặp mua chung trên Order {@code PAID} từ {@code since} (I-15, docs/adr/0169). */
+    record CoPurchaseStat(Long anchorProductId, Long otherProductId, long sharedOrders, long anchorOrders) {}
+
+    /**
+     * I-15 (07 §11, UC92, BR-AI-40, docs/adr/0169): trên các Order {@code PAID} có {@code paid_at >= since} (giờ VN),
+     * với mỗi cặp {@code (anchor, other)} ({@code anchor != other}, {@code anchor ∈ anchorProductIds}) cùng xuất hiện
+     * trong ít nhất 1 đơn, trả số đơn chung (khử trùng lặp dòng cùng sản phẩm trong một đơn) và tổng số đơn có
+     * {@code anchor}. Tập {@code anchorProductIds} rỗng trả danh sách rỗng, không chạy SQL.
+     */
+    List<CoPurchaseStat> findCoPurchaseCounts(Collection<Long> anchorProductIds, LocalDate since);
+
     /** BR-CN-07, BR-CN-08 (UC13): số Order {@code OPEN} / {@code PENDING} của chi nhánh. Bản thật trước 7/12 (T75). */
     default long countOpenByBranch(Long branchId) {
         throw placeholder("countOpenByBranch", "T75");

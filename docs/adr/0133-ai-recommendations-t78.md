@@ -1,5 +1,7 @@
 # ADR-0133: Gợi ý cá nhân hóa UC92 và hồ sơ gợi ý UC94 (T78 = AI-4, ai-v1 #4, #12, #13)
 
+> **Bị thay một phần bởi [ADR-0165](0165-ai-reco-allergy-safety-filter.md):** D1 thêm bước lọc dị ứng, D4 + giả định 4 (cùng danh mục theo loài), D7 (khóa thêm dị nguyên), D8 + giả định 8 (định nghĩa hồ sơ rỗng).
+
 - **Trạng thái:** Accepted (Hiến và nhóm duyệt 12/11/2026, các điểm ở mục "Đã chốt 12/11/2026"). Từng Proposed khi làm việc AI-4 = T78, 11/11/2026.
 - **Liên quan:** ADR-0006 (thú thuộc chủ hiện tại, người khác là 404), 0028 (Bean Validation chạy trước `@PreAuthorize`), 0113 (`VisitQueryApi.AgeGroup`), 0117, 0129 (I-1…I-8 đã cài thật), 0130 (bảng `ai_item_profiles`, UC93), 0142 (mẫu `PetAssistantController`); đặc tả `07` §4.4 (BR-AI-18…23), §4.6, §7, §8, §10, §11, §14.3; `docs/06` §6b hàng 16; hợp đồng `ai-v1` #4, #12, #13.
 - **Đánh số:** không có migration (V34 đã có `ai_item_profiles`, V35 đã có đủ khóa `ai.reco.*`). ADR kế tiếp: **0134**.

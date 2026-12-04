@@ -14,7 +14,7 @@
 // Không viết tay: identity-admin.mock.test.ts đọc lại SQL và so từng trường nên lệch BE là test đỏ. BE thêm khóa / mã mới thì thêm vào đây theo cùng migration.
 import type { NotificationTemplate, SystemConfig } from '../../types/identity';
 
-/** 87 tham số [CFG] của BE (`ConfigKey`), sắp theo key như `ORDER BY key`. `value` là mặc định. DECIMAL (4 khóa `ai.*`) là chuỗi chuẩn hóa như `ConfigValues`: '0.6', không '0.60'. */
+/** 89 tham số [CFG] của BE (`ConfigKey`), sắp theo key như `ORDER BY key`. `value` là mặc định. DECIMAL (5 khóa `ai.*`) là chuỗi chuẩn hóa như `ConfigValues`: '0.6', không '0.60'. */
 export const SEED_CONFIGS: SystemConfig[] = [
   { key: 'account.pending_ttl_hours', value: '24', valueType: 'INT', minValue: '1', maxValue: '168', unit: 'giờ', description: 'Tài khoản chưa xác thực quá thời gian này thì bị xóa (BR-TK-08, ST02)' },
   { key: 'address.max_per_customer', value: '5', valueType: 'INT', minValue: '1', maxValue: '20', unit: 'địa chỉ', description: 'Số địa chỉ tối đa trong sổ địa chỉ của khách (BR-TK-18)' },
@@ -31,13 +31,17 @@ export const SEED_CONFIGS: SystemConfig[] = [
   { key: 'ai.log.retention_days', value: '30', valueType: 'INT', minValue: '1', maxValue: '180', unit: 'ngày', description: 'Số ngày giữ nhật ký hỏi đáp trước khi ST23 xóa (BR-AI-24)' },
   { key: 'ai.personal.appointments_limit', value: '5', valueType: 'INT', minValue: '1', maxValue: '10', unit: 'lịch', description: 'Số lịch hẹn sắp tới tối đa chatbot trả khi khách hỏi lịch của mình (BR-AI-27)' },
   { key: 'ai.reco.cache_minutes', value: '10', valueType: 'INT', minValue: '0', maxValue: '60', unit: 'phút', description: 'Thời gian giữ kết quả gợi ý trong bộ nhớ đệm; 0 là tắt (BR-AI-23)' },
+  { key: 'ai.reco.copurchase_min_support', value: '3', valueType: 'INT', minValue: '1', maxValue: '50', unit: 'đơn', description: 'Số đơn PAID chung tối thiểu để tính thành phần mua kèm của sản phẩm (BR-AI-40)' },
   { key: 'ai.reco.default_groom_interval_days', value: '30', valueType: 'INT', minValue: '7', maxValue: '365', unit: 'ngày', description: 'Chu kỳ dùng lại mặc định của dịch vụ thẩm mỹ khi hồ sơ không ghi (07 §7.3)' },
   { key: 'ai.reco.default_product_interval_days', value: '45', valueType: 'INT', minValue: '7', maxValue: '365', unit: 'ngày', description: 'Chu kỳ dùng lại mặc định của sản phẩm khi hồ sơ không ghi (07 §7.3)' },
+  { key: 'ai.reco.dismiss_days', value: '90', valueType: 'INT', minValue: '1', maxValue: '365', unit: 'ngày', description: 'Số ngày ẩn một mục gợi ý sau khi khách bấm Không phù hợp cho thú cưng đó (BR-AI-38)' },
+  { key: 'ai.reco.event_retention_days', value: '365', valueType: 'INT', minValue: '30', maxValue: '730', unit: 'ngày', description: 'Số ngày giữ sự kiện gợi ý trước khi ST25 xóa (BR-AI-38)' },
   { key: 'ai.reco.max_per_group', value: '6', valueType: 'INT', minValue: '1', maxValue: '12', unit: 'mục', description: 'Số gợi ý tối đa mỗi nhóm (dịch vụ, lưu trú, sản phẩm) (BR-AI-21)' },
   { key: 'ai.reco.senior_age_years_cat', value: '10', valueType: 'INT', minValue: '5', maxValue: '15', unit: 'năm', description: 'Tuổi coi là già của mèo, dùng cho nhóm tuổi trong gợi ý; giá trị tạm (07 §7.3, Q3)' },
   { key: 'ai.reco.senior_age_years_dog', value: '7', valueType: 'INT', minValue: '5', maxValue: '15', unit: 'năm', description: 'Tuổi coi là già của chó, dùng cho nhóm tuổi trong gợi ý; giá trị tạm (07 §7.3, Q3)' },
   { key: 'ai.reco.senior_age_years_other', value: '7', valueType: 'INT', minValue: '5', maxValue: '15', unit: 'năm', description: 'Tuổi coi là già của loài khác, dùng cho nhóm tuổi trong gợi ý; giá trị tạm (07 §7.3, Q3)' },
   { key: 'ai.reco.weight_attr', value: '0.5', valueType: 'DECIMAL', minValue: '0', maxValue: '1', unit: 'trọng số', description: 'Trọng số điểm khớp thuộc tính (loài, tuổi, cân nặng, giống) trong gợi ý; ba trọng số cộng bằng 1 (BR-AI-21)' },
+  { key: 'ai.reco.weight_copurchase', value: '0.2', valueType: 'DECIMAL', minValue: '0', maxValue: '0.5', unit: 'trọng số', description: 'Trọng số thành phần mua kèm C của nhóm sản phẩm khi có cặp đạt ngưỡng hỗ trợ (BR-AI-40)' },
   { key: 'ai.reco.weight_history', value: '0.3', valueType: 'DECIMAL', minValue: '0', maxValue: '1', unit: 'trọng số', description: 'Trọng số điểm theo lịch sử dùng dịch vụ / mua hàng của thú trong gợi ý (BR-AI-21)' },
   { key: 'ai.reco.weight_popularity', value: '0.2', valueType: 'DECIMAL', minValue: '0', maxValue: '1', unit: 'trọng số', description: 'Trọng số điểm độ phổ biến toàn chuỗi trong gợi ý (BR-AI-21)' },
   { key: 'ai.retrieval.min_similarity', value: '0.6', valueType: 'DECIMAL', minValue: '0.3', maxValue: '0.9', unit: 'cosine', description: 'Ngưỡng độ tương đồng cosine tối thiểu để một đoạn được dùng; dưới ngưỡng thì ngoài phạm vi (BR-AI-04)' },

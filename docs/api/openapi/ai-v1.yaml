@@ -1,13 +1,13 @@
 # Pet Care AI API v1 (tầng 3) — OpenAPI 3.1, sinh từ khai báo; không sửa tay, sửa khai báo rồi sinh lại.
 # Module AI · owner FE-1 (dẫn) · cả nhóm
-# Nguồn: 07-ai-subsystem.md (UC90–UC94, ST22–ST23, BR-AI-01…28, FSM #13, §8 bảng ai_documents / ai_chunks / ai_chat_logs / ai_item_profiles); adr/0109
+# Nguồn: 07-ai-subsystem.md (UC90–UC94, ST22–ST23, ST25, BR-AI-01…40, FSM #13, §8 bảng ai_documents / ai_chunks / ai_chat_logs / ai_item_profiles / ai_reco_events); adr/0109
 # Truy vết: CONFIRMED = có trong docs · ASSUMPTION (A#) · TBD (Q#) — xem file .md cùng tên.
 
 openapi: "3.1.0"
 info:
   title: "Pet Care AI API v1 (tầng 3)"
   version: "1.0.0"
-  description: "Module AI · owner FE-1 (dẫn) · cả nhóm. Nguồn: 07-ai-subsystem.md (UC90–UC94, ST22–ST23, BR-AI-01…28, FSM #13, §8 bảng ai_documents / ai_chunks / ai_chat_logs / ai_item_profiles); adr/0109. Chi tiết và truy vết: ../ai-v1.md"
+  description: "Module AI · owner FE-1 (dẫn) · cả nhóm. Nguồn: 07-ai-subsystem.md (UC90–UC94, ST22–ST23, ST25, BR-AI-01…40, FSM #13, §8 bảng ai_documents / ai_chunks / ai_chat_logs / ai_item_profiles / ai_reco_events); adr/0109. Chi tiết và truy vết: ../ai-v1.md"
 servers:
   - url: "/api"
     description: "Mọi path bên dưới nằm sau tiền tố /api"
@@ -154,7 +154,7 @@ paths:
     get:
       tags: ["Pet assistant"]
       summary: "Gợi ý cá nhân hóa cho thú"
-      description: "UC92 · BR-AI-18…23. Actor: A02. Quyền: CUSTOMER, chỉ thú hiện thuộc về mình. Chuyển trạng thái: —. Không bao giờ có thuốc, vaccine, sản phẩm kê đơn, dịch vụ khám / tiêm (BR-SP-01, BR-AI-18). Mỗi lần tính từ dữ liệu thú hiện tại (BR-AI-23)."
+      description: "UC92 · BR-AI-18…23, 36…40. Actor: A02. Quyền: CUSTOMER, chỉ thú hiện thuộc về mình. Chuyển trạng thái: —. Không bao giờ có thuốc, vaccine, sản phẩm kê đơn, dịch vụ khám / tiêm (BR-SP-01, BR-AI-18). Mỗi lần tính từ dữ liệu thú hiện tại (BR-AI-23)."
       operationId: getPetRecommendations
       security:
         - bearerAuth: []
@@ -206,6 +206,81 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/Error"
+  "/me/ai/recommendations/events":
+    post:
+      tags: ["Pet assistant"]
+      summary: "Ghi nhận sự kiện phản hồi gợi ý"
+      description: "UC92 · BR-AI-38. Actor: A02. Quyền: CUSTOMER, chỉ thú hiện thuộc về mình. Chuyển trạng thái: —. Ghi lô tối đa 18 sự kiện; SHOWN khử trùng lặp mỗi ngày theo (thú, mục); DISMISSED ẩn mục cho riêng thú trong [CFG] `ai.reco.dismiss_days` ngày; ADDED_TO_CART chỉ cho PRODUCT."
+      operationId: recordRecommendationEvents
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/RecordRecoEventsRequest"
+      responses:
+        "204":
+          description: "Không có nội dung"
+        "400":
+          description: "`BR-KH-05` thú đã mất · `BR-AI-38` `ADDED_TO_CART` cho dịch vụ · `VALIDATION_FAILED` lô rỗng / quá 18 mục / điểm ngoài 0–100"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Không tìm thấy thú (kể cả thú của người khác)"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/ai/reco-stats":
+    get:
+      tags: ["Pet assistant"]
+      summary: "Thống kê tương tác gợi ý"
+      description: "UC92 · BR-AI-38. Actor: A04. Quyền: Chỉ SUPER_MANAGER. Chuyển trạng thái: —. Tổng hợp SHOWN, CLICKED, DISMISSED, ADDED_TO_CART, CTR, tỉ lệ ẩn và tỉ lệ thêm giỏ theo nhóm và phiên bản thuật toán."
+      operationId: getRecommendationStats
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+          description: "Số ngày gần nhất, 1–365, vắng = 30"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/RecoStatsResponse"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`VALIDATION_FAILED` `days` ngoài 1–365"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   "/ai/documents":
     get:
       tags: [Knowledge]
@@ -935,9 +1010,36 @@ components:
           description: "Câu hiển thị trong khung chat, sinh từ mẫu cố định, không qua LLM (BR-AI-11)"
         disclaimer:
           type: string
+    ReasonCode:
+      type: string
+      enum: [GENERIC, SPECIES_MATCH, AGE_RANGE, WEIGHT_RANGE, BREED_MATCH, KENNEL_MAX_WEIGHT, SERVICE_DUE, SERVICE_RECENT, USED_OTHER_GROOMING, STAYED_SAME_KENNEL, STAYED_BEFORE, PRODUCT_DUE, SAME_CATEGORY, CO_PURCHASE, COHORT_POPULAR, RECENTLY_POPULAR]
+      description: BR-AI-37
+    ReasonRef:
+      type: object
+      required: [code, params]
+      properties:
+        code:
+          $ref: "#/components/schemas/ReasonCode"
+        params:
+          type: object
+          additionalProperties: true
+          description: "Tham số đã dùng để dựng câu lý do"
+    RecoWeightsSnapshot:
+      type: object
+      required: [wA, wH, wP]
+      properties:
+        wA:
+          type: number
+        wH:
+          type: number
+        wP:
+          type: number
+        wC:
+          type: [number, "null"]
+          description: "Chỉ có khi áp thành phần mua chung"
     RecommendedItem:
       type: object
-      required: [group, itemType, itemId, name, price, priceIsFrom, score, reasons]
+      required: [group, itemType, itemId, name, price, priceIsFrom, score, reasons, reasonCodes]
       properties:
         group:
           $ref: "#/components/schemas/RecoGroup"
@@ -970,9 +1072,67 @@ components:
           items:
             type: string
           description: "Sinh từ mẫu, không dùng LLM (BR-AI-22)"
+        reasonCodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReasonRef"
+          description: "Mã lý do có cấu trúc (BR-AI-37)"
+    SafetyNoteCode:
+      type: string
+      enum: [ALLERGEN_MATCH, INGREDIENTS_UNKNOWN, NO_ALLERGY_DECLARED]
+      description: BR-AI-36
+    SafetyNote:
+      type: object
+      required: [code, count, params, text]
+      properties:
+        code:
+          $ref: "#/components/schemas/SafetyNoteCode"
+        count:
+          type: integer
+          format: int32
+          description: "Số sản phẩm bị ẩn bởi mã này; 0 với NO_ALLERGY_DECLARED"
+        params:
+          type: object
+          additionalProperties: true
+          description: "ALLERGEN_MATCH: allergens = nhãn dị nguyên khớp; mã khác: rỗng"
+        text:
+          type: string
+          description: "Câu hiển thị dựng sẵn, không chứa chữ an toàn"
+    CareReminderType:
+      type: string
+      enum: [VACCINE_OVERDUE, FOLLOW_UP_DUE, VACCINE_DUE_SOON, BIRTHDAY_SOON]
+      description: BR-AI-39
+    CareReminderUrgency:
+      type: string
+      enum: [HIGH, MEDIUM, LOW]
+      description: BR-AI-39
+    CareReminder:
+      type: object
+      required: [type, urgency, title, actionPath, actionLabel, params]
+      properties:
+        type:
+          $ref: "#/components/schemas/CareReminderType"
+        urgency:
+          $ref: "#/components/schemas/CareReminderUrgency"
+        title:
+          type: string
+          description: "Nhãn nhắc chăm sóc dựng sẵn từ mẫu, không nêu thuốc / liều"
+        dueDate:
+          type: [string, "null"]
+          format: date
+        actionPath:
+          type: string
+          description: "Đích điều hướng trong ứng dụng, vd /booking"
+        actionLabel:
+          type: string
+          description: "Nhãn nút hành động, vd Đặt lịch tiêm"
+        params:
+          type: object
+          additionalProperties: true
+          description: "Tham số dữ kiện dựng thẻ nhắc (BR-AI-39)"
     RecommendationResponse:
       type: object
-      required: [petId, generatedAt, items]
+      required: [petId, generatedAt, algorithmVersion, weights, items, safetyNotes, reminders]
       properties:
         petId:
           type: integer
@@ -980,11 +1140,119 @@ components:
         generatedAt:
           type: string
           format: date-time
+        algorithmVersion:
+          type: string
+          description: "Phiên bản thuật toán, vd reco-v2.0 (BR-AI-37)"
+        weights:
+          $ref: "#/components/schemas/RecoWeightsSnapshot"
+          description: "Trọng số hiệu lực lúc tính (BR-AI-37)"
         items:
           type: array
           items:
             $ref: "#/components/schemas/RecommendedItem"
           description: "Sắp theo nhóm rồi điểm giảm dần"
+        safetyNotes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SafetyNote"
+          description: "Chỉ khi có nhóm PRODUCT (BR-AI-36)"
+        reminders:
+          type: array
+          items:
+            $ref: "#/components/schemas/CareReminder"
+          description: "Nhắc chăm sóc đúng thời điểm, không điểm, không cache (BR-AI-39)"
+    RecoEventType:
+      type: string
+      enum: [SHOWN, CLICKED, DISMISSED, ADDED_TO_CART]
+      description: BR-AI-38
+    RecoEventInput:
+      type: object
+      required: [eventType, group, itemType, itemId]
+      properties:
+        eventType:
+          $ref: "#/components/schemas/RecoEventType"
+        group:
+          $ref: "#/components/schemas/RecoGroup"
+        itemType:
+          $ref: "#/components/schemas/ItemType"
+        itemId:
+          type: integer
+          format: int64
+        score:
+          type: [number, "null"]
+          description: "Điểm 0–100 lúc gợi ý (BR-AI-38)"
+        reasonCodes:
+          type: [array, "null"]
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/ReasonRef"
+          description: "Mã lý do lúc gợi ý"
+    RecordRecoEventsRequest:
+      type: object
+      required: [petId, algorithmVersion, events]
+      properties:
+        petId:
+          type: integer
+          format: int64
+        algorithmVersion:
+          type: string
+          maxLength: 30
+        weights:
+          $ref: "#/components/schemas/RecoWeightsSnapshot"
+          description: "Ảnh chụp trọng số lúc gợi ý"
+        events:
+          type: array
+          maxItems: 18
+          items:
+            $ref: "#/components/schemas/RecoEventInput"
+          description: "Tối đa 18 sự kiện một lượt gửi (BR-AI-38)"
+    RecoStatsRow:
+      type: object
+      required: [group, algorithmVersion, shown, clicked, dismissed, addedToCart, ctr, dismissRate, addToCartRate]
+      properties:
+        group:
+          $ref: "#/components/schemas/RecoGroup"
+        algorithmVersion:
+          type: string
+        shown:
+          type: integer
+          format: int64
+        clicked:
+          type: integer
+          format: int64
+        dismissed:
+          type: integer
+          format: int64
+        addedToCart:
+          type: integer
+          format: int64
+        ctr:
+          type: number
+          description: "clicked / shown, làm tròn 4 chữ số thập phân"
+        dismissRate:
+          type: number
+          description: "dismissed / shown, làm tròn 4 chữ số thập phân"
+        addToCartRate:
+          type: number
+          description: "addedToCart / shown (0 cho GROOMING / BOARDING)"
+    RecoStatsResponse:
+      type: object
+      required: [days, from, to, rows]
+      properties:
+        days:
+          type: integer
+          format: int32
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecoStatsRow"
+          description: "Sắp theo phiên bản mới nhất rồi nhóm"
     AiDocumentSummary:
       type: object
       required: [documentId, sourceType, title, topic, species, status, version, indexStatus, updatedAt]
@@ -1157,6 +1425,10 @@ components:
         riskLevel:
           $ref: "#/components/schemas/RiskLevel"
           description: "Mức rủi ro mới (LOW, MODERATE, HIGH); vắng = giữ nguyên, không xóa được về trống"
+    Allergen:
+      type: string
+      enum: [CHICKEN, BEEF, PORK, FISH, LAMB, DAIRY, EGG, WHEAT, CORN, SOY]
+      description: "Gà, Bò, Heo, Cá, Cừu, Sữa, Trứng, Lúa mì, Ngô, Đậu nành (BR-KH-15)"
     ProfileSpecies:
       type: string
       enum: [DOG, CAT, OTHER]
@@ -1186,6 +1458,18 @@ components:
           type: [integer, "null"]
           format: int32
           description: "Chu kỳ dùng lại (ngày); vắng = mặc định [CFG]"
+        edible:
+          type: [boolean, "null"]
+          description: "Vắng = chưa biết; false = không phải đồ ăn (dầu gội, đồ chơi)"
+        ingredientsVerified:
+          type: [boolean, "null"]
+          description: "Đã xác minh thành phần; vắng = false"
+        ingredientTags:
+          type: [array, "null"]
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/Allergen"
+          description: "Dị nguyên có trong sản phẩm; vắng = rỗng"
     ItemProfileRow:
       type: object
       required: [itemType, itemId, name, group, hasProfile]

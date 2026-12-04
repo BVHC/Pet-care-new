@@ -26,6 +26,7 @@
 | H6.1 | Kiến trúc RAG | Khối | `docs/07` mục 5, 6 | Mermaid | Chưa dựng | `06-phan-he-ai.md` 6.2 |
 | H6.2 | Chuỗi các lớp chặn của chatbot | Lưu đồ | `docs/07` mục 0, 5 | Mermaid | Chưa dựng | 6.2 |
 | H6.3 | Mô hình dữ liệu AI | ER | `docs/07` mục 8 | Mermaid | Chưa dựng | 6.5 |
+| H6.4 | Luồng gợi ý cá nhân hóa v2 (UC92) | Lưu đồ | `docs/07` mục 7; ADR-0165..0169 | Mermaid | **Đã dựng** | `06-phan-he-ai.md` 6.6 |
 | TT.1 | Đăng ký và xác thực OTP (UC01) | Trình tự | `RegistrationService`; BR-TK-01 đến 08 | Mermaid, PNG | Đã dựng (26/11); nhánh Google chưa kiểm tay | `10-bieu-do-tuan-tu.md` |
 | TT.2 | Đăng nhập, làm mới token (UC03) | Trình tự | Hình 3.5 | Mermaid, PNG | Dùng lại | `03-thiet-ke.md` 3.6 |
 | TT.3 | Đặt lịch hẹn (UC39) | Trình tự | `AppointmentBookingService`; BR-LH | Mermaid, PNG | Đã dựng (26/11) | `10-bieu-do-tuan-tu.md` |

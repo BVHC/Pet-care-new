@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.petcare.module.ai.entity.ProfileCriteria;
 import com.petcare.module.ai.entity.ProfileSpecies;
+import com.petcare.module.customer.api.Allergen;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
@@ -40,15 +41,29 @@ public record ItemProfile(
 
         @Min(1) @Max(3650) @Schema(description = "Chu kỳ dùng lại (ngày); vắng = mặc định [CFG]", example = "30",
                 nullable = true)
-        Integer repeatIntervalDays) {
+        Integer repeatIntervalDays,
+
+        @Schema(example = "true", nullable = true,
+                description = "Vắng = chưa biết; false = không phải đồ ăn (dầu gội, đồ chơi)")
+        Boolean edible,
+
+        @Schema(example = "false", nullable = true, description = "Đã xác minh thành phần; vắng = false")
+        Boolean ingredientsVerified,
+
+        @Size(max = 10, message = "Tối đa 10 dị nguyên")
+        @Schema(nullable = true, description = "Dị nguyên có trong sản phẩm (BR-AI-36); vắng = rỗng")
+        List<@NotNull(message = "Dị nguyên không được để trống") Allergen> ingredientTags) {
 
     public ProfileCriteria toCriteria() {
         return new ProfileCriteria(species, minAgeWeeks, maxAgeWeeks, minWeightKg, maxWeightKg, breedKeywords,
-                repeatIntervalDays);
+                repeatIntervalDays, edible, Boolean.TRUE.equals(ingredientsVerified),
+                ingredientTags == null ? List.of() : ingredientTags);
     }
 
     public static ItemProfile from(ProfileCriteria criteria) {
         return new ItemProfile(criteria.species(), criteria.minAgeWeeks(), criteria.maxAgeWeeks(),
-                criteria.minWeightKg(), criteria.maxWeightKg(), criteria.breedKeywords(), criteria.repeatIntervalDays());
+                criteria.minWeightKg(), criteria.maxWeightKg(), criteria.breedKeywords(),
+                criteria.repeatIntervalDays(), criteria.edible(), criteria.ingredientsVerified(),
+                criteria.ingredientTags());
     }
 }

@@ -29,6 +29,7 @@ export const QUERY_KEYS = {
     mine: () => ['pets', 'mine'] as const,
     detail: (petId: number) => ['pets', 'detail', petId] as const,
     weights: (petId: number) => ['pets', 'weights', petId] as const,
+    allergies: (petId: number) => ['pets', 'allergies', petId] as const,
     health: (petId: number) => ['pets', 'health', petId] as const,
   },
   catalog: { all: ['catalog'] as const },
@@ -79,4 +80,5 @@ export const INVALIDATE = {
   deletePet: [pets.all, counterCustomers.all],
   transferOwner: [pets.all, counterCustomers.all],
   addWeight: [pets.all],
+  replaceAllergies: [pets.all, ['ai', 'recommendations']],
 } satisfies Record<string, readonly (readonly unknown[])[]>;

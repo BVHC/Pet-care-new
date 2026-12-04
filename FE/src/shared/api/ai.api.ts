@@ -1,4 +1,4 @@
-// AI API — docs/api/ai-v1.md #1–14 (UC90–UC94). BE đã cài (T77a–T78), FE ghép thật ở T82 (11/11/2026); mock ai.mock.ts chỉ dùng khi VITE_API_MOCK=true.
+// AI API — docs/api/ai-v1.md #1–16 (UC90–UC94). BE đã cài (T77a–T78), FE ghép thật ở T82 (11/11/2026); mock ai.mock.ts chỉ dùng khi VITE_API_MOCK=true.
 // Chatbot luôn 200 với mọi kết quả nghiệp vụ (giao diện rẽ theo `result`); chỉ đầu vào sai là 400 và một IP gọi quá nhiều là 429 (BR-AI-09).
 // Khách đăng nhập gọi `askAsCustomer` (#2, CHỈ CUSTOMER), chưa đăng nhập gọi `ask` (#1, token gửi kèm bị bỏ qua nên không cá nhân hóa).
 // Tri thức (#5–11) và hồ sơ gợi ý (#12–13) chỉ SUPER_MANAGER.
@@ -17,8 +17,10 @@ import type {
   ItemProfileQuery,
   ItemProfileRow,
   ItemType,
+  RecoStatsResponse,
   RecommendationQuery,
   RecommendationResponse,
+  RecordRecoEventsRequest,
   UpdateAiDocumentRequest,
   VaccinationSummary,
 } from '../types/ai';
@@ -61,4 +63,12 @@ export const aiApi = {
   /** #13 Ghi đè toàn bộ; mọi trường rỗng = xóa hồ sơ. 400 BR-AI-18 mục là dịch vụ khám / tiêm, thuốc, vaccine, sản phẩm kê đơn; 404 không có mục. */
   saveItemProfile: (itemType: ItemType, itemId: number, body: ItemProfile) =>
     put<ItemProfileRow>(`/api/ai/item-profiles/${itemType}/${itemId}`, body),
+
+  /** #15 CUSTOMER, thú của mình. Ghi lô 1–18 sự kiện phản hồi gợi ý; 204 không thân. */
+  recordRecoEvents: async (body: RecordRecoEventsRequest): Promise<void> => {
+    await apiClient.post('/api/me/ai/recommendations/events', body);
+  },
+
+  /** #16 SUPER_MANAGER. Chỉ đọc thống kê phản hồi gợi ý trong `days` ngày (1–365). */
+  getRecoStats: (days = 30) => get<RecoStatsResponse>('/api/ai/reco-stats', { days }),
 };

@@ -110,8 +110,8 @@ public class PublicCatalogService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<PublicProductResponse> listProducts(String q, Long categoryId, Long branchId, int page,
             int size) {
-        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
-                Sort.by("name", "id"));
+        // Thứ tự (có ảnh thật trước, rồi theo tên) đặt trong Specification bên dưới nên Pageable không mang Sort.
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE));
         Map<Long, String> activeCategories = categories.findAll((root, query, cb) -> cb.isTrue(root.get("active")))
                 .stream().collect(Collectors.toMap(ProductCategory::getId, ProductCategory::getName));
         Set<Long> stockedHere = null;
@@ -125,6 +125,15 @@ public class PublicCatalogService {
         }
         Set<Long> allowedProducts = stockedHere;
         Specification<Product> spec = (root, query, cb) -> {
+            if (query.getResultType() != Long.class) { // câu đếm không có ORDER BY
+                // Sản phẩm chưa có ảnh (NULL, rỗng hoặc icon nhóm `/imgs/*400x400.jpg`) xuống cuối trang kết quả.
+                // shortcut: nhận icon theo tên tệp, thay bằng cờ có ảnh khi catalog có cột riêng.
+                jakarta.persistence.criteria.Expression<String> image = root.get("imageUrl");
+                jakarta.persistence.criteria.Expression<Integer> noPhoto = cb.<Integer>selectCase()
+                        .when(cb.or(cb.isNull(image), cb.equal(image, ""), cb.like(image, "/imgs/%400x400.jpg")), 1)
+                        .otherwise(0);
+                query.orderBy(cb.asc(noPhoto), cb.asc(root.get("name")), cb.asc(root.get("id")));
+            }
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
             predicates.add(cb.isTrue(root.get("active")));
             predicates.add(cb.isFalse(root.get("prescription")));

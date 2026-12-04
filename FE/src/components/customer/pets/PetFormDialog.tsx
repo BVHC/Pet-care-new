@@ -3,24 +3,37 @@
  * BR-KH-02: tên, loài, giới tính bắt buộc, ngày sinh không ở tương lai; trùng tên + loài chỉ cảnh báo.
  * BR-KH-03: thú đã có bệnh án / mũi tiêm thì loài chỉ đọc.
  */
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Checkbox, Field, FormError, selectClass } from '@/components/admin/form-ui';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { fieldErrorsOf, plainMessage, toApiError } from '@/shared/api/api-error';
+import { useAccount } from '@/shared/stores/session.store';
 import {
   hasErrors,
   petErrors,
   todayVn,
   useAddMyPet,
   useAddPetForCustomer,
+  usePetAllergies,
+  useReplaceAllergies,
   useUpdatePet,
   type FieldErrors,
 } from '@/domains/pets/hooks/useCustomerPet';
 import { SEX_LABEL, SPECIES_LABEL } from '@/domains/pets/labels';
-import type { CreatePetRequest, PetResponse, PetWriteResult, Sex, Species, UpdatePetRequest } from '@/domains/pets/types';
+import {
+  normalizeAllergies,
+  type CreatePetRequest,
+  type PetAllergyInput,
+  type PetResponse,
+  type PetWriteResult,
+  type Sex,
+  type Species,
+  type UpdatePetRequest,
+} from '@/domains/pets/types';
+import { AllergyPicker } from './PetAllergies';
 
 type Props = {
   open: boolean;
@@ -104,13 +117,28 @@ export function PetFormDialog(props: Props) {
 function PetForm(props: Props) {
   const editing = props.mode === 'edit' ? props.pet : null;
   const forCustomer = props.mode === 'create' ? props.customerId : undefined;
+  const account = useAccount();
+  const canEditAllergies = editing != null && account?.role === 'CUSTOMER';
   const [draft, setDraft] = useState(() => draftOf(editing));
+  const [allergyDraft, setAllergyDraft] = useState<PetAllergyInput[] | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
   const addForCustomer = useAddPetForCustomer(forCustomer ?? 0);
   const addMine = useAddMyPet();
   const update = useUpdatePet(editing?.petId ?? 0);
-  const pending = addForCustomer.isPending || addMine.isPending || update.isPending;
+  const allergiesQuery = usePetAllergies(canEditAllergies ? editing.petId : null);
+  const replaceAllergies = useReplaceAllergies(editing?.petId ?? 0);
+  const baselineAllergies = useMemo(
+    () => (allergiesQuery.data ? normalizeAllergies(allergiesQuery.data) : null),
+    [allergiesQuery.data],
+  );
+  const currentAllergies = allergyDraft ?? baselineAllergies ?? [];
+  const allergiesReady = !canEditAllergies || baselineAllergies !== null;
+  const allergiesChanged =
+    canEditAllergies &&
+    baselineAllergies !== null &&
+    JSON.stringify(normalizeAllergies(currentAllergies)) !== JSON.stringify(baselineAllergies);
+  const pending = addForCustomer.isPending || addMine.isPending || update.isPending || replaceAllergies.isPending;
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
@@ -138,9 +166,32 @@ function PetForm(props: Props) {
     if (hasErrors(found)) return;
     const options = { onSuccess: saved, onError: failed };
     if (editing) {
+      if (!allergiesReady) return;
       const changes = changesOf(draftOf(editing), draft);
-      if (Object.keys(changes).length === 0) props.onOpenChange(false);
-      else update.mutate(changes, options);
+      const hasProfileChanges = Object.keys(changes).length > 0;
+      if (!hasProfileChanges && !allergiesChanged) {
+        props.onOpenChange(false);
+        return;
+      }
+      void (async () => {
+        try {
+          let result: PetWriteResult | null = null;
+          if (hasProfileChanges) {
+            result = await update.mutateAsync(changes);
+          }
+          if (canEditAllergies && allergiesChanged) {
+            await replaceAllergies.mutateAsync({ allergies: normalizeAllergies(currentAllergies) });
+          }
+          if (result) {
+            saved(result);
+          } else {
+            toast.success('Đã cập nhật dị ứng');
+            props.onOpenChange(false);
+          }
+        } catch (err) {
+          failed(err);
+        }
+      })();
     } else if (forCustomer != null) {
       addForCustomer.mutate(body, options);
     } else {
@@ -220,12 +271,18 @@ function PetForm(props: Props) {
           </Field>
         </div>
       </div>
+      {canEditAllergies && (
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium text-(--text-primary)">Dị ứng</p>
+          <AllergyPicker value={currentAllergies} onChange={setAllergyDraft} disabled={pending || !allergiesReady} />
+        </div>
+      )}
       <FormError message={formError} />
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={() => props.onOpenChange(false)}>
           Hủy
         </Button>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || !allergiesReady}>
           {pending ? 'Đang lưu…' : editing ? 'Lưu thay đổi' : 'Thêm thú cưng'}
         </Button>
       </div>

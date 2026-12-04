@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -17,11 +18,14 @@ import org.springframework.web.bind.annotation.RestController;
 import com.petcare.module.customer.dto.AddWeightRequest;
 import com.petcare.module.customer.dto.CreatePetRequest;
 import com.petcare.module.customer.dto.MarkDeceasedRequest;
+import com.petcare.module.customer.dto.PetAllergyResponse;
 import com.petcare.module.customer.dto.PetResponse;
 import com.petcare.module.customer.dto.PetWriteResultResponse;
 import com.petcare.module.customer.dto.TransferOwnerRequest;
+import com.petcare.module.customer.dto.UpdatePetAllergiesRequest;
 import com.petcare.module.customer.dto.UpdatePetRequest;
 import com.petcare.module.customer.dto.WeightRecordResponse;
+import com.petcare.module.customer.service.PetAllergyService;
 import com.petcare.module.customer.service.PetLifecycleService;
 import com.petcare.module.customer.service.PetService;
 import com.petcare.module.customer.service.PetWeightService;
@@ -34,10 +38,10 @@ import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import jakarta.validation.Valid;
 
 /**
- * Thú cưng và cân nặng của customer-v1 (UC24, UC25; BR-KH-02…08; docs/adr/0041): {@code /api/me/pets} (khách) và
- * {@code /api/pets/**} (khách là chủ hiện tại, hoặc nhân viên mọi chi nhánh — hồ sơ dùng chung toàn chuỗi). Thú của người
- * khác với khách là 404 cùng message với id không tồn tại; hồ sơ khách còn cờ chờ liên kết → 400 BR-TK-19. Bean
- * Validation của body chạy trước {@code @PreAuthorize} (docs/adr/0028).
+ * Thú cưng, cân nặng và dị ứng của customer-v1 (UC24, UC25; BR-KH-02…08, 15; docs/adr/0041, 0165):
+ * {@code /api/me/pets} (khách) và {@code /api/pets/**} (khách là chủ hiện tại, hoặc nhân viên mọi chi nhánh — hồ sơ
+ * dùng chung toàn chuỗi). Thú của người khác với khách là 404 cùng message với id không tồn tại; hồ sơ khách còn cờ chờ
+ * liên kết → 400 BR-TK-19. Bean Validation của body chạy trước {@code @PreAuthorize} (docs/adr/0028).
  */
 @RestController
 @RequestMapping("/api")
@@ -46,15 +50,19 @@ public class PetController {
     static final String OWNER_ONLY = "hasRole('CUSTOMER')";
     static final String OWNER_OR_CLINIC_STAFF = "hasAnyRole('CUSTOMER','RECEPTIONIST','VET','CARETAKER')";
     static final String OWNER_OR_FRONT_DESK = "hasAnyRole('CUSTOMER','RECEPTIONIST')";
+    static final String OWNER_OR_VET = "hasAnyRole('CUSTOMER','VET')";
 
     private final PetService petService;
     private final PetWeightService weightService;
     private final PetLifecycleService lifecycle;
+    private final PetAllergyService allergyService;
 
-    public PetController(PetService petService, PetWeightService weightService, PetLifecycleService lifecycle) {
+    public PetController(PetService petService, PetWeightService weightService, PetLifecycleService lifecycle,
+            PetAllergyService allergyService) {
         this.petService = petService;
         this.weightService = weightService;
         this.lifecycle = lifecycle;
+        this.allergyService = allergyService;
     }
 
     /** customer-v1 #13. Mảng thẳng trong {@code data}, theo mã thú tăng dần. */
@@ -206,5 +214,41 @@ public class PetController {
     public ApiResponse<WeightRecordResponse> addOwnerWeight(@PathVariable Long petId,
             @Valid @RequestBody AddWeightRequest request) {
         return ApiResponse.created(weightService.addOwnerWeight(petId, request), "Đã ghi cân nặng");
+    }
+
+    /** customer-v1 #22 (BR-KH-15). Mảng thẳng trong {@code data}, theo thứ tự enum {@code Allergen}. */
+    @Operation(operationId = "listPetAllergies", tags = "Pets",
+            summary = "Dị ứng của thú cưng",
+            description = "UC24 · BR-KH-15. Actor: A02, A06, A07, A08. Quyền: Chủ hiện tại; nhân viên mọi chi nhánh. "
+                + "Chuyển trạng thái: —.",
+            parameters = {
+                    @Parameter(name = "petId", in = ParameterIn.PATH, example = "88")})
+    @ApiErrorDoc(status = 400, description = "`BR-TK-19` hồ sơ còn chờ quyết định liên kết")
+    @ApiErrorDoc(status = 403)
+    @ApiErrorDoc(status = 404)
+    @GetMapping("/pets/{petId}/allergies")
+    @PreAuthorize(OWNER_OR_CLINIC_STAFF)
+    public ApiResponse<List<PetAllergyResponse>> listAllergies(@PathVariable Long petId) {
+        return ApiResponse.ok(allergyService.list(petId));
+    }
+
+    /** customer-v1 #23 (BR-KH-15, 05). Thay cả tập; thân sai (trùng, quá 10 mục) → 400 trước 403 (docs/adr/0028). */
+    @Operation(operationId = "replacePetAllergies", tags = "Pets",
+            summary = "Khai báo dị ứng của thú cưng",
+            description = "UC24 · BR-KH-15, 05. Actor: A02, A07. Quyền: Khách là chủ hiện tại · A07. Chuyển trạng "
+                + "thái: —. Thay cả danh sách: dị ứng bỏ đi bị xóa mềm; đổi ghi chú = xóa mềm dòng cũ rồi thêm dòng "
+                + "mới. Không audit.",
+            parameters = {
+                    @Parameter(name = "petId", in = ParameterIn.PATH, example = "88")})
+    @ApiErrorDoc(status = 400, description = "`VALIDATION_FAILED` trùng dị nguyên, quá 10 mục, ghi chú quá 200 ký tự · "
+            + "`MALFORMED_REQUEST` mã dị nguyên lạ · `BR-KH-05` thú đã mất · `BR-TK-19` hồ sơ còn chờ quyết định "
+            + "liên kết")
+    @ApiErrorDoc(status = 403)
+    @ApiErrorDoc(status = 404)
+    @PutMapping("/pets/{petId}/allergies")
+    @PreAuthorize(OWNER_OR_VET)
+    public ApiResponse<List<PetAllergyResponse>> replaceAllergies(@PathVariable Long petId,
+            @Valid @RequestBody UpdatePetAllergiesRequest request) {
+        return ApiResponse.ok(allergyService.replace(petId, request), "Đã cập nhật dị ứng");
     }
 }

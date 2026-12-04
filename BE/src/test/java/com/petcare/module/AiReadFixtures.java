@@ -51,10 +51,21 @@ public final class AiReadFixtures {
 
     public long pet(long customerId, String name, String species, LocalDate birthDate, LocalDate deceasedOn,
             String breed) {
-        return insert("pets", """
+        long id = insert("pets", """
                 INSERT INTO pets (customer_id, name, species, sex, breed, birth_date, deceased_on)
                 VALUES (?, ?, ?, 'MALE', ?, ?, ?) RETURNING id
                 """, customerId, name, species, breed, birthDate, deceasedOn);
+        // Chạy trước dòng xóa thú ở trên (cleanup đảo thứ tự), kể cả khi dị ứng được tạo qua HTTP (FK tắt ở replica).
+        cleanups.add(() -> jdbc.update("DELETE FROM pet_allergies WHERE pet_id = ?", id));
+        return id;
+    }
+
+    /** Dị ứng của thú (V69); {@code removed} đặt cả {@code removed_at} lẫn {@code removed_by} (CHECK ck_pet_allergies_removed). */
+    public long allergy(long petId, String allergen, long recordedBy, boolean removed) {
+        return insert("pet_allergies", """
+                INSERT INTO pet_allergies (pet_id, allergen, recorded_by, removed_at, removed_by)
+                VALUES (?, ?, ?, CASE WHEN ? THEN now() END, CASE WHEN ? THEN ?::bigint END) RETURNING id
+                """, petId, allergen, recordedBy, removed, removed, recordedBy);
     }
 
     /** Đặt giới tính ({@code MALE / FEMALE / UNKNOWN}) và triệt sản (null = chưa rõ) cho thú đã tạo bằng {@link #pet}. */
@@ -98,6 +109,34 @@ public final class AiReadFixtures {
                         CASE WHEN ? IN ('WAITING', 'CANCELLED') THEN NULL ELSE 999999 END, ?) RETURNING id
                 """, code("V"), customerId, petId, status, status,
                 completedAt == null ? null : java.sql.Timestamp.from(completedAt));
+    }
+
+    public long visitAt(long customerId, long petId, String serviceGroup, String status, Instant checkedInAt,
+            Instant completedAt) {
+        return insert("visits", """
+                INSERT INTO visits (code, branch_id, customer_id, pet_id, service_group, status, priority_class,
+                                    queue_sort_key, checked_in_by, checked_in_at, assignee_id, completed_at)
+                VALUES (?, 999999, ?, ?, ?, ?, 'WALK_IN', ?, 999999, ?,
+                        CASE WHEN ? IN ('WAITING', 'CANCELLED') THEN NULL ELSE 999999 END, ?) RETURNING id
+                """, code("V"), customerId, petId, serviceGroup, status,
+                java.sql.Timestamp.from(checkedInAt), java.sql.Timestamp.from(checkedInAt), status,
+                completedAt == null ? null : java.sql.Timestamp.from(completedAt));
+    }
+
+    public void medicalRecord(long visitId, LocalDate followUpDate, Instant lockedAt, Instant remindedAt,
+            Instant cancelledAt) {
+        replica(() -> {
+            jdbc.update("""
+                    INSERT INTO medical_records (visit_id, examination, follow_up_date, locked_at,
+                                                 follow_up_reminded_at, follow_up_cancelled_at, last_edited_by)
+                    VALUES (?, 'Khám tổng quát', ?, ?, ?, ?, 999999)
+                    """, visitId, followUpDate,
+                    lockedAt == null ? null : java.sql.Timestamp.from(lockedAt),
+                    remindedAt == null ? null : java.sql.Timestamp.from(remindedAt),
+                    cancelledAt == null ? null : java.sql.Timestamp.from(cancelledAt));
+            return null;
+        });
+        cleanups.add(() -> jdbc.update("DELETE FROM medical_records WHERE visit_id = ?", visitId));
     }
 
     // ---------------------------------------------------------------- sales
@@ -182,6 +221,13 @@ public final class AiReadFixtures {
                 RETURNING id
                 """, "AI-" + UUID.randomUUID().toString().substring(0, 20), "AI-test " + UUID.randomUUID(), type,
                 prescription, tracksExpiry, type, active);
+    }
+
+    public long vaccineType(String name, String species, boolean active) {
+        return insert("vaccine_types", """
+                INSERT INTO vaccine_types (name, species, is_active)
+                VALUES (?, ?, ?) RETURNING id
+                """, name + " " + UUID.randomUUID().toString().substring(0, 8), species, active);
     }
 
     public long protocol(String species, long vaccineTypeId, int dose, boolean active) {

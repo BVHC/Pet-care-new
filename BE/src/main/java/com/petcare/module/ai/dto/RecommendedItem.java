@@ -30,5 +30,8 @@ public record RecommendedItem(
         BigDecimal score,
 
         @Schema(description = "Sinh từ mẫu, không dùng LLM (BR-AI-22)", requiredMode = Schema.RequiredMode.REQUIRED)
-        List<String> reasons) {
+        List<String> reasons,
+
+        @Schema(description = "Mã lý do có cấu trúc (BR-AI-37)", requiredMode = Schema.RequiredMode.REQUIRED)
+        List<ReasonRef> reasonCodes) {
 }

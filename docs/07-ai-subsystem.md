@@ -13,11 +13,11 @@
 | Thành phần | Nội dung | Mục |
 |---|---|---|
 | Use case | UC90 hỏi đáp chatbot · UC91 hỏi chatbot về lịch của tôi (lịch hẹn sắp tới, lịch tiêm) · UC92 xem gợi ý · UC93 quản lý tri thức · UC94 khai báo hồ sơ gợi ý | §2 |
-| Tác vụ hệ thống | ST22 nạp lại chỉ mục tri thức · ST23 dọn nhật ký hỏi đáp | §3 |
-| Quy tắc | BR-AI-01…28; **v2 (đề xuất 13/11/2026, Hiến duyệt 18/11/2026): BR-AI-29…35, sửa BR-AI-01, 04, 13, 25** (§4.7, ADR-0134…0136) | §4, §4.7 |
+| Tác vụ hệ thống | ST22 nạp lại chỉ mục tri thức · ST23 dọn nhật ký hỏi đáp · ST25 dọn sự kiện gợi ý | §3 |
+| Quy tắc | BR-AI-01…28; **v2: BR-AI-29…39** (§4.4, §4.7, ADR-0134…0136, 0165…0168) | §4, §4.7 |
 | Máy trạng thái | #13 Tài liệu tri thức | §9 |
-| Model / bảng | `ai_documents`, `ai_chunks` (pgvector), `ai_chat_logs`, `ai_item_profiles` | §8 |
-| API | 13 endpoint, module `ai`; v2 đã thêm #14 nạp file (T89) | §10 |
+| Model / bảng | `ai_documents`, `ai_chunks` (pgvector), `ai_chat_logs`, `ai_item_profiles`, `ai_reco_events` | §8 |
+| API | 16 endpoint, module `ai` (#1–#16) | §10 |
 | Quyết định | LLM, embedding, kho vector, chi phí, ngoài phạm vi, định tuyến ý định cá nhân | §15 + ADR-0109 |
 
 **Bốn quyết định thiết kế quan trọng nhất:**
@@ -88,6 +88,7 @@ Quan hệ: UC90 «extend» UC39 Đặt lịch hẹn (nút "Đặt lịch khám" 
 |---|---|---|---|
 | ST22 | Nạp lại chỉ mục tri thức: chia đoạn, nhúng vector, ghi `ai_chunks`; đồng bộ tài liệu `CATALOG_PROTOCOL` với phác đồ tiêm | Sau khi UC93 xuất bản / sửa / nạp lại; khi khởi động nếu có tài liệu chưa nạp; định kỳ 60 phút [CFG] so mã băm phác đồ | Cùng khuôn ADR-0007. Không có bước "nạp lại bộ nhớ": truy hồi đọc thẳng CSDL |
 | ST23 | Xóa nhật ký hỏi đáp quá hạn lưu (BR-AI-24) | Hằng ngày | — |
+| ST25 | Xóa sự kiện gợi ý `ai_reco_events` quá hạn [CFG] `ai.reco.event_retention_days` (BR-AI-38) | Hằng ngày (04:10:43) | Xóa theo lô 500 dòng (tối đa 20 lô/lượt) |
 
 ---
 
@@ -134,12 +135,17 @@ Mã `BR-AI-<số>`. **[CFG]** là tham số cấu hình mới (danh sách ở §
 
 | Mã | Tên rule | Mô tả | UC | Xử lý khi vi phạm |
 |---|---|---|---|---|
-| BR-AI-18 | Phạm vi gợi ý | Ba nhóm: `GROOMING` (dịch vụ thẩm mỹ), `BOARDING` (loại chuồng lưu trú), `PRODUCT` (sản phẩm `GOODS` bán lẻ). **Không bao giờ gợi ý** sản phẩm `DRUG`, `VACCINE`, sản phẩm có cờ kê đơn (BR-SP-01), dịch vụ nhóm `MEDICAL`. Chỉ A02 cho thú của mình, thú còn sống. | UC92 | 404 / 400 như BR-AI-11. |
+| BR-AI-18 | Phạm vi gợi ý | Ba nhóm: `GROOMING` (dịch vụ thẩm mỹ), `BOARDING` (loại chuồng lưu trú), `PRODUCT` (sản phẩm `GOODS` bán lẻ). **Không bao giờ gợi ý** sản phẩm `DRUG`, `VACCINE`, sản phẩm có cờ kê đơn (BR-SP-01), dịch vụ nhóm `MEDICAL` trong `items[]`. Nhắc chăm sóc (`reminders[]`, BR-AI-39) tách riêng: không chấm điểm, chỉ nhắc lịch đã có trong hồ sơ / sinh nhật và dẫn tới `/booking`, không đề xuất thuốc hay liều. Chỉ A02 cho thú của mình, thú còn sống. | UC92 | 404 / 400 như BR-AI-11. |
 | BR-AI-19 | Điều kiện ứng viên | Dịch vụ: đang kinh doanh và đang bật ở ít nhất 1 chi nhánh `ACTIVE` (BR-CK-01). Sản phẩm: đang kinh doanh, không kê đơn, còn tồn khả dụng > 0 ở ít nhất 1 chi nhánh (BR-CK-03). Loại chuồng: đúng loài và `max_weight_kg` ≥ cân nặng thú nếu đã biết cân. | UC92 | Không đủ điều kiện thì không vào danh sách. |
 | BR-AI-20 | Hồ sơ gợi ý, thiếu dữ liệu | Thuộc tính loài / tuổi / cân nặng / giống / chu kỳ dùng lại của dịch vụ thẩm mỹ và sản phẩm nằm ở `ai_item_profiles` (UC94). Loại chuồng dùng `kennel_types` có sẵn. Mục **chưa có hồ sơ** hoặc hồ sơ rỗng: điểm phù hợp trung tính 0,3 và lý do "Phù hợp chung". Thú thiếu ngày sinh hoặc cân nặng: tiêu chí tương ứng **không đánh giá** (không loại, không phạt). Thú chưa có lịch sử: thành phần lịch sử bằng 0 (BR-AI-21). | UC92, UC94 | — |
-| BR-AI-21 | Công thức điểm | `score = 100 × (wA·A + wH·H + wP·P)`; mặc định wA = 0,5, wH = 0,3, wP = 0,2 **[CFG]**; A, H, P ∈ [0, 1] tính như §7.3. Mỗi nhóm lấy tối đa 6 mục **[CFG]**, sắp theo điểm giảm dần, trùng điểm thì `id` tăng dần. | UC92 | — |
+| BR-AI-21 | Công thức điểm | Dịch vụ và sản phẩm dưới ngưỡng `C`: `score = 100 × (wA·A + wH·H + wP·P)`; mặc định wA = 0,5, wH = 0,3, wP = 0,2 **[CFG]**; sản phẩm khi đủ đồng xuất hiện `C` (BR-AI-40): nhân ba trọng số kia với `(1 − wC)` và cộng `wC·C` (mặc định **0,4 / 0,24 / 0,16 / 0,2**). A, H, P, C ∈ [0, 1] tính như §7.3. Mỗi nhóm lấy tối đa 6 mục **[CFG]**, sắp theo điểm giảm dần, trùng điểm thì `id` tăng dần. | UC92 | — |
 | BR-AI-22 | Giải thích và hiển thị | Mỗi mục có `reasons[]` sinh từ mẫu theo thành phần đóng góp (không dùng LLM). Giá hiển thị theo BR-CK-02 ("Từ X đ"; loại chuồng giá theo đêm). | UC92 | — |
-| BR-AI-23 | Gợi ý theo dữ liệu hiện tại | Mỗi lần gọi tính từ dữ liệu thú hiện tại. Có thể cache 10 phút **[CFG]** theo khóa gồm `petId` + mã băm (loài, giống, ngày sinh, cân nặng, dấu vết lịch sử). Đổi loài, tuổi hoặc cân nặng làm khóa đổi nên gợi ý tính lại ngay. | UC92 | — |
+| BR-AI-23 | Gợi ý theo dữ liệu hiện tại | Mỗi lần gọi tính từ dữ liệu thú hiện tại. Có thể cache 10 phút **[CFG]** theo khóa gồm `petId` + mã băm (loài, giống, ngày sinh, cân nặng, dị ứng đang hiệu lực, dấu vết lịch sử). Đổi loài, tuổi, cân nặng hoặc dị ứng làm khóa đổi nên gợi ý tính lại ngay. | UC92 | — |
+| BR-AI-36 | Bộ lọc an toàn dị ứng và `safetyNotes` | Chỉ chạy trên nhóm `PRODUCT`, **trước** `RecoAttributes` (`c_max` tính trước lọc). Thú có ≥ 1 dị ứng: (1) `ingredientTags` giao tập dị ứng → ẩn `ALLERGEN_MATCH` (kể cả `edible = false`); (2) còn lại, nếu chưa có hồ sơ hoặc `(edible ≠ false && !ingredientsVerified)` → ẩn `INGREDIENTS_UNKNOWN`; (3) còn lại → giữ. Thú chưa khai dị ứng → `NO_ALLERGY_DECLARED` (giữ hết). `safetyNotes` chỉ trả về khi `group` là null hoặc `PRODUCT` (`GROOMING` / `BOARDING` trả `[]`). Không câu chữ / nhãn nào được khẳng định sản phẩm "an toàn". | UC92, UC94 | — |
+| BR-AI-37 | Phiên bản thuật toán, ảnh chụp trọng số và mã lý do | `RecommendationResponse` trả `algorithmVersion` (`reco-v2.0`) và `weights` (`wA, wH, wP, wC` sau chuẩn hóa; đổi trọng số [CFG] đổi khóa cache). Mỗi `RecommendedItem` trả kèm `reasonCodes[]` (`ReasonCode` + `params` từ dữ kiện gốc) dùng qua `RecoReasonGenerator` để dựng `reasons[]` giữ nguyên câu mẫu. | UC92 | — |
+| BR-AI-38 | Nhật ký phản hồi, ẩn theo thú và thống kê | Mỗi sự kiện phản hồi (`SHOWN`, `CLICKED`, `DISMISSED`, `ADDED_TO_CART`) gửi qua `#15` (lô ≤ 18, `ADDED_TO_CART` chỉ cho `PRODUCT`), `SHOWN` khử trùng lặp theo `(pet_id, item_type, item_id, ngày VN)`. `DISMISSED` ẩn mục đó cho riêng thú trong `ai.reco.dismiss_days` (90 ngày [CFG], đưa vào khóa cache, lọc sau `c_max`). `#16 GET /ai/reco-stats` (chỉ `SUPER_MANAGER`, `days` 1–365) tổng hợp số đếm và `ctr`, `dismissRate`, `addToCartRate` theo nhóm và phiên bản. ST25 xóa sự kiện quá `ai.reco.event_retention_days` (365 ngày [CFG]). | UC92, ST25 | 400 `BR-AI-38` khi `ADDED_TO_CART` gửi với `SERVICE` |
+| BR-AI-39 | Nhắc chăm sóc đúng thời điểm (`reminders[]`) | Tính **ngoài cache** mỗi lần gọi `#4` (rỗng khi truyền `group`). Thứ tự khẩn: `VACCINE_OVERDUE` (`HIGH`) → `FOLLOW_UP_DUE` (`MEDIUM`, bỏ qua khi `hasBookedMedical` hoặc đã có Visit `EXAM` mới hơn qua `I-14`) → `VACCINE_DUE_SOON` (`MEDIUM`) → `BIRTHDAY_SOON` (`LOW`, trong 14 ngày tới và `ageYears ≥ 1`). Không câu nào nêu thuốc, liều, chẩn đoán hoặc "an toàn". | UC92 | — |
+| BR-AI-40 | Đồng xuất hiện mua chung (`C` cho `PRODUCT`) | Chỉ chạy trên nhóm `PRODUCT` khi `ai.reco.weight_copurchase > 0`. Đọc cặp mua chung 90 ngày gần nhất trên đơn `PAID` qua `I-15` (khử trùng lặp theo đơn), chỉ giữ sản phẩm neo đã mua cùng loài hoặc chưa gắn loài. Nếu `sharedOrders ≥ ai.reco.copurchase_min_support` (3), chọn `c = max(sharedOrders / anchorOrders)` (hòa thì `sharedOrders` cao hơn, rồi `anchorId` nhỏ hơn), dùng trọng số `(1−wC)·(wA,wH,wP) + wC` (mặc định `0,4 / 0,24 / 0,16 / 0,2`) và thêm mã `CO_PURCHASE` (`"Khách mua {anchorName} thường mua thêm"`). Không sản phẩm nào đạt ngưỡng thì giữ `0,5 / 0,3 / 0,2` (`wC = null`). `wC`, `min_support` và `coStats` vào `trace()`. | UC92 | — |
 
 ### 4.5 Vận hành
 
@@ -162,9 +168,13 @@ Cần thêm vào `identity.api.ConfigKey` + migration seed ở T55 (BR-QT-13: c�
 | `ai.personal.appointments_limit` | 5 | 1–10 | BR-AI-27 |
 | `ai.index.catalog_sync_minutes` | 60 | 5–1440 | ST22 |
 | `ai.reco.weight_attr` / `weight_history` / `weight_popularity` | 0,5 / 0,3 / 0,2 | 0–1, tổng bằng 1 | BR-AI-21 |
+| `ai.reco.copurchase_min_support` | 3 | 1–50 | BR-AI-40 (V71, S6) |
+| `ai.reco.weight_copurchase` | 0,2 | 0–0,5 | BR-AI-40 (V71, S6) |
 | `ai.reco.max_per_group` | 6 | 1–12 | BR-AI-21 |
 | `ai.reco.cache_minutes` | 10 | 0–60 | BR-AI-23 |
 | `ai.reco.default_groom_interval_days` / `default_product_interval_days` | 30 / 45 | 7–365 | §7.3 |
+| `ai.reco.dismiss_days` | 90 | 1–365 | BR-AI-38 (V70, S4) |
+| `ai.reco.event_retention_days` | 365 | 30–730 | BR-AI-38, ST25 (V70, S4) |
 | `ai.reco.senior_age_years_dog` / `_cat` / `_other` | 7 / 10 / 7 | 5–15 | §7.3 (**giá trị tạm**, Q3) |
 | `ai.log.retention_days` | 30 | 1–180 | BR-AI-24 |
 | `ai.ingest.max_file_kb` | 2048 | 256–10240 | BR-AI-29 (v2, Hiến duyệt 18/11/2026; **đã cài 19/11/2026**, T89, V59, ADR-0147; đọc mỗi lần nạp nên đổi bằng `PUT /system-configs/ai.ingest.max_file_kb` có hiệu lực ngay, không khởi động lại) |
@@ -338,6 +348,7 @@ Hai lớp tách biệt: nguồn chính thống chưa phải là bác sĩ của d
 | Tín hiệu | Lấy từ | Qua interface (§11) |
 |---|---|---|
 | Loài, giống, ngày sinh, cân nặng mới nhất, thú đã mất | `pets`, `weight_records` | `PetQueryApi.findPetProfile` |
+| Dị ứng đang hiệu lực của thú | `pet_allergies` | `PetQueryApi.findAllergens` |
 | Dịch vụ đã dùng của thú, ngày dùng gần nhất | `visits` hoàn tất + dịch vụ của lượt | `VisitQueryApi.findLastServiceDates` |
 | Lần lưu trú của thú, loại chuồng | `boarding_bookings` | `BoardingQueryApi.findStaysOfPet` |
 | Sản phẩm khách đã mua, ngày mua gần nhất | `order_lines` của Order `PAID` | `OrderQueryApi.findLastPurchaseDates` |
@@ -370,13 +381,15 @@ Catalog hiện **không** có thuộc tính đối tượng cho dịch vụ th�
 | | Thú chưa từng dùng dịch vụ thẩm mỹ nào | 0 |
 | `PRODUCT` | Khách đã mua đúng sản phẩm này và `ngày kể từ lần cuối ≥ chu kỳ` (mặc định 45 ngày) | 1,0 ("đến lúc mua lại") |
 | | Đã mua, chưa đến chu kỳ | 0 |
-| | Chưa mua sản phẩm này, nhưng đã mua sản phẩm cùng danh mục | 0,4 |
+| | Chưa mua sản phẩm này, nhưng đã mua sản phẩm cùng danh mục (đơn mua có hồ sơ vắng, không gắn loài, hoặc cùng loài thú đang xét) | 0,4 |
 | | Khác | 0 |
 | `BOARDING` | Thú từng lưu trú đúng loại chuồng này | 1,0 |
 | | Từng lưu trú loại chuồng khác | 0,6 |
 | | Chưa từng lưu trú | 0 |
 
 **P — độ phổ biến ∈ [0, 1].** `P = c / c_max` trong cùng nhóm, `c` là số lượt dùng 90 ngày gần nhất; `c_max = 0` thì `P = 0`. Dịch vụ thẩm mỹ và lưu trú đếm theo **cặp (loài, nhóm tuổi) của thú đã dùng**. Sản phẩm bán lẻ đếm **toàn chuỗi** vì Order bán lẻ không gắn với thú (hạn chế đã biết, Q4).
+
+**C — đồng xuất hiện mua chung ∈ [0, 1] cho nhóm `PRODUCT` (S6, `BR-AI-40`, `ADR-0169`).** Với mỗi neo đã mua (cùng loài hoặc chưa gắn loài) và ứng viên `otherId ≠ anchorId` trên các đơn `PAID` trong 90 ngày gần nhất có `sharedOrders ≥ ai.reco.copurchase_min_support` (mặc định `3`), lấy `C = max(sharedOrders / anchorOrders)`. Khi có ít nhất một sản phẩm đạt `C` và `wC > 0` (`0,2`), công thức là `100 × ((1 − wC)·(wA·A + wH·H + wP·P) + wC·C)` (mặc định `0,4 / 0,24 / 0,16 / 0,2`); không đủ ngưỡng giữ `0,5 / 0,3 / 0,2`.
 
 **Ví dụ tính tay.** Mochi: chó poodle, 20 tuần, 3,2 kg.
 - "Tắm & vệ sinh chó nhỏ" có hồ sơ {DOG, tuổi ≥ 12 tuần, 1–8 kg, giống `poodle`, chu kỳ 30 ngày}: 4 tiêu chí đều khớp → A = 1,0; lần dùng cuối 40 ngày trước → H = 1,0; 18 / 30 lượt → P = 0,6. `score = 100 × (0,5·1 + 0,3·1 + 0,2·0,6) = 92,0`. Lý do: "Phù hợp chó nhỏ 1–8 kg", "Đã 40 ngày kể từ lần tắm gần nhất", "Nhiều chủ chó con chọn".
@@ -385,7 +398,7 @@ Catalog hiện **không** có thuộc tính đối tượng cho dịch vụ th�
 
 ### 7.4 Đổi dữ liệu thì đổi gợi ý
 
-Mochi lên 30 kg (hoặc đổi sang loài khác) → mục có hồ sơ khoảng cân nặng ≤ 8 kg bị loại, mục "chó lớn" xuất hiện, cache đổi khóa (BR-AI-23). Đây là tiêu chí nghiệm thu của T78.
+Mochi lên 30 kg (hoặc đổi sang loài khác) → mục có hồ sơ khoảng cân nặng ≤ 8 kg bị loại, mục "chó lớn" xuất hiện, cache đổi khóa (BR-AI-23). Khai báo hoặc bỏ dị ứng (BR-KH-15) cũng làm khóa cache đổi ngay (ADR-0165), ẩn hoặc hiện lại sản phẩm tương ứng. Đây là tiêu chí nghiệm thu của T78 và T95.
 
 ---
 
@@ -479,15 +492,40 @@ Quy ước như `04` / `05` §0 (cột chung `created_at`, `updated_at`; khóa n
 | min_weight_kg, max_weight_kg | NUMERIC(6,2) | ? | NULL = không giới hạn |
 | breed_keywords | VARCHAR(100)[] | ? | Từ khóa giống, viết thường không dấu; khớp bằng `f_unaccent` (V33) |
 | repeat_interval_days | SMALLINT | ?, CHECK > 0 | Chu kỳ dùng lại; NULL = mặc định [CFG] |
+| edible | BOOLEAN | ? | NULL = chưa biết; `false` = không phải đồ ăn (dầu gội, đồ chơi) (V69) |
+| ingredients_verified | BOOLEAN | NN, DEFAULT false | Đã xác minh thành phần (V69) |
+| ingredient_tags | VARCHAR(30)[] | NN, DEFAULT `'{}'` | Dị nguyên có trong sản phẩm; khớp CHECK 10 giá trị (V69) |
 | updated_by | BIGINT | ?, FK→accounts | |
 
 - `CHECK ((service_id IS NULL) <> (product_id IS NULL))`
 - `CHECK (min_age_weeks <= max_age_weeks)`, `CHECK (min_weight_kg <= max_weight_kg)`
+- `CHECK (ingredient_tags <@ ARRAY['CHICKEN','BEEF','PORK','FISH','LAMB','DAIRY','EGG','WHEAT','CORN','SOY']::varchar[])` (`ck_ai_item_profiles_ingredient_tags`, V69)
+- `CHECK (service_id IS NULL OR (edible IS NULL AND NOT ingredients_verified AND cardinality(ingredient_tags) = 0))` (`ck_ai_item_profiles_service_no_ingredients`, V69)
 - `UNIQUE (service_id) WHERE service_id IS NOT NULL`, `UNIQUE (product_id) WHERE product_id IS NOT NULL`
 - Dịch vụ nhóm `MEDICAL` và sản phẩm `DRUG` / `VACCINE` / kê đơn không được có hồ sơ (kiểm trong service, BR-AI-18).
 - Index: `(updated_by) WHERE updated_by IS NOT NULL`.
 
-**Ghi chú ERD cần đưa vào `05` §13 khi duyệt:** (1) vector dùng pgvector (`vector(768)`) nên **mọi môi trường** (docker-compose, Testcontainers, Postgres của dev) phải dùng ảnh có pgvector — ADR-0109 D3; (2) `ai_chat_logs` không có khóa ngoại tới tài khoản, có chủ ý (BR-AI-24).
+### `ai_reco_events` — LOG (V70, ADR-0167)
+
+| Cột | Kiểu | Ràng buộc | Ghi chú |
+|---|---|---|---|
+| id | BIGINT | PK | IDENTITY |
+| customer_id | BIGINT | NN, `CHECK (customer_id > 0)` | Không FK để giữ lịch sử khi xóa thú (`BR-KH-06`) |
+| pet_id | BIGINT | NN, `CHECK (pet_id > 0)` | Không FK |
+| reco_group | VARCHAR(30) | NN, CHECK | `GROOMING`, `BOARDING`, `PRODUCT`; khớp `item_type` (`PRODUCT` ↔ `PRODUCT`) |
+| item_type | VARCHAR(30) | NN, CHECK | `SERVICE`, `PRODUCT` |
+| item_id | BIGINT | NN, `CHECK (item_id > 0)` | |
+| event_type | VARCHAR(30) | NN, CHECK | `SHOWN`, `CLICKED`, `DISMISSED`, `ADDED_TO_CART` (`ADDED_TO_CART` chỉ cho `PRODUCT`) |
+| event_date | DATE | NN | Ngày giờ VN lúc ghi |
+| score | NUMERIC(5,1) | ?, `CHECK (0..100)` | |
+| reason_codes | JSONB | NN, DEFAULT `'[]'` | `CHECK (jsonb_typeof(reason_codes) = 'array')` |
+| algorithm_version | VARCHAR(30) | NN, CHECK non-blank | Ví dụ `reco-v2.0` |
+| weights | JSONB | NN, DEFAULT `'{}'` | `CHECK (jsonb_typeof(weights) = 'object')` |
+| created_at | TIMESTAMPTZ | NN, DEFAULT `now()` | |
+
+- Index: `ux_ai_reco_events_shown_daily (pet_id, item_type, item_id, event_date) WHERE event_type = 'SHOWN'`, `ix_ai_reco_events_pet_dismissed (pet_id, created_at) WHERE event_type = 'DISMISSED'`, `ix_ai_reco_events_created_at (created_at, id)`.
+
+**Ghi chú ERD cần đưa vào `05` §13 khi duyệt:** (1) vector dùng pgvector (`vector(768)`) nên **mọi môi trường** (docker-compose, Testcontainers, Postgres của dev) phải dùng ảnh có pgvector — ADR-0109 D3; (2) `ai_chat_logs` và `ai_reco_events` không có khóa ngoại tới tài khoản / thú cưng, có chủ ý (BR-AI-24, BR-AI-38).
 
 ---
 
@@ -536,6 +574,8 @@ Tài liệu `CATALOG_PROTOCOL` được ST22 tạo thẳng ở `PUBLISHED` (khô
 | 12 | `GET /ai/item-profiles` | UC94 | A04 | Mục + hồ sơ (nếu có); lọc `itemType`, `missingOnly` |
 | 13 | `PUT /ai/item-profiles/{itemType}/{itemId}` | UC94 | A04 | Lưu hồ sơ; gửi toàn trường rỗng = xóa thuộc tính |
 | 14 | `POST /ai/documents/import` | UC93 | A04 | **Đã cài T89 (13/11/2026 phần nạp, 19/11/2026 phần còn lại; ADR-0134, ADR-0147, BR-AI-29, BR-AI-30):** JSON `{fileName, contentBase64, topic, species, sourceNote?}` (base64, không multipart: hợp đồng chưa hỗ trợ multipart); 201 `{fileKind, documents[]}` các tài liệu `DRAFT` (một file có thể thành nhiều phần, mỗi phần có `externalId = FILE-<16 hex>-<n>`); 400 `BR-AI-29` (kiểu, cỡ theo [CFG] `ai.ingest.max_file_kb`, hết giờ trích 20 giây); 409 `CONCURRENCY_CONFLICT` kèm `BR-AI-30` khi file đã nạp (message nêu mã tài liệu đã có); 429 khi mọi luồng trích đang bận |
+| 15 | `POST /me/ai/recommendations/events` | UC92 | A02 | Ghi lô 1–18 sự kiện phản hồi gợi ý (`204`); khử trùng lặp `SHOWN` theo ngày VN (`BR-AI-38`, ADR-0167) |
+| 16 | `GET /ai/reco-stats` | UC92 | A04 | Chỉ đọc thống kê `SHOWN`/`CLICKED`/`DISMISSED`/`ADDED_TO_CART`, `ctr`, `dismissRate`, `addToCartRate` trong `days` (1–365) ngày (`BR-AI-38`, ADR-0167) |
 
 **v2 (đề xuất 13/11/2026, Hiến duyệt 18/11/2026):** #1, #2 thêm trường phản hồi tùy chọn `sourceType` (BR-AI-34); #5 lọc `topic` và #6 / #8 nhận thêm `SAFETY`, `LIFESTYLE`; `AiDocumentResponse` thêm `externalId`, `riskLevel` (nullable). Tương thích ngược; sinh lại từ `m_ai.py` khi cài. **Đã cài ở T93 (14/11/2026):** `externalId` (nullable) ở `AiDocumentSummary` (#5) và `AiDocument` (#6–#11, #14), tham số `fromArticle` (boolean) ở #5; `riskLevel`, `SAFETY` / `LIFESTYLE` **chưa** cài.
 
@@ -582,6 +622,9 @@ Module `ai` **chỉ đọc**, qua `*QueryApi`. Mọi interface dưới đây là
 | I-8 | `OrderQueryApi.findLastPurchaseDates(customerId, productIds)`, `sumSoldUnitsByProduct(since)` | BE-2 (sales) | ngày mua gần nhất; số bán 90 ngày toàn chuỗi | UC92 |
 | I-9 | Thêm hai bộ khớp `POST /api/public/ai/chat`, `POST /api/me/ai/chat` và một nhóm giới hạn vào `platform/security/RateLimitFilter` (+ `RateLimitProperties`, `app.rate-limit.*`) | BE-1 (platform) | giới hạn tần suất theo IP; ADR-0100 hiện chỉ khớp đường dẫn của identity | UC90, UC91 (BR-AI-09) |
 | I-10 | `AppointmentQueryApi.findUpcomingBookedOfCustomer(customerId, now, limit)` | BE-1 (appointment) | lịch `BOOKED` từ `now` trở đi, sắp theo thời gian: `appointmentId`, `code`, `petId`, `serviceId`, `branchId`, `slotDate`, `slotStart` | UC91 |
+| I-13 | `PetQueryApi.findAllergens(petId)` | BE-2 (customer) | `Set<Allergen>` đang hiệu lực (`removed_at IS NULL`); thú không dị ứng / không tồn tại → rỗng | UC92 (BR-AI-36) |
+| I-14 | `VisitQueryApi.findPendingFollowUpDate(petId, today)` | BE-1 (visit) | Ngày hẹn tái khám sớm nhất còn trong cửa sổ `[today, today + reminder.follow_up_days_before]`, bệnh án đã khóa, chưa hủy nhắc, chưa có Visit `EXAM` mới hơn | UC92 (BR-AI-39) |
+| I-15 | `OrderQueryApi.findCoPurchaseCounts(anchorProductIds, since)` | BE-2 (sales) | Danh sách `CoPurchaseStat(anchorProductId, otherProductId, sharedOrders, anchorOrders)` trên đơn `PAID` từ `since` (giờ VN), khử trùng lặp `(order_id, product_id)` | UC92 (BR-AI-40) |
 
 Không thêm trường vào `BookedSlot` (đổi constructor làm gãy các nơi đang dựng record). Tên dịch vụ, chi nhánh, thú tra bằng method sẵn có của `CatalogQueryApi`, `BranchQueryApi`, `PetQueryApi.findPets`.
 

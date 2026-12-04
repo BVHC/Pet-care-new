@@ -1,6 +1,7 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { DocumentsTab } from './ai/DocumentsTab';
 import { ProfilesTab } from './ai/ProfilesTab';
+import { RecoStatsTab } from './ai/RecoStatsTab';
 
 /** UC93, UC94 — tri thức cho chatbot và hồ sơ gợi ý (chỉ SUPER_MANAGER). Route không có `:tab` nên tab giữ trong state. */
 export function AdminAIPage() {
@@ -16,12 +17,16 @@ export function AdminAIPage() {
         <TabsList>
           <TabsTrigger value="documents">Tài liệu tri thức</TabsTrigger>
           <TabsTrigger value="profiles">Hồ sơ gợi ý</TabsTrigger>
+          <TabsTrigger value="stats">Thống kê gợi ý</TabsTrigger>
         </TabsList>
         <TabsContent value="documents" className="mt-4">
           <DocumentsTab />
         </TabsContent>
         <TabsContent value="profiles" className="mt-4">
           <ProfilesTab />
+        </TabsContent>
+        <TabsContent value="stats" className="mt-4">
+          <RecoStatsTab />
         </TabsContent>
       </Tabs>
     </div>

@@ -15,10 +15,12 @@ import type {
   CustomerWriteResult,
   HealthRecord,
   MarkDeceasedRequest,
+  PetAllergy,
   PetResponse,
   PetWriteResult,
   TransferOwnerRequest,
   UpdateCustomerRequest,
+  UpdatePetAllergiesRequest,
   UpdatePetRequest,
   WeightRecord,
 } from './types';
@@ -26,6 +28,7 @@ import type {
 const get = async <T>(url: string, params?: object): Promise<T> => (await apiClient.get(url, { params })).data.data;
 const post = async <T>(url: string, body?: object): Promise<T> => (await apiClient.post(url, body)).data.data;
 const patch = async <T>(url: string, body: object): Promise<T> => (await apiClient.patch(url, body)).data.data;
+const put = async <T>(url: string, body: object): Promise<T> => (await apiClient.put(url, body)).data.data;
 
 export const customerPetApi = {
   // Tra cứu (UC23) và hồ sơ khách tại quầy (UC22)
@@ -54,6 +57,11 @@ export const customerPetApi = {
   // Cân nặng (BR-KH-04): khách chỉ thêm được bản "chủ tự khai"
   listWeights: (petId: number) => get<WeightRecord[]>(`/api/pets/${petId}/weights`),
   addWeight: (petId: number, body: AddWeightRequest) => post<WeightRecord>(`/api/pets/${petId}/weights`, body),
+
+  // Dị ứng (BR-KH-15)
+  listAllergies: (petId: number) => get<PetAllergy[]>(`/api/pets/${petId}/allergies`),
+  replaceAllergies: (petId: number, body: UpdatePetAllergiesRequest) =>
+    put<PetAllergy[]>(`/api/pets/${petId}/allergies`, body),
 
   // Hồ sơ sức khỏe (UC25)
   getHealthRecord: (petId: number) => get<HealthRecord>(`/api/pets/${petId}/health-record`),

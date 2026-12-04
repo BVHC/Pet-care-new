@@ -36,6 +36,7 @@ import {
   isoOf,
   isReply,
   malformed,
+  nonCancelledVisitsOfPet,
   transition,
   updateVisitRow,
   visitNotFound,
@@ -839,6 +840,32 @@ registerHealthSource((petId) => {
     vaccinations: s.vaccinations.filter((d) => d.petId === petId).map((d) => vaccinationView(s, d)),
   };
 });
+
+/** I-14 (BR-AI-39, docs/adr/0168): ngày hẹn tái khám sớm nhất trong [today, today + daysBefore] chưa có Visit Khám mới hơn. */
+export function findPendingFollowUpDate(petId: number, today: string, daysBefore: number): string | null {
+  const s = load();
+  const maxDate = addDays(today, daysBefore);
+  const examServiceIds = new Set(catalogServices().filter((sv) => sv.medicalType === 'EXAM').map((sv) => sv.serviceId));
+  const examVisits = nonCancelledVisitsOfPet(petId).filter((v) =>
+    serviceIdsOfVisit(v.visitId).some((sid) => examServiceIds.has(sid)),
+  );
+  const candidates = completedVisitsOfPet(petId)
+    .map((v) => ({ visit: v, followUpDate: s.records.find((r) => r.visitId === v.visitId)?.followUpDate ?? null }))
+    .filter(
+      (c): c is { visit: VisitRow; followUpDate: string } =>
+        c.followUpDate != null && c.followUpDate >= today && c.followUpDate <= maxDate,
+    )
+    .sort((a, b) => a.followUpDate.localeCompare(b.followUpDate) || a.visit.visitId - b.visit.visitId);
+  for (const c of candidates) {
+    const hasNewerExam = examVisits.some(
+      (v) =>
+        v.checkedInAt > c.visit.checkedInAt ||
+        (v.checkedInAt === c.visit.checkedInAt && v.visitId > c.visit.visitId),
+    );
+    if (!hasNewerExam) return c.followUpDate;
+  }
+  return null;
+}
 
 export const visitClinicalRoutes: Record<string, MockHandler> = {
   'POST /api/visits/:visitId/complete': completeVisit,

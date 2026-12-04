@@ -16,7 +16,7 @@
 
 ## 1. Tổng quan: BE có bao nhiêu endpoint
 
-**230 / 232 endpoint đã có (99%; 5/11: thêm visit #21 và sales #11).** Còn thiếu 2, cùng ở care (#9–10, D025, chờ PO):
+**232 / 234 endpoint GĐ1 đã có (4/12: thêm customer #22, #23; 5/11: thêm visit #21 và sales #11).** Còn thiếu 2, cùng ở care (#9–10, D025, chờ PO):
 
 | Module (hợp đồng) | Có / tổng | Thiếu | Ai · task | FE đã chạy thật |
 |---|---|---|---|---|
@@ -26,7 +26,7 @@
 | care-v1 | 8 / 10 | #9–10 cài đặt nhận thông báo (D025, chờ PO) | BE-1 | thông báo: **P**; Care Task lễ tân: **L** |
 | branch-v1 | 21 / 21 | — | BE-2 | **P** (xem), ca thu ngân dùng giờ mở cửa: **L** |
 | catalog-v1 | 22 / 22 | — (24/11: thêm trường `galleryUrls` ảnh phụ, không thêm endpoint: mục 9) | BE-2 | **P**, seed-dev tạo qua đúng API này |
-| customer-v1 | 21 / 21 | — | BE-2 | dùng trong luồng khám: **L**; trang khách: **P** |
+| customer-v1 | 23 / 23 (4/12) | — (**#22 `GET` / #23 `PUT /pets/{petId}/allergies` (T95, ADR-0165, V69) đã cài thay BE-2 ngày 4/12, chờ BE-2 xác nhận; mock + IT `PetAllergyIT` xong, chưa chạy trên BE/DB demo vì chưa áp V69**) | BE-2 | dùng trong luồng khám: **L**; trang khách: **P**; dị ứng #22/#23: **M** (`PetAllergyIT` + Vitest) |
 | inventory-v1 | 17 / 17 | — | BE-2 | FEFO khi thu tiền: **L**; phiếu nhập / điều chỉnh qua UI: **S** |
 | sales-v1 | 21 / 21 | — (#11 có từ 05/11, ADR-0103; #9 hủy phiên trả thú có từ 30/10, T43) | BE-2 | Order, thu tiền, ca, đối soát: **L**; #11: BE có, FE có nút "Mua ngoài" từ 05/11 (mock + vitest; BE thật chỉ thăm dò route, chưa chạy luồng): **S** |
 | boarding-v1 | 22 / 22 | — (T42 29/10: #13–15, #19–22; T43 30/10: #16–18) | BE-2 · T42, T43 | chuồng, đặt chỗ, gia hạn, hủy: **L**; nhận / trả thú, nhật ký: BE có; đã chạy thật FE ↔ BE (1/11 đợt 1 chỉ đọc; 2/11 đợt 2 ca ghi: nhận, trả, thu, giao thú, nhật ký thường và bất thường, chiều 2/11); thú mất (Mochi) `end-deceased` đã chạy thật 3/11 (200; Order #17 `PENDING` 720.000 ₫, chưa thu) |

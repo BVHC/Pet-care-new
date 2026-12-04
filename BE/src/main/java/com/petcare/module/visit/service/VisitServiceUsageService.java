@@ -1,18 +1,24 @@
 package com.petcare.module.visit.service;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.petcare.module.catalog.api.CatalogQueryApi;
+import com.petcare.module.catalog.api.CatalogQueryApi.ServiceInfo;
+import com.petcare.module.catalog.api.MedicalType;
 import com.petcare.module.customer.api.PetQueryApi;
 import com.petcare.module.customer.api.Species;
 import com.petcare.module.identity.api.ConfigKey;
@@ -21,6 +27,8 @@ import com.petcare.module.sales.api.VisitOrderApi;
 import com.petcare.module.visit.api.VisitQueryApi.AgeGroup;
 import com.petcare.module.visit.repository.VisitUsageRepository;
 import com.petcare.module.visit.repository.VisitUsageRepository.CompletedVisit;
+import com.petcare.module.visit.repository.VisitUsageRepository.FollowUpCandidate;
+import com.petcare.module.visit.repository.VisitUsageRepository.NewerVisit;
 import com.petcare.platform.config.TimeConfig;
 
 /**
@@ -38,16 +46,52 @@ public class VisitServiceUsageService {
     private final VisitUsageRepository usage;
     private final PetQueryApi pets;
     private final VisitOrderApi visitOrders;
+    private final CatalogQueryApi catalog;
     private final SystemConfigApi config;
     private final Clock clock;
 
     public VisitServiceUsageService(VisitUsageRepository usage, PetQueryApi pets, VisitOrderApi visitOrders,
-            SystemConfigApi config, Clock clock) {
+            CatalogQueryApi catalog, SystemConfigApi config, Clock clock) {
         this.usage = usage;
         this.pets = pets;
         this.visitOrders = visitOrders;
+        this.catalog = catalog;
         this.config = config;
         this.clock = clock;
+    }
+
+    /** I-14 (BR-AI-39, docs/adr/0168): ngày hẹn tái khám sớm nhất còn chờ nhắc và chưa có Visit Khám mới hơn. */
+    public Optional<LocalDate> findPendingFollowUpDate(long petId, LocalDate today) {
+        DueDateWindow window = DueDateWindow.at(today, config.getInt(ConfigKey.REMINDER_FOLLOW_UP_DAYS_BEFORE));
+        List<FollowUpCandidate> candidates = usage.findDueFollowUpCandidates(petId, window.from(), window.to());
+        if (candidates.isEmpty()) {
+            return Optional.empty();
+        }
+        Instant earliestCheckedIn = candidates.stream()
+                .map(FollowUpCandidate::checkedInAt)
+                .min(Comparator.naturalOrder())
+                .orElseThrow();
+        List<NewerVisit> newer = usage.findNonCancelledVisitsAfter(petId, earliestCheckedIn);
+        Map<Long, List<Long>> servicesByVisit = serviceIdsOf(newer.stream().map(NewerVisit::visitId).toList());
+        Set<Long> allServiceIds = servicesByVisit.values().stream().flatMap(List::stream).collect(Collectors.toSet());
+        Set<Long> examServiceIds = allServiceIds.isEmpty() ? Set.of()
+                : catalog.findServices(allServiceIds).stream()
+                        .filter(s -> s.medicalType() == MedicalType.EXAM)
+                        .map(ServiceInfo::serviceId)
+                        .collect(Collectors.toSet());
+        List<NewerVisit> examVisits = newer.stream()
+                .filter(v -> servicesByVisit.getOrDefault(v.visitId(), List.of()).stream()
+                        .anyMatch(examServiceIds::contains))
+                .toList();
+        return candidates.stream()
+                .filter(c -> examVisits.stream().noneMatch(v -> isStrictlyNewer(v, c)))
+                .map(FollowUpCandidate::followUpDate)
+                .findFirst();
+    }
+
+    private static boolean isStrictlyNewer(NewerVisit newer, FollowUpCandidate candidate) {
+        return newer.checkedInAt().isAfter(candidate.checkedInAt())
+                || (newer.checkedInAt().equals(candidate.checkedInAt()) && newer.visitId() > candidate.visitId());
     }
 
     /** {@code serviceId → ngày hoàn tất gần nhất} (giờ Việt Nam) trong các Visit {@code COMPLETED} của thú. */

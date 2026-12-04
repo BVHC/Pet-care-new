@@ -8,11 +8,13 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
+import com.petcare.module.customer.api.Allergen;
 import com.petcare.module.customer.api.CustomerQueryApi;
 import com.petcare.module.customer.api.PetQueryApi;
 import com.petcare.module.customer.api.Species;
@@ -71,6 +73,11 @@ final class JdbcPetCustomerModule implements PetQueryApi, CustomerQueryApi {
     @Override
     public List<LivingPet> findLivingPetsOfCustomer(Long customerId) {
         throw new UnsupportedOperationException("findLivingPetsOfCustomer");
+    }
+
+    @Override
+    public Set<Allergen> findAllergens(Long petId) {
+        throw new UnsupportedOperationException("findAllergens");
     }
 
     @Override

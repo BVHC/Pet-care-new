@@ -1,6 +1,7 @@
 import axios, { type AxiosInstance, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ruleIdOf } from '../api-error';
+import { petAllergens } from './customer-pet.mock';
 import { MOCK_PASSWORD } from './identity.mock';
 import { installMockApi } from './mock-api';
 
@@ -269,5 +270,69 @@ describe('hồ sơ sức khỏe (UC25)', () => {
     expect(latest.addenda).toHaveLength(2);
     const other = await failure(client.get('/api/pets/4/health-record', await owner()));
     expect(other.data).toMatchObject({ errorCode: 'ACCESS_DENIED_SCOPE_MISMATCH', statusCode: 403 });
+  });
+});
+
+describe('#22/#23 dị ứng (BR-KH-15)', () => {
+  it('thứ tự lỗi như BE: trùng (VALIDATION_FAILED) đứng trước 403 lễ tân; 403 trước BR-TK-19; BR-TK-19 trước 404; 404 trước BR-KH-05', async () => {
+    const dup = await failure(client.put('/api/pets/1/allergies', { allergies: [{ allergen: 'CHICKEN' }, { allergen: 'CHICKEN' }] }, await desk()));
+    expect(dup.data).toMatchObject({ statusCode: 400, errorCode: 'VALIDATION_FAILED' });
+
+    expect((await failure(client.put('/api/pets/1/allergies', { allergies: [] }, await desk()))).status).toBe(403);
+    expect(ruleOf(await failure(client.put('/api/pets/4/allergies', { allergies: [] }, await as('khachmoi@petcare.vn'))))).toBe('BR-TK-19');
+    expect((await failure(client.put('/api/pets/4/allergies', { allergies: [] }, await owner()))).status).toBe(404);
+
+    await client.post('/api/pets/1/mark-deceased', { deceasedOn: '2026-10-10', confirmed: true }, await desk());
+    expect(ruleOf(await failure(client.put('/api/pets/1/allergies', { allergies: [{ allergen: 'CHICKEN' }] }, await owner())))).toBe('BR-KH-05');
+    expect((await client.get('/api/pets/1/allergies', await owner())).status).toBe(200);
+  });
+
+  it('mã lạ FEATHER → MALFORMED_REQUEST; 11 mục / ghi chú 201 ký tự → VALIDATION_FAILED', async () => {
+    expect((await failure(client.put('/api/pets/1/allergies', { allergies: [{ allergen: 'FEATHER' }] }, await owner()))).data).toMatchObject({
+      statusCode: 400,
+      errorCode: 'MALFORMED_REQUEST',
+    });
+    const eleven = ['CHICKEN', 'BEEF', 'PORK', 'FISH', 'LAMB', 'DAIRY', 'EGG', 'WHEAT', 'CORN', 'SOY', 'SOY'].map((allergen) => ({ allergen }));
+    expect((await failure(client.put('/api/pets/1/allergies', { allergies: eleven }, await owner()))).data).toMatchObject({
+      statusCode: 400,
+      errorCode: 'VALIDATION_FAILED',
+    });
+    expect((await failure(client.put('/api/pets/1/allergies', { allergies: [{ allergen: 'FISH', note: 'x'.repeat(201) }] }, await owner()))).data).toMatchObject({
+      statusCode: 400,
+      errorCode: 'VALIDATION_FAILED',
+    });
+    expect((await failure(client.put('/api/pets/1/allergies', { allergies: [null] }, await owner()))).data).toMatchObject({
+      statusCode: 400,
+      errorCode: 'VALIDATION_FAILED',
+    });
+  });
+
+  it('VET và chủ ghi được; lễ tân, chăm sóc 403; GET mở cho cả bốn vai trò', async () => {
+    expect((await client.put('/api/pets/1/allergies', { allergies: [{ allergen: 'CHICKEN' }] }, await owner())).status).toBe(200);
+    expect((await client.put('/api/pets/1/allergies', { allergies: [{ allergen: 'EGG' }] }, await vet())).status).toBe(200);
+    for (const email of ['reception@store1.vn', 'caretaker@store1.vn', 'admin@petcare.vn', 'chuoi@petcare.vn', 'manager@store1.vn']) {
+      expect((await failure(client.put('/api/pets/1/allergies', { allergies: [] }, await as(email)))).status).toBe(403);
+    }
+    for (const auth of [await owner(), await desk(), await vet(), await as('caretaker@store1.vn')]) {
+      expect((await client.get('/api/pets/1/allergies', auth)).status).toBe(200);
+    }
+    for (const email of ['admin@petcare.vn', 'chuoi@petcare.vn', 'manager@store1.vn']) {
+      expect((await failure(client.get('/api/pets/1/allergies', await as(email)))).status).toBe(403);
+    }
+  });
+
+  it('thay cả tập: dòng bỏ đi không còn trong GET và petAllergens; xóa thú bỏ luôn dị ứng', async () => {
+    await client.put('/api/pets/3/allergies', { allergies: [{ allergen: 'FISH' }, { allergen: 'CHICKEN', note: 'ngứa' }] }, await owner());
+    const first = (await client.get('/api/pets/3/allergies', await owner())).data.data;
+    expect(first.map((a: { allergen: string }) => a.allergen)).toEqual(['CHICKEN', 'FISH']);
+    expect(petAllergens(3)).toEqual(['CHICKEN', 'FISH']);
+
+    await client.put('/api/pets/3/allergies', { allergies: [{ allergen: 'FISH' }, { allergen: 'BEEF' }] }, await owner());
+    const second = (await client.get('/api/pets/3/allergies', await owner())).data.data;
+    expect(second.map((a: { allergen: string }) => a.allergen)).toEqual(['BEEF', 'FISH']);
+    expect(petAllergens(3)).toEqual(['BEEF', 'FISH']);
+
+    expect((await client.delete('/api/pets/3', await desk())).status).toBe(204);
+    expect(petAllergens(3)).toEqual([]);
   });
 });

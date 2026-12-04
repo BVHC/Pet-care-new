@@ -250,9 +250,9 @@ export function seedArticleDocuments(firstId: number, now: number): DocRow[] {
 
 /** Hồ sơ gợi ý mẫu, khóa `SERVICE:<id>` / `PRODUCT:<id>` (khớp danh mục mẫu của catalog.mock). Dịch vụ 3 (Tắm & sấy) cố ý chưa có hồ sơ để thử `missingOnly`. */
 export const SEED_PROFILES: Record<string, ItemProfile> = {
-  'SERVICE:4': { species: 'DOG', minAgeWeeks: 12, minWeightKg: 5, breedKeywords: ['poodle', 'phoc soc', 'shih tzu'], repeatIntervalDays: 45 },
-  'PRODUCT:1': { species: 'DOG', minAgeWeeks: 52, maxWeightKg: 10, breedKeywords: ['poodle', 'chihuahua'], repeatIntervalDays: 45 },
-  'PRODUCT:2': { species: 'CAT', minAgeWeeks: 8, breedKeywords: [], repeatIntervalDays: 14 },
+  'SERVICE:4': { species: 'DOG', minAgeWeeks: 12, minWeightKg: 5, breedKeywords: ['poodle', 'phoc soc', 'shih tzu'], repeatIntervalDays: 45, edible: null, ingredientsVerified: false, ingredientTags: [] },
+  'PRODUCT:1': { species: 'DOG', minAgeWeeks: 52, maxWeightKg: 10, breedKeywords: ['poodle', 'chihuahua'], repeatIntervalDays: 45, edible: true, ingredientsVerified: true, ingredientTags: ['CHICKEN'] },
+  'PRODUCT:2': { species: 'CAT', minAgeWeeks: 8, breedKeywords: [], repeatIntervalDays: 14, edible: true, ingredientsVerified: true, ingredientTags: [] },
 };
 
 /** Số lượt dùng 90 ngày gần nhất TOÀN CHUỖI theo nhóm (c của công thức P, 07 §7.3): mock đơn giản hóa, không tách theo (loài, nhóm tuổi). Khóa `<RecoGroup>:<id>`. */

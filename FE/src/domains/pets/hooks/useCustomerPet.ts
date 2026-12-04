@@ -16,6 +16,7 @@ import type {
   MarkDeceasedRequest,
   TransferOwnerRequest,
   UpdateCustomerRequest,
+  UpdatePetAllergiesRequest,
   UpdatePetRequest,
 } from '../types';
 
@@ -74,6 +75,14 @@ export const usePetWeights = (petId: number | null) =>
     ...retry,
   });
 
+export const usePetAllergies = (petId: number | null) =>
+  useQuery({
+    queryKey: QUERY_KEYS.pets.allergies(petId ?? 0),
+    queryFn: () => customerPetApi.listAllergies(petId!),
+    enabled: petId != null,
+    ...retry,
+  });
+
 export const useHealthRecord = (petId: number | null) =>
   useQuery({
     queryKey: QUERY_KEYS.pets.health(petId ?? 0),
@@ -117,6 +126,12 @@ export const useTransferOwner = (petId: number) =>
 
 export const useAddWeight = (petId: number) =>
   usePetMutation((body: AddWeightRequest) => customerPetApi.addWeight(petId, body), INVALIDATE.addWeight);
+
+export const useReplaceAllergies = (petId: number) =>
+  usePetMutation(
+    (body: UpdatePetAllergiesRequest) => customerPetApi.replaceAllergies(petId, body),
+    INVALIDATE.replaceAllergies,
+  );
 
 // Tài khoản của hồ sơ khách tại quầy (UC22, identity-v1 #25–27). Lễ tân đã đối chiếu CCCD tại quầy (BR-TK-16, A6).
 

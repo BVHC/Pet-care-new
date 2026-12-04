@@ -142,4 +142,13 @@ describe('tra cứu và hồ sơ khách tại quầy', () => {
     await user.click(within(profile).getByRole('button', { name: 'Xóa' }));
     await waitFor(() => expect(within(profile).getByText('Khách chưa có thú cưng nào.')).toBeInTheDocument());
   });
+
+  it('lễ tân sửa thú: không có ô dị ứng', async () => {
+    const user = renderDesk();
+    const profile = await openProfile(user, 'Lê Thị Hoa', 'chưa có email');
+    await user.click(await within(profile).findByRole('button', { name: /^Sửa$/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa thông tin Miu' });
+    expect(within(dialog).queryByRole('button', { name: 'Gà' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/Dị ứng/)).not.toBeInTheDocument();
+  });
 });

@@ -6,6 +6,7 @@ import { Input } from '../../../components/ui/input';
 import { StatusBadge } from '../../../components/ui/modal-templates';
 import { Checkbox, NoticeBar, selectClass, type Notice } from '../../../components/admin/form-ui';
 import { Pager } from '../../../components/admin/Pager';
+import { ALLERGEN_LABEL } from '../../../domains/pets/types';
 import { cn } from '../../../lib/utils';
 import { plainMessage, toApiError } from '../../../shared/api/api-error';
 import { useDebounce } from '../../../shared/hooks/useDebounce';
@@ -27,6 +28,9 @@ function summaryOf(p: ItemProfile): string {
     range(p.minWeightKg, p.maxWeightKg, ' kg'),
     p.breedKeywords.length > 0 && p.breedKeywords.join(', '),
     p.repeatIntervalDays != null && `dùng lại sau ${p.repeatIntervalDays} ngày`,
+    p.edible === false ? 'Không phải đồ ăn' : p.edible === true ? 'Đồ ăn' : null,
+    p.ingredientsVerified ? 'Đã xác minh thành phần' : null,
+    p.ingredientTags && p.ingredientTags.length > 0 ? `Có: ${p.ingredientTags.map((a) => ALLERGEN_LABEL[a]).join(', ')}` : null,
   ]
     .filter(Boolean)
     .join(' · ');

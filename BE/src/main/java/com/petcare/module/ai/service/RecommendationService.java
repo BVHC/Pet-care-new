@@ -10,12 +10,14 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -24,10 +26,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.petcare.module.ai.dto.CareReminder;
 import com.petcare.module.ai.dto.ItemType;
+import com.petcare.module.ai.dto.ReasonRef;
 import com.petcare.module.ai.dto.RecoGroup;
+import com.petcare.module.ai.dto.RecoWeightsSnapshot;
 import com.petcare.module.ai.dto.RecommendationResponse;
 import com.petcare.module.ai.dto.RecommendedItem;
+import com.petcare.module.ai.dto.SafetyNote;
 import com.petcare.module.ai.entity.AiItemProfile;
 import com.petcare.module.ai.entity.ProfileCriteria;
 import com.petcare.module.ai.repository.AiItemProfileRepository;
@@ -46,6 +52,7 @@ import com.petcare.module.catalog.api.CatalogQueryApi.Recommendable;
 import com.petcare.module.catalog.api.CatalogQueryApi.ServiceInfo;
 import com.petcare.module.catalog.api.ProductType;
 import com.petcare.module.catalog.api.ServiceGroup;
+import com.petcare.module.customer.api.Allergen;
 import com.petcare.module.customer.api.CustomerQueryApi;
 import com.petcare.module.customer.api.PetQueryApi;
 import com.petcare.module.customer.api.PetQueryApi.PetProfile;
@@ -54,6 +61,7 @@ import com.petcare.module.identity.api.ConfigKey;
 import com.petcare.module.identity.api.SystemConfigApi;
 import com.petcare.module.inventory.api.StockQueryApi;
 import com.petcare.module.sales.api.OrderQueryApi;
+import com.petcare.module.sales.api.OrderQueryApi.CoPurchaseStat;
 import com.petcare.module.visit.api.VisitQueryApi;
 import com.petcare.module.visit.api.VisitQueryApi.AgeGroup;
 import com.petcare.platform.exception.BusinessRuleViolationException;
@@ -70,6 +78,8 @@ import com.petcare.platform.exception.ResourceNotFoundException;
  */
 @Service
 public class RecommendationService {
+
+    public static final String ALGORITHM_VERSION = "reco-v2.0";
 
     private static final int POPULARITY_DAYS = 90;
     private static final MathContext MC = MathContext.DECIMAL64;
@@ -91,14 +101,16 @@ public class RecommendationService {
     private final BoardingQueryApi boarding;
     private final OrderQueryApi orders;
     private final AiItemProfileRepository profiles;
+    private final RecoEventService recoEvents;
+    private final CareReminderService careReminders;
     private final SystemConfigApi config;
     private final Clock clock;
     private final RecommendationCache cache;
 
     public RecommendationService(PetQueryApi pets, CustomerQueryApi customers, CatalogQueryApi catalog,
             BranchQueryApi branches, StockQueryApi stock, VisitQueryApi visits, BoardingQueryApi boarding,
-            OrderQueryApi orders, AiItemProfileRepository profiles, SystemConfigApi config, Clock clock,
-            RecommendationCache cache) {
+            OrderQueryApi orders, AiItemProfileRepository profiles, RecoEventService recoEvents,
+            CareReminderService careReminders, SystemConfigApi config, Clock clock, RecommendationCache cache) {
         this.pets = pets;
         this.customers = customers;
         this.catalog = catalog;
@@ -108,6 +120,8 @@ public class RecommendationService {
         this.boarding = boarding;
         this.orders = orders;
         this.profiles = profiles;
+        this.recoEvents = recoEvents;
+        this.careReminders = careReminders;
         this.config = config;
         this.clock = clock;
         this.cache = cache;
@@ -133,17 +147,34 @@ public class RecommendationService {
         Map<Long, LocalDate> lastServices = visits.findLastServiceDates(petId);
         List<StayOfPet> stays = boarding.findStaysOfPet(petId);
         Map<Long, LocalDate> purchases = goodsIds.isEmpty() ? Map.of() : orders.findLastPurchaseDates(customerId, goodsIds);
+        Set<Allergen> allergens = pets.findAllergens(petId);
+        Set<String> dismissed = recoEvents.findDismissedItems(petId, now);
 
+        RecoWeights weights = RecoWeights.normalized(config.getDecimal(ConfigKey.AI_RECO_WEIGHT_ATTR),
+                config.getDecimal(ConfigKey.AI_RECO_WEIGHT_HISTORY), config.getDecimal(ConfigKey.AI_RECO_WEIGHT_POPULARITY));
+        BigDecimal wC = config.getDecimal(ConfigKey.AI_RECO_WEIGHT_COPURCHASE);
+        int minSupport = config.getInt(ConfigKey.AI_RECO_COPURCHASE_MIN_SUPPORT);
+        List<CoPurchaseStat> coStats = (!purchases.isEmpty() && wC.signum() > 0)
+                ? orders.findCoPurchaseCounts(purchases.keySet(), today.minusDays(POPULARITY_DAYS))
+                : List.of();
         int cacheMinutes = config.getInt(ConfigKey.AI_RECO_CACHE_MINUTES);
-        String key = petId + ":" + Sha256.hex(trace(pet, lastServices, stays, purchases));
+        String key = petId + ":" + Sha256.hex(trace(pet, allergens, dismissed, weights.snapshot(), wC, minSupport,
+                lastServices, stays, purchases, coStats));
         Ranked ranked = cacheMinutes > 0 ? cache.get(key, now).orElse(null) : null;
         if (ranked == null) {
-            ranked = rank(pet, today, now, grooming, kennels, goods, lastServices, stays, purchases);
+            ranked = rank(pet, allergens, dismissed, weights, wC, minSupport, today, now, grooming, kennels, goods,
+                    lastServices, stays, purchases, coStats);
             if (cacheMinutes > 0) {
                 cache.put(key, ranked, now, now.plus(cacheMinutes, ChronoUnit.MINUTES));
             }
         }
-        return respond(petId, ranked, group, limit == null ? config.getInt(ConfigKey.AI_RECO_MAX_PER_GROUP) : limit);
+        // Nhắc chăm sóc phụ thuộc ngày hôm nay và lịch hẹn mới nhất nên luôn tính ngoài bộ nhớ đệm (BR-AI-39).
+        List<CareReminder> reminders = group == null ? careReminders.remindersFor(petId, pet, today) : List.of();
+        RecoWeightsSnapshot shownWeights = (group == null || group == RecoGroup.PRODUCT)
+                ? ranked.weights()
+                : weights.snapshot();
+        return respond(petId, ranked, shownWeights, group,
+                limit == null ? config.getInt(ConfigKey.AI_RECO_MAX_PER_GROUP) : limit, reminders);
     }
 
     // ---------------------------------------------------------------- quyền
@@ -162,29 +193,36 @@ public class RecommendationService {
     // ---------------------------------------------------------------- khóa cache
 
     /**
-     * Dấu vết của mọi thứ làm gợi ý đổi theo thú và khách: đặc điểm thú (BR-AI-23) cùng lịch sử dùng dịch vụ, lưu trú và mua
-     * hàng. Thiếu một trong số này thì lượt khám hoặc đơn mới vẫn nhận gợi ý cũ tới hết hạn.
+     * Dấu vết của mọi thứ làm gợi ý đổi theo thú và khách: đặc điểm thú (BR-AI-23), trọng số (BR-AI-37) cùng lịch sử dùng dịch
+     * vụ, lưu trú và mua hàng. Thiếu một trong số này thì lượt khám, đơn mới hoặc đổi trọng số vẫn nhận gợi ý cũ tới hết hạn.
      */
-    private static String trace(PetProfile pet, Map<Long, LocalDate> lastServices, List<StayOfPet> stays,
-            Map<Long, LocalDate> purchases) {
+    private static String trace(PetProfile pet, Set<Allergen> allergens, Set<String> dismissed,
+            RecoWeightsSnapshot weights, BigDecimal wC, int minSupport, Map<Long, LocalDate> lastServices,
+            List<StayOfPet> stays, Map<Long, LocalDate> purchases, List<CoPurchaseStat> coStats) {
         String weight = pet.currentWeightKg() == null ? "" : pet.currentWeightKg().stripTrailingZeros().toPlainString();
         String stayTrace = stays.stream().map(s -> s.bookingId() + "/" + s.kennelTypeId() + "/" + s.status() + "/"
                 + s.checkInDate() + "/" + s.checkOutDate()).sorted().collect(Collectors.joining(","));
-        return String.join("|", String.valueOf(pet.species()), String.valueOf(pet.breed()), String.valueOf(pet.birthDate()),
-                weight, new TreeMap<>(lastServices).toString(), stayTrace, new TreeMap<>(purchases).toString());
+        String coTrace = coStats.stream()
+                .map(s -> s.anchorProductId() + ">" + s.otherProductId() + ":" + s.sharedOrders() + "/" + s.anchorOrders())
+                .sorted().collect(Collectors.joining(","));
+        return String.join("|", ALGORITHM_VERSION, String.valueOf(pet.species()), String.valueOf(pet.breed()),
+                String.valueOf(pet.birthDate()), weight,
+                weights.wA() + "/" + weights.wH() + "/" + weights.wP() + "/" + wC.stripTrailingZeros().toPlainString()
+                        + "/" + minSupport,
+                new TreeSet<>(allergens).toString(), new TreeSet<>(dismissed).toString(),
+                new TreeMap<>(lastServices).toString(), stayTrace, new TreeMap<>(purchases).toString(), coTrace);
     }
 
     // ---------------------------------------------------------------- xếp hạng
 
-    private Ranked rank(PetProfile pet, LocalDate today, Instant now, List<ServiceInfo> grooming,
+    private Ranked rank(PetProfile pet, Set<Allergen> allergens, Set<String> dismissed, RecoWeights weights,
+            BigDecimal wC, int minSupport, LocalDate today, Instant now, List<ServiceInfo> grooming,
             List<KennelTypeInfo> kennels, List<ProductInfo> goods, Map<Long, LocalDate> lastServices,
-            List<StayOfPet> stays, Map<Long, LocalDate> purchases) {
+            List<StayOfPet> stays, Map<Long, LocalDate> purchases, List<CoPurchaseStat> coStats) {
         Species species = pet.species();
         AgeGroup ageGroup = AgeGroup.of(pet.birthDate(), today, seniorAgeYears(species));
         PetFacts facts = new PetFacts(species, pet.breed(),
                 pet.birthDate() == null ? null : ChronoUnit.WEEKS.between(pet.birthDate(), today), pet.currentWeightKg());
-        RecoWeights weights = RecoWeights.normalized(config.getDecimal(ConfigKey.AI_RECO_WEIGHT_ATTR),
-                config.getDecimal(ConfigKey.AI_RECO_WEIGHT_HISTORY), config.getDecimal(ConfigKey.AI_RECO_WEIGHT_POPULARITY));
 
         // BR-AI-19: ứng viên.
         Set<Long> enabled = branches.findServiceIdsEnabledAnywhere();
@@ -205,9 +243,13 @@ public class RecommendationService {
         Map<Long, ProfileCriteria> serviceProfiles = groomCandidates.isEmpty() ? Map.of()
                 : criteriaOf(profiles.findByServiceIdIn(groomCandidates.stream().map(ServiceInfo::serviceId).toList()),
                         AiItemProfile::getServiceId);
-        Map<Long, ProfileCriteria> productProfiles = productCandidates.isEmpty() ? Map.of()
-                : criteriaOf(profiles.findByProductIdIn(productCandidates.stream().map(ProductInfo::productId).toList()),
-                        AiItemProfile::getProductId);
+        Set<Long> productProfileIds = Stream.concat(productCandidates.stream().map(ProductInfo::productId),
+                purchases.keySet().stream()).collect(Collectors.toSet());
+        Map<Long, ProfileCriteria> productProfiles = productProfileIds.isEmpty() ? Map.of()
+                : criteriaOf(profiles.findByProductIdIn(productProfileIds), AiItemProfile::getProductId);
+        RecoSafetyFilter.Result safety = RecoSafetyFilter.apply(allergens,
+                productCandidates.stream().map(ProductInfo::productId).toList(), productProfiles);
+        Set<Long> keptProducts = Set.copyOf(safety.kept());
 
         // P: cùng cohort (loài, nhóm tuổi) trong 90 ngày; sản phẩm toàn chuỗi (A4).
         LocalDate since = today.minusDays(POPULARITY_DAYS);
@@ -217,17 +259,25 @@ public class RecommendationService {
 
         String cohort = cohortWords(species, ageGroup);
         Map<RecoGroup, List<RecommendedItem>> byGroup = new EnumMap<>(RecoGroup.class);
-        byGroup.put(RecoGroup.GROOMING, rankGrooming(groomCandidates, serviceProfiles, facts, weights, today, lastServices,
-                groomCounts, display, cohort));
-        byGroup.put(RecoGroup.BOARDING, rankBoarding(kennelCandidates, facts, weights, stays, stayCounts, display, cohort));
-        byGroup.put(RecoGroup.PRODUCT, rankProducts(productCandidates, productProfiles, facts, weights, today, purchases,
-                soldUnits, display));
-        return new Ranked(now, byGroup);
+        byGroup.put(RecoGroup.GROOMING, rankGrooming(groomCandidates, dismissed, serviceProfiles, facts, weights, today,
+                lastServices, groomCounts, display, cohort));
+        byGroup.put(RecoGroup.BOARDING, rankBoarding(kennelCandidates, dismissed, facts, weights, stays, stayCounts,
+                display, cohort));
+        ProductRankResult productRank = rankProducts(productCandidates, keptProducts, dismissed, productProfiles, facts,
+                weights, wC, minSupport, today, goods, purchases, coStats, soldUnits, display);
+        byGroup.put(RecoGroup.PRODUCT, productRank.items());
+        RecoWeightsSnapshot snapshot = productRank.usedCoPurchase()
+                ? weights.snapshotWithCoPurchase(wC)
+                : weights.snapshot();
+        return new Ranked(now, snapshot, byGroup, safety.notes());
     }
 
-    private List<RecommendedItem> rankGrooming(List<ServiceInfo> candidates, Map<Long, ProfileCriteria> profileOf,
-            PetFacts facts, RecoWeights weights, LocalDate today, Map<Long, LocalDate> lastServices,
-            Map<Long, Long> counts, RecommendDisplay display, String cohort) {
+    private record ProductRankResult(List<RecommendedItem> items, boolean usedCoPurchase) {
+    }
+
+    private List<RecommendedItem> rankGrooming(List<ServiceInfo> candidates, Set<String> dismissed,
+            Map<Long, ProfileCriteria> profileOf, PetFacts facts, RecoWeights weights, LocalDate today,
+            Map<Long, LocalDate> lastServices, Map<Long, Long> counts, RecommendDisplay display, String cohort) {
         // "Từng dùng dịch vụ thẩm mỹ khác": lịch sử có cả khám, tiêm nên phải phân loại theo nhóm của dịch vụ.
         boolean usedAnyGrooming = !lastServices.isEmpty() && catalog.findServices(lastServices.keySet()).stream()
                 .anyMatch(s -> s.group() == ServiceGroup.GROOMING);
@@ -235,12 +285,15 @@ public class RecommendationService {
         int defaultInterval = config.getInt(ConfigKey.AI_RECO_DEFAULT_GROOM_INTERVAL_DAYS);
         List<RecommendedItem> items = new ArrayList<>();
         for (ServiceInfo s : candidates) {
+            if (dismissed.contains("SERVICE:" + s.serviceId())) {
+                continue;
+            }
             ProfileCriteria criteria = profileOf.get(s.serviceId());
             Optional<Match> match = RecoAttributes.evaluate(criteria, facts);
             if (match.isEmpty()) {
                 continue;
             }
-            List<String> reasons = new ArrayList<>(match.get().reasons());
+            List<ReasonRef> reasonCodes = new ArrayList<>(match.get().reasonCodes());
             BigDecimal h = BigDecimal.ZERO;
             LocalDate last = lastServices.get(s.serviceId());
             if (last != null) {
@@ -248,73 +301,99 @@ public class RecommendationService {
                 int interval = interval(criteria, defaultInterval);
                 if (days >= interval) {
                     h = DUE;
-                    reasons.add("Đã " + days + " ngày kể từ lần dùng gần nhất");
+                    reasonCodes.add(RecoReasonGenerator.serviceDue(days));
                 } else {
                     h = NOT_DUE_FACTOR.multiply(BigDecimal.valueOf(days)).divide(BigDecimal.valueOf(interval), MC);
-                    reasons.add("Đã dùng cách đây " + days + " ngày");
+                    reasonCodes.add(RecoReasonGenerator.serviceRecent(days));
                 }
             } else if (usedAnyGrooming) {
                 h = USED_OTHER_GROOMING;
-                reasons.add("Bé từng dùng dịch vụ thẩm mỹ khác");
+                reasonCodes.add(RecoReasonGenerator.usedOtherGrooming());
             }
             BigDecimal p = popularity(counts.getOrDefault(s.serviceId(), 0L), max);
             if (p.signum() > 0) {
-                reasons.add("Nhiều chủ " + cohort + " chọn");
+                reasonCodes.add(RecoReasonGenerator.cohortPopular(cohort));
             }
-            items.add(new RecommendedItem(RecoGroup.GROOMING, ItemType.SERVICE, s.serviceId(), s.name(), s.price(),
+            items.add(item(RecoGroup.GROOMING, ItemType.SERVICE, s.serviceId(), s.name(), s.price(),
                     display.priceFromServiceIds().contains(s.serviceId()), null, null,
-                    weights.score(match.get().a(), h, p), List.copyOf(reasons)));
+                    weights.score(match.get().a(), h, p), reasonCodes));
         }
         return sorted(items);
     }
 
-    private List<RecommendedItem> rankBoarding(List<KennelTypeInfo> candidates, PetFacts facts, RecoWeights weights,
-            List<StayOfPet> stays, Map<Long, Long> counts, RecommendDisplay display, String cohort) {
+    private List<RecommendedItem> rankBoarding(List<KennelTypeInfo> candidates, Set<String> dismissed, PetFacts facts,
+            RecoWeights weights, List<StayOfPet> stays, Map<Long, Long> counts, RecommendDisplay display, String cohort) {
         List<StayOfPet> real = stays.stream().filter(s -> REAL_STAYS.contains(s.status())).toList();
         long max = candidates.stream().mapToLong(k -> counts.getOrDefault(k.serviceId(), 0L)).max().orElse(0);
         List<RecommendedItem> items = new ArrayList<>();
         for (KennelTypeInfo k : candidates) {
+            if (dismissed.contains("SERVICE:" + k.serviceId())) {
+                continue;
+            }
             // Loài và cân nặng tối đa đã được BR-AI-19 kiểm khi chọn ứng viên: mọi tiêu chí đánh giá được đều khớp, A = 1.
-            List<String> reasons = new ArrayList<>(List.of("Phù hợp với " + speciesWord(k.species())));
+            List<ReasonRef> reasonCodes = new ArrayList<>(List.of(RecoReasonGenerator.speciesMatch(k.species())));
             if (k.maxWeightKg() != null && facts.weightKg() != null) {
-                reasons.add("Chuồng dành cho thú tới " + k.maxWeightKg().stripTrailingZeros().toPlainString().replace('.', ',')
-                        + " kg");
+                reasonCodes.add(RecoReasonGenerator.kennelMaxWeight(k.maxWeightKg()));
             }
             BigDecimal h = BigDecimal.ZERO;
             if (real.stream().anyMatch(s -> k.serviceId().equals(s.kennelTypeId()))) {
                 h = DUE;
-                reasons.add("Bé từng ở loại chuồng này");
+                reasonCodes.add(RecoReasonGenerator.stayedSameKennel());
             } else if (!real.isEmpty()) {
                 h = STAYED_ELSEWHERE;
-                reasons.add("Bé từng lưu trú tại cửa hàng");
+                reasonCodes.add(RecoReasonGenerator.stayedBefore());
             }
             BigDecimal p = popularity(counts.getOrDefault(k.serviceId(), 0L), max);
             if (p.signum() > 0) {
-                reasons.add("Nhiều chủ " + cohort + " chọn");
+                reasonCodes.add(RecoReasonGenerator.cohortPopular(cohort));
             }
-            items.add(new RecommendedItem(RecoGroup.BOARDING, ItemType.SERVICE, k.serviceId(), k.name(), k.nightlyPrice(),
+            items.add(item(RecoGroup.BOARDING, ItemType.SERVICE, k.serviceId(), k.name(), k.nightlyPrice(),
                     display.priceFromServiceIds().contains(k.serviceId()), "đêm", null,
-                    weights.score(BigDecimal.ONE, h, p), List.copyOf(reasons)));
+                    weights.score(BigDecimal.ONE, h, p), reasonCodes));
         }
         return sorted(items);
     }
 
-    private List<RecommendedItem> rankProducts(List<ProductInfo> candidates, Map<Long, ProfileCriteria> profileOf,
-            PetFacts facts, RecoWeights weights, LocalDate today, Map<Long, LocalDate> purchases, Map<Long, Long> sold,
-            RecommendDisplay display) {
-        // Danh mục đã mua tính trên MỌI hàng gợi được, kể cả hàng đang hết: khách từng mua nó vẫn là tín hiệu cùng danh mục.
-        Set<Long> boughtCategories = purchases.keySet().stream().map(display.products()::get)
-                .filter(java.util.Objects::nonNull).map(ProductDisplay::categoryId).collect(Collectors.toCollection(HashSet::new));
+    private ProductRankResult rankProducts(List<ProductInfo> candidates, Set<Long> keptIds, Set<String> dismissed,
+            Map<Long, ProfileCriteria> profileOf, PetFacts facts, RecoWeights weights, BigDecimal wC, int minSupport,
+            LocalDate today, List<ProductInfo> goods, Map<Long, LocalDate> purchases, List<CoPurchaseStat> coStats,
+            Map<Long, Long> sold, RecommendDisplay display) {
+        // Chỉ neo và danh mục của sản phẩm cùng loài (hoặc chưa gắn loài) để nhà nhiều thú không trộn chó/mèo (S3/S6).
+        Set<Long> validAnchors = purchases.keySet().stream()
+                .filter(id -> {
+                    ProfileCriteria c = profileOf.get(id);
+                    return c == null || c.species() == null
+                            || c.species().name().equals(facts.species().name());
+                })
+                .collect(Collectors.toSet());
+        Set<Long> boughtCategories = validAnchors.stream()
+                .map(display.products()::get)
+                .filter(java.util.Objects::nonNull).map(ProductDisplay::categoryId)
+                .collect(Collectors.toCollection(HashSet::new));
+        Map<Long, String> anchorNames = new HashMap<>();
+        goods.forEach(g -> anchorNames.put(g.productId(), g.name()));
+        List<Long> missingNames = validAnchors.stream().filter(id -> !anchorNames.containsKey(id)).toList();
+        if (!missingNames.isEmpty() && !coStats.isEmpty() && wC.signum() > 0) {
+            catalog.findProducts(missingNames).forEach(p -> anchorNames.put(p.productId(), p.name()));
+        }
+        Map<Long, CoPurchaseScorer.Hit> coHits = wC.signum() > 0
+                ? CoPurchaseScorer.score(validAnchors, coStats, anchorNames, minSupport)
+                : Map.of();
+
         long max = candidates.stream().mapToLong(p -> sold.getOrDefault(p.productId(), 0L)).max().orElse(0);
         int defaultInterval = config.getInt(ConfigKey.AI_RECO_DEFAULT_PRODUCT_INTERVAL_DAYS);
+        boolean usedCoPurchase = false;
         List<RecommendedItem> items = new ArrayList<>();
         for (ProductInfo p : candidates) {
+            if (!keptIds.contains(p.productId()) || dismissed.contains("PRODUCT:" + p.productId())) {
+                continue;
+            }
             ProfileCriteria criteria = profileOf.get(p.productId());
             Optional<Match> match = RecoAttributes.evaluate(criteria, facts);
             if (match.isEmpty()) {
                 continue;
             }
-            List<String> reasons = new ArrayList<>(match.get().reasons());
+            List<ReasonRef> reasonCodes = new ArrayList<>(match.get().reasonCodes());
             BigDecimal h = BigDecimal.ZERO;
             LocalDate last = purchases.get(p.productId());
             ProductDisplay shown = display.products().get(p.productId());
@@ -322,21 +401,37 @@ public class RecommendationService {
                 long days = Math.max(0, ChronoUnit.DAYS.between(last, today));
                 if (days >= interval(criteria, defaultInterval)) {
                     h = DUE;
-                    reasons.add("Đã " + days + " ngày kể từ lần mua gần nhất, đến lúc mua lại");
+                    reasonCodes.add(RecoReasonGenerator.productDue(days));
                 }
             } else if (shown != null && boughtCategories.contains(shown.categoryId())) {
                 h = SAME_CATEGORY;
-                reasons.add("Bạn từng mua sản phẩm cùng danh mục");
+                reasonCodes.add(RecoReasonGenerator.sameCategory());
             }
             BigDecimal pop = popularity(sold.getOrDefault(p.productId(), 0L), max);
             if (pop.signum() > 0) {
-                reasons.add("Được nhiều khách mua gần đây");
+                reasonCodes.add(RecoReasonGenerator.recentlyPopular());
             }
-            items.add(new RecommendedItem(RecoGroup.PRODUCT, ItemType.PRODUCT, p.productId(), p.name(), p.price(), false,
-                    null, shown == null ? null : shown.imageUrl(), weights.score(match.get().a(), h, pop),
-                    List.copyOf(reasons)));
+            CoPurchaseScorer.Hit coHit = coHits.get(p.productId());
+            BigDecimal score;
+            if (coHit != null) {
+                usedCoPurchase = true;
+                score = weights.scoreWithCoPurchase(match.get().a(), h, pop, coHit.c(), wC);
+                reasonCodes.add(RecoReasonGenerator.coPurchase(coHit.anchorId(), coHit.anchorName()));
+            } else {
+                score = weights.score(match.get().a(), h, pop);
+            }
+            items.add(item(RecoGroup.PRODUCT, ItemType.PRODUCT, p.productId(), p.name(), p.price(), false,
+                    null, shown == null ? null : shown.imageUrl(), score, reasonCodes));
         }
-        return sorted(items);
+        return new ProductRankResult(sorted(items), usedCoPurchase);
+    }
+
+    private static RecommendedItem item(RecoGroup group, ItemType itemType, Long itemId, String name, long price,
+            boolean priceIsFrom, String priceUnit, String imageUrl, BigDecimal score, List<ReasonRef> reasonCodes) {
+        List<ReasonRef> codes = List.copyOf(reasonCodes);
+        List<String> reasons = codes.stream().map(RecoReasonGenerator::render).toList();
+        return new RecommendedItem(group, itemType, itemId, name, price, priceIsFrom, priceUnit, imageUrl, score,
+                reasons, codes);
     }
 
     // ---------------------------------------------------------------- phụ trợ
@@ -366,17 +461,9 @@ public class RecommendationService {
         });
     }
 
-    private static String speciesWord(Species species) {
-        return switch (species) {
-            case DOG -> "chó";
-            case CAT -> "mèo";
-            case OTHER -> "thú cưng loài khác";
-        };
-    }
-
     /** "chó con", "mèo lớn tuổi"...: cohort của cột P, đúng như ví dụ "Nhiều chủ chó con chọn" (07 §7.3). */
     private static String cohortWords(Species species, AgeGroup ageGroup) {
-        String word = species == Species.OTHER ? "thú cưng" : speciesWord(species);
+        String word = species == Species.OTHER ? "thú cưng" : RecoReasonGenerator.speciesWord(species);
         return switch (ageGroup) {
             case JUNIOR -> word + " con";
             case ADULT -> word + " trưởng thành";
@@ -385,13 +472,16 @@ public class RecommendationService {
         };
     }
 
-    private static RecommendationResponse respond(Long petId, Ranked ranked, RecoGroup group, int perGroup) {
+    private static RecommendationResponse respond(Long petId, Ranked ranked, RecoWeightsSnapshot weights,
+            RecoGroup group, int perGroup, List<CareReminder> reminders) {
         List<RecommendedItem> items = new ArrayList<>();
         for (RecoGroup g : RecoGroup.values()) {
             if (group == null || group == g) {
                 items.addAll(ranked.byGroup().getOrDefault(g, List.of()).stream().limit(perGroup).toList());
             }
         }
-        return new RecommendationResponse(petId, ranked.generatedAt(), items);
+        List<SafetyNote> safetyNotes = (group == null || group == RecoGroup.PRODUCT) ? ranked.safetyNotes() : List.of();
+        return new RecommendationResponse(petId, ranked.generatedAt(), ALGORITHM_VERSION, weights, items,
+                safetyNotes, reminders);
     }
 }

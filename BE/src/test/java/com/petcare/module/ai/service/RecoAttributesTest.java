@@ -26,7 +26,7 @@ class RecoAttributesTest {
     private static ProfileCriteria criteria(ProfileSpecies species, Integer minAge, Integer maxAge, String minKg,
             String maxKg, String... breeds) {
         return new ProfileCriteria(species, minAge, maxAge, minKg == null ? null : new BigDecimal(minKg),
-                maxKg == null ? null : new BigDecimal(maxKg), List.of(breeds), null);
+                maxKg == null ? null : new BigDecimal(maxKg), List.of(breeds), null, null, false, List.of());
     }
 
     @Test

@@ -2,18 +2,23 @@ package com.petcare.module.customer.service;
 
 import java.math.BigDecimal;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.petcare.module.customer.api.Allergen;
 import com.petcare.module.customer.api.PetQueryApi;
 import com.petcare.module.customer.api.Sex;
 import com.petcare.module.customer.entity.Pet;
+import com.petcare.module.customer.entity.PetAllergy;
+import com.petcare.module.customer.repository.PetAllergyRepository;
 import com.petcare.module.customer.repository.PetRepository;
 import com.petcare.module.customer.repository.WeightRecordRepository;
 import com.petcare.module.customer.repository.WeightRecordRepository.CurrentWeightRow;
@@ -27,10 +32,12 @@ public class PetQueryService implements PetQueryApi {
 
     private final PetRepository pets;
     private final WeightRecordRepository weights;
+    private final PetAllergyRepository allergies;
 
-    public PetQueryService(PetRepository pets, WeightRecordRepository weights) {
+    public PetQueryService(PetRepository pets, WeightRecordRepository weights, PetAllergyRepository allergies) {
         this.pets = pets;
         this.weights = weights;
+        this.allergies = allergies;
     }
 
     @Override
@@ -75,6 +82,16 @@ public class PetQueryService implements PetQueryApi {
     public List<LivingPet> findLivingPetsOfCustomer(Long customerId) {
         return pets.findLivingByCustomer(customerId).stream().map(pet -> new LivingPet(pet.getId(), pet.getName()))
                 .toList();
+    }
+
+    /**
+     * I-13 (07 §11): chỉ dòng chưa xóa mềm; {@code EnumSet.noneOf} nên thú không có dị ứng trả tập rỗng thay vì lỗi.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Allergen> findAllergens(Long petId) {
+        return allergies.findByPetIdAndRemovedAtIsNull(petId).stream().map(PetAllergy::getAllergen)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(Allergen.class)));
     }
 
     private PetSummary summarize(Pet pet) {

@@ -77,6 +77,21 @@ public class OrderQueryService implements OrderQueryApi {
                 .collect(Collectors.toUnmodifiableMap(SoldRow::getProductId, SoldRow::getUnits));
     }
 
+    /** I-15 (UC92, BR-AI-40): cặp mua chung trên Order {@code PAID} có {@code paid_at >= since} (giờ VN). */
+    @Override
+    public List<CoPurchaseStat> findCoPurchaseCounts(Collection<Long> anchorProductIds, LocalDate since) {
+        Objects.requireNonNull(anchorProductIds, "anchorProductIds");
+        Objects.requireNonNull(since, "since");
+        if (anchorProductIds.isEmpty()) {
+            return List.of();
+        }
+        return orders.findCoPurchases(anchorProductIds, since.atStartOfDay(TimeConfig.BUSINESS_ZONE).toInstant())
+                .stream()
+                .map(r -> new CoPurchaseStat(r.getAnchorProductId(), r.getOtherProductId(), r.getSharedOrders(),
+                        r.getAnchorOrders()))
+                .toList();
+    }
+
     /** Thêm bởi BE-1 (docs/adr/0060). {@code uq_orders_visit_id} bảo đảm mỗi lượt tối đa một Order: trùng → lỗi. */
     @Override
     public Map<Long, Long> findOrderIdsByVisitIds(Collection<Long> visitIds) {

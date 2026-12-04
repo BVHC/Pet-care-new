@@ -286,6 +286,8 @@ class PetLifecycleIT extends CustomerMeItSupport {
         long first = fx.pet(customer, "Một", "DOG");
         long second = fx.pet(customer, "Hai", "CAT");
         fx.weight(first, "5.00", "OWNER", "2026-10-01T03:00:00Z");
+        fx.allergy(first, "CHICKEN", account, false);
+        fx.allergy(first, "EGG", account, true);
 
         ResponseEntity<Map<String, Object>> byOwner = call(HttpMethod.DELETE, "/api/pets/" + first, customerToken,
                 null);
@@ -298,6 +300,8 @@ class PetLifecycleIT extends CustomerMeItSupport {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM pets WHERE customer_id = ?", Long.class, customer))
                 .isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM weight_records WHERE pet_id = ?", Long.class, first))
+                .isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pet_allergies WHERE pet_id = ?", Long.class, first))
                 .isZero();
         assertError(call(HttpMethod.DELETE, "/api/pets/" + first, receptionist, null), HttpStatus.NOT_FOUND,
                 "RESOURCE_NOT_FOUND");

@@ -42,6 +42,7 @@
 import type {
   AiDocument,
   AiDocumentSummary,
+  CareReminder,
   ChatResponse,
   ChatResult,
   ChatSource,
@@ -55,36 +56,42 @@ import type {
   ItemType,
   PetChoice,
   ProfileSpecies,
+  ReasonRef,
+  RecoEventType,
   RecoGroup,
+  RecoStatsResponse,
+  RecoStatsRow,
+  RecoWeightsSnapshot,
   RecommendedItem,
   RecommendationResponse,
   RiskLevel,
+  SafetyNote,
   VaccinationItem,
   VaccinationStatus,
   VaccinationSummary,
 } from '../../types/ai';
-import { AI_IMPORT_EXTENSIONS, AI_LIMITS, DOCUMENT_SPECIES, DOCUMENT_STATUSES, DOCUMENT_TOPICS, ITEM_TYPES, PROFILE_SPECIES, RECO_GROUPS, RISK_LEVELS } from '../../types/ai';
+import { AI_IMPORT_EXTENSIONS, AI_LIMITS, DOCUMENT_SPECIES, DOCUMENT_STATUSES, DOCUMENT_TOPICS, ITEM_TYPES, PROFILE_SPECIES, RECO_EVENT_TYPES, RECO_GROUPS, RISK_LEVELS } from '../../types/ai';
 import type { Appointment } from '../../types/appointment';
 import type { Booking } from '../../types/boarding';
 import { SPECIES_LABELS, type Species, type VaccinationProtocol, type VaccineType } from '../../types/catalog';
-import type { PetResponse, VaccinationRecord } from '../../../domains/pets/types';
+import { ALLERGENS, ALLERGEN_LABEL, type Allergen, type PetResponse, type VaccinationRecord } from '../../../domains/pets/types';
 import { foldVi } from '../../utils/text';
+import { addDays } from '../../utils/branch-schedule';
 import { vnDate } from '../../utils/vn-time';
 import { chunkCountOf, seedArticleDocuments, seedManualDocuments, SEED_POPULARITY, SEED_PROFILES, type DocRow } from './ai.seed';
-import { appointmentRoutes } from './appointment.mock';
+import { appointmentRoutes, hasBookedMedical } from './appointment.mock';
 import { boardingRoutes } from './boarding.mock';
 import { activeBranchSummaries, branchBooking, openingRangesOn } from './branch.mock';
 import { catalogProducts, catalogProtocols, catalogServices, catalogVaccineTypes } from './catalog.mock';
-import { customerPetRoutes } from './customer-pet.mock';
-import { denied, fail, has, invalid, notFound, ok, optional, ruleFail, tooLong, type MockHandler, type MockReply, type MockRequest } from './envelope';
+import { customerPetRoutes, petAllergens } from './customer-pet.mock';
+import { denied, fail, has, invalid, noContent, notFound, ok, optional, ruleFail, tooLong, type MockHandler, type MockReply, type MockRequest } from './envelope';
 import { SEED_CONFIGS } from './identity-admin.seed';
 import { load as loadIdentity } from './identity.mock';
 import { availableQuantity } from './inventory.mock';
 import { clampPaging, pageOf, typeError } from './public.mock';
 import { allOrderRows, serviceIdsOfVisit } from './sales.mock';
+import { findPendingFollowUpDate } from './visit-clinical.mock';
 import { completedVisitsOfPet } from './visit.mock';
-// Nạp mock lâm sàng để mũi tiêm do nó ghi hiện trong `GET /api/pets/:id/health-record` (nó đăng ký nguồn lúc nạp, customer-pet.mock.ts `registerHealthSource`).
-import './visit-clinical.mock';
 
 /** Hạn mức lệnh sinh mỗi ngày của gói free (A3). */
 export const AI_DAILY_LLM_LIMIT = 20;
@@ -102,11 +109,24 @@ interface CountWindow {
   start: number;
   count: number;
 }
+export interface RecoEventRecord {
+  petId: number;
+  group: RecoGroup;
+  itemType: ItemType;
+  itemId: number;
+  eventType: RecoEventType;
+  eventDate: string;
+  algorithmVersion: string;
+  createdAt: number;
+}
+
 interface State {
   nextDocumentId: number;
   documents: DocRow[];
   /** `SERVICE:<id>` / `PRODUCT:<id>` → hồ sơ (`ai_item_profiles`). */
   profiles: Record<string, ItemProfile>;
+  /** Nhật ký phản hồi gợi ý S4 (`ai_reco_events`). */
+  recoEvents: RecoEventRecord[];
   /** Lệnh sinh đã dùng trong ngày (A3). */
   llm: { date: string; count: number };
   limiter: { minute: CountWindow; hour: CountWindow };
@@ -249,6 +269,7 @@ function load(now = Date.now()): State {
     nextDocumentId: Math.max(typeof stored?.nextDocumentId === 'number' ? stored.nextDocumentId : 0, ...documents.map((d) => d.documentId + 1), 1),
     documents,
     profiles: isObject(stored?.profiles) ? (stored.profiles as Record<string, ItemProfile>) : { ...SEED_PROFILES },
+    recoEvents: Array.isArray(stored?.recoEvents) ? (stored.recoEvents as RecoEventRecord[]) : [],
     llm: stored?.llm?.date === today && typeof stored.llm.count === 'number' ? stored.llm : { date: today, count: 0 },
     limiter: {
       minute: validWindow(stored?.limiter?.minute) ? stored.limiter.minute : freshWindow(now),
@@ -283,6 +304,7 @@ const isSuperManager = (req: MockRequest) => req.account!.role === 'SUPER_MANAGE
 const optString = (v: unknown) => v === undefined || v === null || typeof v === 'string';
 const optEnum = (v: unknown, values: readonly string[]) => v === undefined || v === null || (typeof v === 'string' && values.includes(v));
 const optInt = (v: unknown) => v === undefined || v === null || (typeof v === 'number' && Number.isInteger(v));
+const optBool = (v: unknown) => v === undefined || v === null || typeof v === 'boolean';
 const optNumber = (v: unknown) => v === undefined || v === null || (typeof v === 'number' && Number.isFinite(v));
 const optDate = (v: unknown) => {
   if (v === undefined || v === null) return true;
@@ -606,7 +628,17 @@ function profileItems(): Item[] {
   ].sort((a, b) => (a.itemType === b.itemType ? a.name.localeCompare(b.name, 'vi') || a.itemId - b.itemId : a.itemType === 'SERVICE' ? -1 : 1));
 }
 
-const rowOf = (item: Item, profile: ItemProfile | undefined): ItemProfileRow => ({ ...item, hasProfile: !!profile, ...(profile ? { profile } : {}) });
+const normalizeProfile = (p: ItemProfile): ItemProfile => ({
+  ...p,
+  edible: p.edible ?? null,
+  ingredientsVerified: Boolean(p.ingredientsVerified),
+  ingredientTags: ALLERGENS.filter((a) => (p.ingredientTags ?? []).includes(a)),
+});
+const rowOf = (item: Item, profile: ItemProfile | undefined): ItemProfileRow => ({
+  ...item,
+  hasProfile: !!profile,
+  ...(profile ? { profile: normalizeProfile(profile) } : {}),
+});
 
 const listItemProfiles: MockHandler = (req) => {
   const { itemType, missingOnly, q } = req.query;
@@ -638,7 +670,10 @@ const saveItemProfile: MockHandler = (req) => {
     !optNumber(b.minWeightKg) ||
     !optNumber(b.maxWeightKg) ||
     !optInt(b.repeatIntervalDays) ||
-    !(b.breedKeywords === undefined || b.breedKeywords === null || (Array.isArray(b.breedKeywords) && b.breedKeywords.every((k) => typeof k === 'string')))
+    !optBool(b.edible) ||
+    !optBool(b.ingredientsVerified) ||
+    !(b.breedKeywords === undefined || b.breedKeywords === null || (Array.isArray(b.breedKeywords) && b.breedKeywords.every((k) => typeof k === 'string'))) ||
+    !(b.ingredientTags === undefined || b.ingredientTags === null || (Array.isArray(b.ingredientTags) && b.ingredientTags.every((t) => t === null || (typeof t === 'string' && ALLERGENS.includes(t as Allergen)))))
   ) {
     return malformed();
   }
@@ -659,6 +694,8 @@ const saveItemProfile: MockHandler = (req) => {
     ['repeatIntervalDays', 'Chu kỳ dùng lại phải từ 1 đến 32767 ngày', interval !== null && (interval < 1 || interval > 32767)],
     ['minAgeWeeks', 'Tuổi tối thiểu không được lớn hơn tuổi tối đa', minAge !== null && maxAge !== null && minAge > maxAge],
     ['minWeightKg', 'Cân nặng tối thiểu không được lớn hơn cân nặng tối đa', minKg !== null && maxKg !== null && minKg > maxKg],
+    ['ingredientTags', 'Dị nguyên không được để trống', Array.isArray(b.ingredientTags) && b.ingredientTags.some((t) => t === null)],
+    ['ingredientTags', 'Tối đa 10 dị nguyên', Array.isArray(b.ingredientTags) && b.ingredientTags.length > 10],
   ]);
   if (bad) return bad;
   if (!isSuperManager(req)) return denied();
@@ -671,6 +708,12 @@ const saveItemProfile: MockHandler = (req) => {
   // BR-AI-18: khám / tiêm, loại chuồng (đã có kennel_types), thuốc, vaccine, sản phẩm kê đơn không có hồ sơ.
   if ((service && service.group !== 'GROOMING') || (product && (product.productType !== 'GOODS' || product.isPrescription))) {
     return ruleFail('BR-AI-18', 'Chỉ lập hồ sơ gợi ý cho dịch vụ thẩm mỹ và sản phẩm bán lẻ không kê đơn');
+  }
+  const edible = typeof b.edible === 'boolean' ? b.edible : null;
+  const ingredientsVerified = b.ingredientsVerified === true;
+  const ingredientTags = Array.isArray(b.ingredientTags) ? ALLERGENS.filter((a) => (b.ingredientTags as Allergen[]).includes(a)) : [];
+  if (itemType === 'SERVICE' && (edible !== null || ingredientsVerified || ingredientTags.length > 0)) {
+    return fail('VALIDATION_FAILED', 'Thông tin thành phần chỉ dành cho sản phẩm', 400);
   }
   const item: Item = service
     ? { itemType, itemId, name: service.name, group: 'GROOMING' }
@@ -685,8 +728,21 @@ const saveItemProfile: MockHandler = (req) => {
     maxWeightKg: maxKg,
     breedKeywords: [...new Set(keywords.filter(Boolean))],
     repeatIntervalDays: interval,
+    edible,
+    ingredientsVerified,
+    ingredientTags,
   };
-  const empty = !species && minAge === null && maxAge === null && minKg === null && maxKg === null && profile.breedKeywords.length === 0 && interval === null;
+  const empty =
+    !species &&
+    minAge === null &&
+    maxAge === null &&
+    minKg === null &&
+    maxKg === null &&
+    profile.breedKeywords.length === 0 &&
+    interval === null &&
+    edible === null &&
+    !ingredientsVerified &&
+    ingredientTags.length === 0;
   const s = load();
   if (empty) delete s.profiles[profileKey(itemType, itemId)];
   else s.profiles[profileKey(itemType, itemId)] = profile;
@@ -781,12 +837,11 @@ function vaccinationLine(item: VaccinationItem): string {
 
 const VACCINATION_DISCLAIMER = 'Thông tin tham khảo, không thay thế khám thú y.';
 
-function vaccinationSummaryOf(req: MockRequest, pet: PetResponse): VaccinationSummary {
-  const today = vnDate();
+function vaccinationItemsOf(req: MockRequest, pet: PetResponse, today = vnDate()): VaccinationItem[] {
   const protocols = catalogProtocols().filter((p) => p.isActive && p.species === pet.species);
   const doses = readAs<{ vaccinations: VaccinationRecord[] }>(customerPetRoutes['GET /api/pets/:petId/health-record'], req, { petId: String(pet.petId) })?.vaccinations ?? [];
   const newest = (a: VaccinationRecord, b: VaccinationRecord) => b.administeredOn.localeCompare(a.administeredOn) || b.vaccinationId - a.vaccinationId;
-  const items = catalogVaccineTypes()
+  return catalogVaccineTypes()
     .filter((t) => t.isActive && t.species === pet.species && protocols.some((p) => p.vaccineTypeId === t.vaccineTypeId))
     .sort((a, b) => a.vaccineTypeId - b.vaccineTypeId)
     .map((type) => {
@@ -800,6 +855,10 @@ function vaccinationSummaryOf(req: MockRequest, pet: PetResponse): VaccinationSu
         dueSoonDays: aiConfig('reminder.vaccine_days_before'),
       });
     });
+}
+
+function vaccinationSummaryOf(req: MockRequest, pet: PetResponse): VaccinationSummary {
+  const items = vaccinationItemsOf(req, pet);
   const message = items.length
     ? [`Lịch tiêm của ${pet.name} (chỉ tính các mũi ghi nhận tại hệ thống):`, ...items.map(vaccinationLine)].join('\n')
     : `Chưa có phác đồ tiêm cho loài của ${pet.name} trong danh mục.`;
@@ -836,9 +895,14 @@ export interface RecoCriteria {
  * A ∈ [0, 1] (07 §7.3). Tiêu chí đánh giá được = có định nghĩa VÀ thú có dữ liệu. Loài / tuổi / cân nặng đánh giá được mà không khớp → loại mục; giống không khớp chỉ không được tính điểm.
  * Không có tiêu chí đánh giá được → 0,3 ("Phù hợp chung", BR-AI-20).
  */
-export function attributeFit(pet: RecoPet, criteria: RecoCriteria | null, today: string): { excluded: boolean; fit: number; reasons: string[] } {
-  const excluded = { excluded: true, fit: 0, reasons: [] as string[] };
+export function attributeFit(
+  pet: RecoPet,
+  criteria: RecoCriteria | null,
+  today: string,
+): { excluded: boolean; fit: number; reasons: string[]; reasonCodes: ReasonRef[] } {
+  const excluded = { excluded: true, fit: 0, reasons: [] as string[], reasonCodes: [] as ReasonRef[] };
   const reasons: string[] = [];
+  const reasonCodes: ReasonRef[] = [];
   let evaluable = 0;
   let matched = 0;
   const c = criteria ?? {};
@@ -846,7 +910,9 @@ export function attributeFit(pet: RecoPet, criteria: RecoCriteria | null, today:
     evaluable++;
     if (c.species !== pet.species) return excluded;
     matched++;
-    reasons.push(`Phù hợp ${SPECIES_LABELS[pet.species].toLowerCase()}`);
+    const label = SPECIES_LABELS[pet.species].toLowerCase();
+    reasons.push(`Phù hợp ${label}`);
+    reasonCodes.push({ code: 'SPECIES_MATCH', params: { species: label } });
   }
   const weeks = weeksOld(pet.birthDate, today);
   if ((c.minAgeWeeks != null || c.maxAgeWeeks != null) && weeks !== null) {
@@ -854,6 +920,10 @@ export function attributeFit(pet: RecoPet, criteria: RecoCriteria | null, today:
     if ((c.minAgeWeeks != null && weeks < c.minAgeWeeks) || (c.maxAgeWeeks != null && weeks > c.maxAgeWeeks)) return excluded;
     matched++;
     reasons.push(`Phù hợp độ tuổi ${weeks < 52 ? `${weeks} tuần` : `${Math.floor(weeks / 52)} năm`}`);
+    const ageParams: Record<string, string> = {};
+    if (c.minAgeWeeks != null) ageParams.minWeeks = String(c.minAgeWeeks);
+    if (c.maxAgeWeeks != null) ageParams.maxWeeks = String(c.maxAgeWeeks);
+    reasonCodes.push({ code: 'AGE_RANGE', params: ageParams });
   }
   const kg = pet.weightKg ?? null;
   if ((c.minWeightKg != null || c.maxWeightKg != null) && kg !== null) {
@@ -861,15 +931,22 @@ export function attributeFit(pet: RecoPet, criteria: RecoCriteria | null, today:
     if ((c.minWeightKg != null && kg < c.minWeightKg) || (c.maxWeightKg != null && kg > c.maxWeightKg)) return excluded;
     matched++;
     reasons.push(`Phù hợp cân nặng ${kg} kg`);
+    const wtParams: Record<string, string> = {};
+    if (c.minWeightKg != null) wtParams.minKg = String(c.minWeightKg).replace('.', ',');
+    if (c.maxWeightKg != null) wtParams.maxKg = String(c.maxWeightKg).replace('.', ',');
+    reasonCodes.push({ code: 'WEIGHT_RANGE', params: wtParams });
   }
   if (c.breedKeywords?.length && pet.breed) {
     evaluable++;
     if (c.breedKeywords.some((k) => foldVi(pet.breed!).includes(k))) {
       matched++;
       reasons.push(`Phù hợp giống ${pet.breed}`);
+      reasonCodes.push({ code: 'BREED_MATCH', params: { breed: pet.breed } });
     }
   }
-  return evaluable === 0 ? { excluded: false, fit: 0.3, reasons: ['Phù hợp chung'] } : { excluded: false, fit: matched / evaluable, reasons };
+  return evaluable === 0
+    ? { excluded: false, fit: 0.3, reasons: ['Phù hợp chung'], reasonCodes: [{ code: 'GENERIC', params: {} }] }
+    : { excluded: false, fit: matched / evaluable, reasons, reasonCodes };
 }
 
 /** `score = 100 × (wA·A + wH·H + wP·P)` (BR-AI-21), làm tròn 1 chữ số thập phân. */
@@ -883,8 +960,55 @@ interface History {
   stayKennels: Set<number>;
 }
 
+/** Bộ lọc an toàn dị ứng cho nhóm PRODUCT (BR-AI-36, spec §0.3). Không bao giờ khẳng định "an toàn". */
+export function recoSafetyFilter(
+  allergens: Allergen[],
+  products: { id: number; profile?: ItemProfile | null }[],
+): { kept: number[]; notes: SafetyNote[] } {
+  if (allergens.length === 0) {
+    return {
+      kept: products.map((p) => p.id),
+      notes: [{ code: 'NO_ALLERGY_DECLARED', count: 0, params: {}, text: 'Chưa có dị ứng nào được khai báo cho thú cưng này' }],
+    };
+  }
+  const kept: number[] = [];
+  const matchedSet = new Set<Allergen>();
+  let allergenCount = 0;
+  let unknownCount = 0;
+  for (const item of products) {
+    const matched = (item.profile?.ingredientTags ?? []).filter((t) => allergens.includes(t));
+    if (matched.length > 0) {
+      allergenCount++;
+      for (const m of matched) matchedSet.add(m);
+    } else if (!item.profile || (item.profile.edible !== false && !item.profile.ingredientsVerified)) {
+      unknownCount++;
+    } else {
+      kept.push(item.id);
+    }
+  }
+  const notes: SafetyNote[] = [];
+  if (allergenCount > 0) {
+    const labels = ALLERGENS.filter((a) => matchedSet.has(a)).map((a) => ALLERGEN_LABEL[a]).join(', ');
+    notes.push({
+      code: 'ALLERGEN_MATCH',
+      count: allergenCount,
+      params: { allergens: labels },
+      text: `Đã ẩn ${allergenCount} sản phẩm có thành phần trùng dị ứng đã khai báo: ${labels}`,
+    });
+  }
+  if (unknownCount > 0) {
+    notes.push({
+      code: 'INGREDIENTS_UNKNOWN',
+      count: unknownCount,
+      params: {},
+      text: `Đã ẩn ${unknownCount} sản phẩm chưa có thông tin thành phần`,
+    });
+  }
+  return { kept, notes };
+}
+
 /** Lịch sử của thú / khách từ các mock nguồn (A10). */
-function historyOf(req: MockRequest, pet: PetResponse): History {
+function historyOf(req: MockRequest, pet: PetResponse, profiles: Record<string, ItemProfile>): History {
   const latest = (map: Map<number, string>, id: number, date: string) => {
     if (!map.has(id) || map.get(id)! < date) map.set(id, date);
   };
@@ -903,7 +1027,13 @@ function historyOf(req: MockRequest, pet: PetResponse): History {
   return {
     serviceLast,
     productLast,
-    productCategories: new Set([...productLast.keys()].flatMap((id) => products.find((p) => p.productId === id)?.categoryId ?? [])),
+    productCategories: new Set(
+      [...productLast.keys()].flatMap((id) => {
+        const p = profiles[profileKey('PRODUCT', id)];
+        if (p?.species && p.species !== pet.species) return [];
+        return products.find((prod) => prod.productId === id)?.categoryId ?? [];
+      }),
+    ),
     stayKennels: new Set(bookings.filter((b) => ['CHECKED_IN', 'OVERDUE', 'CHECKED_OUT'].includes(b.status)).map((b) => b.kennelTypeId)),
   };
 }
@@ -964,36 +1094,150 @@ function candidatesFor(profiles: Record<string, ItemProfile>): Candidate[] {
 }
 
 /** H ∈ [0, 1] (07 §7.3) và lý do đi kèm. */
-function historyFit(c: Candidate, h: History, today: string): { value: number; reason: string | null } {
+function historyFit(c: Candidate, h: History, today: string): { value: number; reason: string | null; ref: ReasonRef | null } {
   if (c.group === 'GROOMING') {
     const interval = c.intervalDays ?? aiConfig('ai.reco.default_groom_interval_days');
     const last = h.serviceLast.get(c.itemId);
     if (last) {
       const days = daysBetween(last, today);
-      return days >= interval ? { value: 1, reason: `Đã ${days} ngày kể từ lần dùng gần nhất, đến hạn dùng lại` } : { value: (0.2 * days) / interval, reason: null };
+      return days >= interval
+        ? { value: 1, reason: `Đã ${days} ngày kể từ lần dùng gần nhất, đến hạn dùng lại`, ref: { code: 'SERVICE_DUE', params: { days: String(days) } } }
+        : { value: (0.2 * days) / interval, reason: null, ref: null };
     }
     const groomingIds = new Set(catalogServices().filter((x) => x.group === 'GROOMING').map((x) => x.serviceId));
-    return [...h.serviceLast.keys()].some((id) => groomingIds.has(id)) ? { value: 0.4, reason: 'Bé từng dùng dịch vụ thẩm mỹ khác' } : { value: 0, reason: null };
+    return [...h.serviceLast.keys()].some((id) => groomingIds.has(id))
+      ? { value: 0.4, reason: 'Bé từng dùng dịch vụ thẩm mỹ khác', ref: { code: 'USED_OTHER_GROOMING', params: {} } }
+      : { value: 0, reason: null, ref: null };
   }
   if (c.group === 'PRODUCT') {
     const interval = c.intervalDays ?? aiConfig('ai.reco.default_product_interval_days');
     const last = h.productLast.get(c.itemId);
     if (last) {
       const days = daysBetween(last, today);
-      return days >= interval ? { value: 1, reason: `Đã ${days} ngày kể từ lần mua gần nhất, đến lúc mua lại` } : { value: 0, reason: null };
+      return days >= interval
+        ? { value: 1, reason: `Đã ${days} ngày kể từ lần mua gần nhất, đến lúc mua lại`, ref: { code: 'PRODUCT_DUE', params: { days: String(days) } } }
+        : { value: 0, reason: null, ref: null };
     }
-    return c.categoryId !== null && h.productCategories.has(c.categoryId) ? { value: 0.4, reason: 'Bạn đã mua sản phẩm cùng danh mục' } : { value: 0, reason: null };
+    return c.categoryId !== null && h.productCategories.has(c.categoryId)
+      ? { value: 0.4, reason: 'Bạn đã mua sản phẩm cùng danh mục', ref: { code: 'SAME_CATEGORY', params: {} } }
+      : { value: 0, reason: null, ref: null };
   }
-  if (h.stayKennels.has(c.itemId)) return { value: 1, reason: 'Bé từng lưu trú loại chuồng này' };
-  return h.stayKennels.size ? { value: 0.6, reason: 'Bé từng lưu trú loại chuồng khác' } : { value: 0, reason: null };
+  if (h.stayKennels.has(c.itemId)) return { value: 1, reason: 'Bé từng lưu trú loại chuồng này', ref: { code: 'STAYED_SAME_KENNEL', params: {} } };
+  return h.stayKennels.size ? { value: 0.6, reason: 'Bé từng lưu trú loại chuồng khác', ref: { code: 'STAYED_BEFORE', params: {} } } : { value: 0, reason: null, ref: null };
 }
 
-function recommendationsOf(req: MockRequest, pet: PetResponse, group: RecoGroup | undefined, limit: number): RecommendedItem[] {
+function normalizedWeights(w: { attr: number; history: number; popularity: number }) {
+  const sum = w.attr + w.history + w.popularity;
+  return sum <= 0
+    ? { attr: 0.5, history: 0.3, popularity: 0.2 }
+    : { attr: w.attr / sum, history: w.history / sum, popularity: w.popularity / sum };
+}
+
+function normalizedWeightsSnapshot(w: { attr: number; history: number; popularity: number }, wC: number | null = null): RecoWeightsSnapshot {
+  const norm = normalizedWeights(w);
+  const scale = wC != null ? 1 - wC : 1;
+  const r4 = (v: number) => Math.round(v * 10000) / 10000;
+  return { wA: r4(norm.attr * scale), wH: r4(norm.history * scale), wP: r4(norm.popularity * scale), wC: wC != null ? r4(wC) : null };
+}
+
+interface CoPurchaseHit {
+  anchorId: number;
+  anchorName: string;
+  c: number;
+  sharedOrders: number;
+}
+
+/** Thành phần đồng xuất hiện C của nhóm PRODUCT (BR-AI-40, docs/adr/0169): 90 ngày gần nhất, ≥ min_support đơn PAID. */
+function coPurchaseHitsOf(
+  pet: PetResponse,
+  history: History,
+  profiles: Record<string, ItemProfile>,
+  today: string,
+  minSupport: number,
+  wC: number,
+): Map<number, CoPurchaseHit> {
+  const out = new Map<number, CoPurchaseHit>();
+  if (wC <= 0 || minSupport < 1 || history.productLast.size === 0) return out;
+  const validAnchors = new Set(
+    [...history.productLast.keys()].filter((id) => {
+      const p = profiles[profileKey('PRODUCT', id)];
+      return !p?.species || p.species === pet.species;
+    }),
+  );
+  if (validAnchors.size === 0) return out;
+  const since = addDays(today, -90);
+  const anchorOrders = new Map<number, number>();
+  const shared = new Map<string, number>();
+  for (const order of allOrderRows()) {
+    if (order.status !== 'PAID' || !order.paidAt) continue;
+    if (vnDate(Date.parse(order.paidAt)) < since) continue;
+    const distinctIds = [...new Set(order.lines.flatMap((l) => (l.productId != null ? [l.productId] : [])))];
+    for (const anchorId of distinctIds) {
+      if (!validAnchors.has(anchorId)) continue;
+      anchorOrders.set(anchorId, (anchorOrders.get(anchorId) ?? 0) + 1);
+      for (const otherId of distinctIds) {
+        if (otherId === anchorId) continue;
+        const key = `${anchorId}:${otherId}`;
+        shared.set(key, (shared.get(key) ?? 0) + 1);
+      }
+    }
+  }
+  const names = new Map(catalogProducts().map((p) => [p.productId, p.name]));
+  for (const [key, count] of shared.entries()) {
+    if (count < minSupport) continue;
+    const [aStr, oStr] = key.split(':');
+    const anchorId = Number(aStr);
+    const otherId = Number(oStr);
+    const total = anchorOrders.get(anchorId) ?? 0;
+    const anchorName = names.get(anchorId);
+    if (total <= 0 || !anchorName) continue;
+    const c = count / total;
+    const cur = out.get(otherId);
+    if (!cur || c > cur.c || (c === cur.c && (count > cur.sharedOrders || (count === cur.sharedOrders && anchorId < cur.anchorId)))) {
+      out.set(otherId, { anchorId, anchorName, c, sharedOrders: count });
+    }
+  }
+  return out;
+}
+
+function dismissedItemKeys(s: State, petId: number, now = Date.now()): Set<string> {
+  const cutoff = now - aiConfig('ai.reco.dismiss_days') * DAY;
+  const out = new Set<string>();
+  for (const ev of s.recoEvents) {
+    if (ev.petId === petId && ev.eventType === 'DISMISSED' && ev.createdAt >= cutoff) {
+      out.add(`${ev.itemType}:${ev.itemId}`);
+    }
+  }
+  return out;
+}
+
+function recommendationsOf(
+  req: MockRequest,
+  pet: PetResponse,
+  group: RecoGroup | undefined,
+  limit: number,
+): { items: RecommendedItem[]; safetyNotes: SafetyNote[]; weights: RecoWeightsSnapshot } {
   const today = vnDate();
-  const history = historyOf(req, pet);
+  const s = load();
+  const { profiles } = s;
+  const dismissed = dismissedItemKeys(s, pet.petId);
+  const history = historyOf(req, pet, profiles);
   const weights = { attr: aiConfig('ai.reco.weight_attr'), history: aiConfig('ai.reco.weight_history'), popularity: aiConfig('ai.reco.weight_popularity') };
+  const wC = aiConfig('ai.reco.weight_copurchase');
+  const coHits = !group || group === 'PRODUCT'
+    ? coPurchaseHitsOf(pet, history, profiles, today, aiConfig('ai.reco.copurchase_min_support'), wC)
+    : new Map<number, CoPurchaseHit>();
   const recoPet: RecoPet = { species: pet.species, breed: pet.breed, birthDate: pet.birthDate, weightKg: pet.currentWeightKg };
-  const candidates = candidatesFor(load().profiles).filter((c) => !group || c.group === group);
+  const allCandidates = candidatesFor(profiles);
+  const safety = recoSafetyFilter(
+    petAllergens(pet.petId),
+    allCandidates.filter((c) => c.group === 'PRODUCT').map((c) => ({ id: c.itemId, profile: profiles[profileKey('PRODUCT', c.itemId)] ?? null })),
+  );
+  const keptProducts = new Set(safety.kept);
+  const candidates = allCandidates.filter(
+    (c) => (c.group !== 'PRODUCT' || keptProducts.has(c.itemId)) && !dismissed.has(`${c.itemType}:${c.itemId}`) && (!group || c.group === group),
+  );
+  const normWeights = normalizedWeights(weights);
   const popularityMax = (g: RecoGroup) => Math.max(0, ...Object.entries(SEED_POPULARITY).filter(([k]) => k.startsWith(`${g}:`)).map(([, n]) => n));
   const scored = candidates.flatMap((c) => {
     const fit = attributeFit(recoPet, c.criteria, today);
@@ -1001,7 +1245,22 @@ function recommendationsOf(req: MockRequest, pet: PetResponse, group: RecoGroup 
     const hist = historyFit(c, history, today);
     const max = popularityMax(c.group);
     const popularity = max > 0 ? (SEED_POPULARITY[`${c.group}:${c.itemId}`] ?? 0) / max : 0;
-    const reasons = [...fit.reasons, ...(hist.reason ? [hist.reason] : []), ...(popularity >= 0.5 ? ['Được nhiều khách chọn'] : [])];
+    const hit = c.group === 'PRODUCT' && wC > 0 ? coHits.get(c.itemId) : undefined;
+    const reasons = [
+      ...fit.reasons,
+      ...(hist.reason ? [hist.reason] : []),
+      ...(popularity >= 0.5 ? ['Được nhiều khách chọn'] : []),
+      ...(hit ? [`Khách mua ${hit.anchorName} thường mua thêm`] : []),
+    ];
+    const reasonCodes: ReasonRef[] = [
+      ...fit.reasonCodes,
+      ...(hist.ref ? [hist.ref] : []),
+      ...(popularity >= 0.5 ? [{ code: c.group === 'PRODUCT' ? ('RECENTLY_POPULAR' as const) : ('COHORT_POPULAR' as const), params: {} }] : []),
+      ...(hit ? [{ code: 'CO_PURCHASE' as const, params: { anchorId: String(hit.anchorId), anchorName: hit.anchorName } }] : []),
+    ];
+    const score = hit
+      ? Math.round(100 * ((1 - wC) * (normWeights.attr * fit.fit + normWeights.history * hist.value + normWeights.popularity * popularity) + wC * hit.c) * 10 + 1e-9) / 10
+      : recoScore(fit.fit, hist.value, popularity, weights);
     const item: RecommendedItem = {
       group: c.group,
       itemType: c.itemType,
@@ -1011,13 +1270,99 @@ function recommendationsOf(req: MockRequest, pet: PetResponse, group: RecoGroup 
       priceIsFrom: c.priceIsFrom,
       priceUnit: c.group === 'BOARDING' ? 'đêm' : null,
       imageUrl: c.imageUrl,
-      score: recoScore(fit.fit, hist.value, popularity, weights),
+      score,
       reasons,
+      reasonCodes,
     };
     return [item];
   });
   const byGroup = (g: RecoGroup) => scored.filter((i) => i.group === g).sort((a, b) => b.score - a.score || a.itemId - b.itemId).slice(0, limit);
-  return RECO_GROUPS.flatMap(byGroup);
+  const items = RECO_GROUPS.flatMap(byGroup);
+  const usedCoPurchase = (!group || group === 'PRODUCT')
+    && scored.some((i) => i.group === 'PRODUCT' && i.reasonCodes.some((r) => r.code === 'CO_PURCHASE'));
+  return {
+    items,
+    safetyNotes: !group || group === 'PRODUCT' ? safety.notes : [],
+    weights: normalizedWeightsSnapshot(weights, usedCoPurchase ? wC : null),
+  };
+}
+
+function birthdayReminderOf(birthDate: string | null | undefined, today: string): CareReminder | null {
+  if (!birthDate) return null;
+  const [by, bm, bd] = birthDate.split('-').map(Number);
+  const ty = Number(today.slice(0, 4));
+  const atYear = (year: number) => {
+    const feb29NonLeap = bm === 2 && bd === 29 && !(year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0));
+    const day = feb29NonLeap ? 28 : bd;
+    return `${year}-${String(bm).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  };
+  let next = atYear(ty);
+  if (next < today) next = atYear(ty + 1);
+  const [nbY, nbM, nbD] = next.split('-').map(Number);
+  const ageYears = nbY - by - (nbM < bm || (nbM === bm && nbD < bd) ? 1 : 0);
+  if (ageYears < 1 || next > addDays(today, 14)) return null;
+  return {
+    type: 'BIRTHDAY_SOON',
+    urgency: 'LOW',
+    title:
+      next === today
+        ? `Hôm nay là sinh nhật lần thứ ${ageYears} của bé (${dmy(next)})`
+        : `Sắp đến sinh nhật lần thứ ${ageYears} vào ngày ${dmy(next)}`,
+    dueDate: next,
+    actionPath: '/booking',
+    actionLabel: 'Đặt lịch chăm sóc',
+    params: { dueDate: next, ageYears: String(ageYears) },
+  };
+}
+
+function careRemindersOf(req: MockRequest, pet: PetResponse, today = vnDate()): CareReminder[] {
+  const vaxItems = vaccinationItemsOf(req, pet, today);
+  const byDueDate = (a: VaccinationItem, b: VaccinationItem) =>
+    (a.nextDueDate ?? '').localeCompare(b.nextDueDate ?? '') || a.vaccineTypeId - b.vaccineTypeId;
+  const out: CareReminder[] = [];
+
+  for (const v of vaxItems.filter((x) => x.status === 'OVERDUE' && x.nextDueDate).sort(byDueDate)) {
+    out.push({
+      type: 'VACCINE_OVERDUE',
+      urgency: 'HIGH',
+      title: `Lịch tiêm ${v.vaccineName} đã quá hạn từ ${dmy(v.nextDueDate!)}`,
+      dueDate: v.nextDueDate!,
+      actionPath: '/booking',
+      actionLabel: 'Đặt lịch tiêm',
+      params: { vaccineName: v.vaccineName, dueDate: v.nextDueDate! },
+    });
+  }
+
+  if (!hasBookedMedical(pet.petId)) {
+    const due = findPendingFollowUpDate(pet.petId, today, aiConfig('reminder.follow_up_days_before'));
+    if (due) {
+      out.push({
+        type: 'FOLLOW_UP_DUE',
+        urgency: 'MEDIUM',
+        title: `Có lịch hẹn tái khám dự kiến ngày ${dmy(due)}`,
+        dueDate: due,
+        actionPath: '/booking',
+        actionLabel: 'Đặt lịch khám',
+        params: { dueDate: due },
+      });
+    }
+  }
+
+  for (const v of vaxItems.filter((x) => x.status === 'DUE_SOON' && x.nextDueDate).sort(byDueDate)) {
+    out.push({
+      type: 'VACCINE_DUE_SOON',
+      urgency: 'MEDIUM',
+      title: `Lịch tiêm ${v.vaccineName} sắp đến hạn ngày ${dmy(v.nextDueDate!)}`,
+      dueDate: v.nextDueDate!,
+      actionPath: '/booking',
+      actionLabel: 'Đặt lịch tiêm',
+      params: { vaccineName: v.vaccineName, dueDate: v.nextDueDate! },
+    });
+  }
+
+  const bday = birthdayReminderOf(pet.birthDate, today);
+  if (bday) out.push(bday);
+  return out;
 }
 
 const getRecommendations: MockHandler = (req) => {
@@ -1031,12 +1376,165 @@ const getRecommendations: MockHandler = (req) => {
   if (!isCustomer(req)) return denied();
   const pet = ownLivingPet(req, 'Thú cưng đã mất, không gợi ý được');
   if (isReply(pet)) return pet;
+  const { items, safetyNotes, weights } = recommendationsOf(req, pet, group as RecoGroup | undefined, limit === undefined ? aiConfig('ai.reco.max_per_group') : Number(limit));
   const response: RecommendationResponse = {
     petId: pet.petId,
     generatedAt: nowIso(),
-    items: recommendationsOf(req, pet, group as RecoGroup | undefined, limit === undefined ? aiConfig('ai.reco.max_per_group') : Number(limit)),
+    algorithmVersion: 'reco-v2.0',
+    weights,
+    items,
+    safetyNotes,
+    reminders: group ? [] : careRemindersOf(req, pet),
   };
   return ok(response);
+};
+
+// ─── Sự kiện & thống kê gợi ý (#15, #16, BR-AI-38) ───
+
+const validWeights = (v: unknown) =>
+  v === undefined ||
+  v === null ||
+  (isObject(v) && optNumber(v.wA) && optNumber(v.wH) && optNumber(v.wP) && optNumber(v.wC));
+
+const validReasonRefList = (v: unknown) =>
+  v === undefined ||
+  v === null ||
+  (Array.isArray(v) && v.every((r) => isObject(r) && typeof r.code === 'string' && isObject(r.params)));
+
+const validRecoEventShape = (v: unknown) =>
+  isObject(v) &&
+  optEnum(v.eventType, RECO_EVENT_TYPES) &&
+  v.eventType !== undefined &&
+  v.eventType !== null &&
+  optEnum(v.group, RECO_GROUPS) &&
+  v.group !== undefined &&
+  v.group !== null &&
+  optEnum(v.itemType, ITEM_TYPES) &&
+  v.itemType !== undefined &&
+  v.itemType !== null &&
+  optInt(v.itemId) &&
+  optNumber(v.score) &&
+  validReasonRefList(v.reasonCodes);
+
+const recordRecoEvents: MockHandler = (req) => {
+  const b = req.body;
+  if (
+    !isObject(b) ||
+    !optInt(b.petId) ||
+    !optString(b.algorithmVersion) ||
+    !validWeights(b.weights) ||
+    !(b.events === undefined || b.events === null || (Array.isArray(b.events) && b.events.every(validRecoEventShape)))
+  ) {
+    return malformed();
+  }
+  const events = Array.isArray(b.events) ? (b.events as Array<{ eventType: RecoEventType; group: RecoGroup; itemType: ItemType; itemId?: number | null; score?: number | null; reasonCodes?: unknown[] | null }>) : null;
+  const bad = invalid([
+    ['petId', 'petId không được thiếu', b.petId === undefined || b.petId === null],
+    ['petId', 'petId phải dương', typeof b.petId === 'number' && b.petId <= 0],
+    ['algorithmVersion', 'algorithmVersion không được thiếu', b.algorithmVersion === undefined || b.algorithmVersion === null],
+    ['algorithmVersion', 'algorithmVersion tối đa 30 ký tự', typeof b.algorithmVersion === 'string' && b.algorithmVersion.length > 30],
+    ['events', 'events không được rỗng', !events || events.length === 0],
+    ['events', 'Tối đa 18 sự kiện mỗi lần gửi', !!events && events.length > 18],
+    ['events', 'itemId không được thiếu', !!events && events.some((e) => e.itemId === undefined || e.itemId === null)],
+    ['events', 'itemId phải dương', !!events && events.some((e) => typeof e.itemId === 'number' && e.itemId <= 0)],
+    ['events', 'reasonCodes tối đa 10 phần tử', !!events && events.some((e) => Array.isArray(e.reasonCodes) && e.reasonCodes.length > 10)],
+  ]);
+  if (bad) return bad;
+  if (!isCustomer(req)) return denied();
+
+  const version = (b.algorithmVersion as string).trim();
+  if (!version) return fail('VALIDATION_FAILED', 'algorithmVersion không được để trống', 400);
+  for (const item of events!) {
+    if ((item.group === 'PRODUCT') !== (item.itemType === 'PRODUCT')) {
+      return fail('VALIDATION_FAILED', 'Nhóm gợi ý và loại mục không khớp', 400);
+    }
+    if (item.eventType === 'ADDED_TO_CART' && item.itemType !== 'PRODUCT') {
+      return ruleFail('BR-AI-38', 'ADDED_TO_CART chỉ áp dụng cho sản phẩm');
+    }
+    if (item.score != null && (item.score < 0 || item.score > 100)) {
+      return fail('VALIDATION_FAILED', 'score phải từ 0 đến 100', 400);
+    }
+  }
+  const petId = Number(b.petId);
+  const pet = myPets(req).find((p) => p.petId === petId);
+  if (!pet) return notFound('thú cưng', petId);
+  if (pet.deceasedOn) return ruleFail('BR-KH-05', 'Thú cưng đã mất, không ghi nhận sự kiện gợi ý');
+
+  const now = Date.now();
+  const today = vnDate(now);
+  const s = load(now);
+  for (const item of events!) {
+    const itemId = Number(item.itemId);
+    if (
+      item.eventType === 'SHOWN' &&
+      s.recoEvents.some(
+        (ev) => ev.eventType === 'SHOWN' && ev.petId === pet.petId && ev.itemType === item.itemType && ev.itemId === itemId && ev.eventDate === today,
+      )
+    ) {
+      continue;
+    }
+    s.recoEvents.push({
+      petId: pet.petId,
+      group: item.group,
+      itemType: item.itemType,
+      itemId,
+      eventType: item.eventType,
+      eventDate: today,
+      algorithmVersion: version,
+      createdAt: now,
+    });
+  }
+  save(s);
+  return noContent();
+};
+
+const rate4 = (num: number, den: number) => (den <= 0 ? 0 : Math.round((num / den) * 10000) / 10000);
+
+const getRecoStats: MockHandler = (req) => {
+  const badQuery = typeError(req.query, ['days']);
+  if (badQuery) return badQuery;
+  const days = req.query.days === undefined ? 30 : Number(req.query.days);
+  const bad = invalid([['days', 'days phải từ 1 tới 365', days < 1 || days > 365]]);
+  if (bad) return bad;
+  if (!isSuperManager(req)) return denied();
+
+  const toMs = Date.now();
+  const fromMs = toMs - days * DAY;
+  const s = load(toMs);
+  const buckets = new Map<string, { group: RecoGroup; algorithmVersion: string; shown: number; clicked: number; dismissed: number; addedToCart: number }>();
+  for (const ev of s.recoEvents) {
+    if (ev.createdAt < fromMs || ev.createdAt > toMs) continue;
+    const key = `${ev.algorithmVersion}\0${ev.group}`;
+    let b = buckets.get(key);
+    if (!b) {
+      b = { group: ev.group, algorithmVersion: ev.algorithmVersion, shown: 0, clicked: 0, dismissed: 0, addedToCart: 0 };
+      buckets.set(key, b);
+    }
+    if (ev.eventType === 'SHOWN') b.shown += 1;
+    else if (ev.eventType === 'CLICKED') b.clicked += 1;
+    else if (ev.eventType === 'DISMISSED') b.dismissed += 1;
+    else if (ev.eventType === 'ADDED_TO_CART') b.addedToCart += 1;
+  }
+  const rows: RecoStatsRow[] = [...buckets.values()]
+    .sort((a, b) => (b.algorithmVersion < a.algorithmVersion ? -1 : b.algorithmVersion > a.algorithmVersion ? 1 : a.group < b.group ? -1 : a.group > b.group ? 1 : 0))
+    .map((r) => ({
+      group: r.group,
+      algorithmVersion: r.algorithmVersion,
+      shown: r.shown,
+      clicked: r.clicked,
+      dismissed: r.dismissed,
+      addedToCart: r.addedToCart,
+      ctr: rate4(r.clicked, r.shown),
+      dismissRate: rate4(r.dismissed, r.shown),
+      addToCartRate: r.group === 'PRODUCT' ? rate4(r.addedToCart, r.shown) : 0,
+    }));
+  const body: RecoStatsResponse = {
+    days,
+    from: new Date(fromMs).toISOString(),
+    to: new Date(toMs).toISOString(),
+    rows,
+  };
+  return ok(body);
 };
 
 // ─── Chatbot (#1, #2; UC90, UC91; 07 §5.2) ───
@@ -1421,6 +1919,8 @@ export const aiRoutes: Record<string, MockHandler> = {
   'POST /api/me/ai/chat': (req) => chat(req, 'me'),
   'GET /api/me/ai/pets/:petId/vaccination-summary': getVaccinationSummary,
   'GET /api/me/ai/pets/:petId/recommendations': getRecommendations,
+  'POST /api/me/ai/recommendations/events': recordRecoEvents,
+  'GET /api/ai/reco-stats': getRecoStats,
   'GET /api/ai/documents': listDocuments,
   'POST /api/ai/documents': createDocument,
   'POST /api/ai/documents/import': importDocument,

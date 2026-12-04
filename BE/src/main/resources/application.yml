@@ -273,6 +273,11 @@ app:
       cron: "${CHAT_LOG_CLEANUP_CRON:29 0 4 * * *}"
       batch-size: 1000
       time-budget: 60s
+    # ST25 (docs/adr/0167, BR-AI-38): xóa sự kiện gợi ý quá [CFG] ai.reco.event_retention_days. 04:10:43, lệch chat-log-cleanup.
+    reco-event-cleanup:
+      cron: "${RECO_EVENT_CLEANUP_CRON:43 10 4 * * *}"
+      batch-size: 1000
+      time-budget: 60s
     # ST10 (docs/adr/0146): hủy đơn online PENDING_PAYMENT quá payment_due_at, nhả giữ hàng (BR-BH-12). Mỗi 15 phút ở phút
     # 6, 21, 36, 51 giây 20: `0 */15` đã là ST02 + ST05, và mọi phút lẻ 5 đã có job dài, nên chọn giây lệch như ST22: ST10 chạy cạnh ST15 ở cả bốn phút, giây 20 giữ hai lần bắt đầu cách nhau.
     online-order-payment-expiry:

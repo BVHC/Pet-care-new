@@ -107,4 +107,38 @@ class OrderAiReadIT extends AiReadItSupport {
         assertThat(byVisit).containsOnly(entry(visit1, List.of(svcA, svcB)), entry(visit2, List.of(svcA, svcA)));
         assertThat(none).isEmpty();
     }
+
+    @Test
+    void coPurchaseCountsDistinctPaidOrdersSinceVnMidnightAndSkipsUnpaidOrBeforeSince() {
+        long customer = AiReadFixtures.next();
+        long a = AiReadFixtures.next();
+        long b = AiReadFixtures.next();
+        long c = AiReadFixtures.next();
+        LocalDate since = LocalDate.of(2026, 10, 1);
+        Instant sinceStart = startOfDayVn(since);
+
+        // Đơn 1: mua (a, a, b) ở PAID đúng sinceStart -> a và b tính 1 đơn chung
+        long o1 = fx.order(customer, null, "PAID", sinceStart);
+        fx.goodsLine(o1, a, 1);
+        fx.goodsLine(o1, a, 2);
+        fx.goodsLine(o1, b, 1);
+        // Đơn 2: mua (a, b)
+        long o2 = fx.order(customer, null, "PAID", noonVn(LocalDate.of(2026, 10, 5)));
+        fx.goodsLine(o2, a, 1);
+        fx.goodsLine(o2, b, 1);
+        // Đơn 3: chỉ mua (a)
+        long o3 = fx.order(customer, null, "PAID", noonVn(LocalDate.of(2026, 10, 6)));
+        fx.goodsLine(o3, a, 1);
+        // Đơn 4: OPEN / CANCELLED / trước sinceStart không tính
+        long oOpen = fx.order(customer, null, "OPEN", noonVn(LocalDate.of(2026, 10, 7)));
+        fx.goodsLine(oOpen, a, 1);
+        fx.goodsLine(oOpen, c, 1);
+        long oBefore = fx.order(customer, null, "PAID", sinceStart.minusMillis(1));
+        fx.goodsLine(oBefore, a, 1);
+        fx.goodsLine(oBefore, c, 1);
+
+        assertThat(orders.findCoPurchaseCounts(List.of(a), since))
+                .containsExactly(new OrderQueryApi.CoPurchaseStat(a, b, 2L, 3L));
+        assertThat(orders.findCoPurchaseCounts(List.of(), since)).isEmpty();
+    }
 }

@@ -6,8 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import com.petcare.module.ai.dto.ReasonRef;
 import com.petcare.module.ai.entity.ProfileCriteria;
-import com.petcare.module.customer.api.Species;
 
 /**
  * Điểm thuộc tính A ∈ [0, 1] và loại mục (07 §7.3, BR-AI-20). Tiêu chí <i>đánh giá được</i> là tiêu chí có định nghĩa trong
@@ -18,10 +18,12 @@ import com.petcare.module.customer.api.Species;
 final class RecoAttributes {
 
     static final BigDecimal NEUTRAL = new BigDecimal("0.3");
-    private static final String GENERIC_REASON = "Phù hợp chung";
 
-    /** {@code reasons} sinh từ mẫu theo từng tiêu chí khớp (BR-AI-22), không dùng LLM. */
-    record Match(BigDecimal a, List<String> reasons) {
+    /** {@code reasonCodes} sinh từ dữ kiện gốc, {@code reasons()} dựng câu mẫu từ đó (BR-AI-22, BR-AI-37). */
+    record Match(BigDecimal a, List<ReasonRef> reasonCodes) {
+        List<String> reasons() {
+            return reasonCodes.stream().map(RecoReasonGenerator::render).toList();
+        }
     }
 
     private RecoAttributes() {
@@ -29,7 +31,7 @@ final class RecoAttributes {
 
     /** {@code criteria} null = mục chưa có hồ sơ. */
     static Optional<Match> evaluate(ProfileCriteria criteria, PetFacts pet) {
-        List<String> reasons = new ArrayList<>();
+        List<ReasonRef> reasons = new ArrayList<>();
         int evaluable = 0;
         int matched = 0;
         if (criteria != null) {
@@ -39,7 +41,7 @@ final class RecoAttributes {
                     return Optional.empty();
                 }
                 matched++;
-                reasons.add("Phù hợp với " + speciesName(pet.species()));
+                reasons.add(RecoReasonGenerator.speciesMatch(pet.species()));
             }
             if ((criteria.minAgeWeeks() != null || criteria.maxAgeWeeks() != null) && pet.ageWeeks() != null) {
                 evaluable++;
@@ -49,7 +51,7 @@ final class RecoAttributes {
                     return Optional.empty();
                 }
                 matched++;
-                reasons.add(ageReason(criteria.minAgeWeeks(), criteria.maxAgeWeeks()));
+                reasons.add(RecoReasonGenerator.ageRange(criteria.minAgeWeeks(), criteria.maxAgeWeeks()));
             }
             if ((criteria.minWeightKg() != null || criteria.maxWeightKg() != null) && pet.weightKg() != null) {
                 evaluable++;
@@ -58,7 +60,7 @@ final class RecoAttributes {
                     return Optional.empty();
                 }
                 matched++;
-                reasons.add(weightReason(criteria.minWeightKg(), criteria.maxWeightKg()));
+                reasons.add(RecoReasonGenerator.weightRange(criteria.minWeightKg(), criteria.maxWeightKg()));
             }
             if (!criteria.breedKeywords().isEmpty() && pet.breed() != null && !pet.breed().isBlank()) {
                 evaluable++;
@@ -68,40 +70,14 @@ final class RecoAttributes {
                         .orElse(null);
                 if (keyword != null) {
                     matched++;
-                    reasons.add("Phù hợp giống " + keyword.trim());
+                    reasons.add(RecoReasonGenerator.breedMatch(keyword));
                 }
             }
         }
         if (evaluable == 0) {
-            return Optional.of(new Match(NEUTRAL, List.of(GENERIC_REASON)));
+            return Optional.of(new Match(NEUTRAL, List.of(RecoReasonGenerator.generic())));
         }
         BigDecimal a = BigDecimal.valueOf(matched).divide(BigDecimal.valueOf(evaluable), MathContext.DECIMAL64);
-        return Optional.of(new Match(a, reasons));
-    }
-
-    private static String speciesName(Species species) {
-        return switch (species) {
-            case DOG -> "chó";
-            case CAT -> "mèo";
-            case OTHER -> "thú cưng loài khác";
-        };
-    }
-
-    private static String ageReason(Integer min, Integer max) {
-        if (min != null && max != null) {
-            return "Phù hợp độ tuổi " + min + "–" + max + " tuần";
-        }
-        return min != null ? "Phù hợp từ " + min + " tuần tuổi" : "Phù hợp tới " + max + " tuần tuổi";
-    }
-
-    private static String weightReason(BigDecimal min, BigDecimal max) {
-        if (min != null && max != null) {
-            return "Phù hợp cân nặng " + kg(min) + "–" + kg(max) + " kg";
-        }
-        return min != null ? "Phù hợp từ " + kg(min) + " kg" : "Phù hợp tới " + kg(max) + " kg";
-    }
-
-    private static String kg(BigDecimal value) {
-        return value.stripTrailingZeros().toPlainString().replace('.', ',');
+        return Optional.of(new Match(a, List.copyOf(reasons)));
     }
 }

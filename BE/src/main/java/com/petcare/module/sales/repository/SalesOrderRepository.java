@@ -145,6 +145,46 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
             """)
     List<VisitServiceRow> findVisitServiceIds(@Param("visitIds") Collection<Long> visitIds);
 
+    /** I-15 (UC92, BR-AI-40, docs/adr/0169): cặp mua chung trên Order PAID từ {@code from}, khử trùng dòng cùng sản phẩm trong một đơn. */
+    @Query(value = """
+            WITH paid_items AS (
+                SELECT DISTINCT o.id AS order_id, l.product_id
+                FROM orders o
+                JOIN order_lines l ON l.order_id = o.id
+                WHERE o.status = 'PAID'
+                  AND o.paid_at >= :from
+                  AND l.product_id IS NOT NULL
+            ),
+            anchor_totals AS (
+                SELECT product_id AS anchor_id, COUNT(*) AS anchor_orders
+                FROM paid_items
+                WHERE product_id IN (:anchorIds)
+                GROUP BY product_id
+            )
+            SELECT a.product_id AS anchorProductId,
+                   b.product_id AS otherProductId,
+                   COUNT(*) AS sharedOrders,
+                   t.anchor_orders AS anchorOrders
+            FROM paid_items a
+            JOIN paid_items b ON b.order_id = a.order_id AND b.product_id <> a.product_id
+            JOIN anchor_totals t ON t.anchor_id = a.product_id
+            WHERE a.product_id IN (:anchorIds)
+            GROUP BY a.product_id, b.product_id, t.anchor_orders
+            ORDER BY a.product_id ASC, b.product_id ASC
+            """, nativeQuery = true)
+    List<CoPurchaseRow> findCoPurchases(@Param("anchorIds") Collection<Long> anchorIds,
+            @Param("from") java.time.Instant from);
+
+    interface CoPurchaseRow {
+        Long getAnchorProductId();
+
+        Long getOtherProductId();
+
+        long getSharedOrders();
+
+        long getAnchorOrders();
+    }
+
     interface PurchaseRow {
         Long getProductId();
 

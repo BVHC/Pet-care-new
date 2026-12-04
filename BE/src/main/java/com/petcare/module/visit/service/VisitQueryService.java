@@ -53,6 +53,12 @@ public class VisitQueryService implements VisitQueryApi {
     }
 
     @Override
+    public Optional<LocalDate> findPendingFollowUpDate(long petId, LocalDate today) {
+        Objects.requireNonNull(today, "today");
+        return serviceUsage.findPendingFollowUpDate(petId, today);
+    }
+
+    @Override
     public Optional<VisitSummary> findVisit(Long visitId) {
         Objects.requireNonNull(visitId, "visitId");
         return visits.findSummary(visitId).map(mapper::toSummary);

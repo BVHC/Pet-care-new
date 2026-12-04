@@ -94,6 +94,7 @@
 | BR-KH-08 | Chuyển chủ | Lễ tân thực hiện khi chủ cũ có mặt hoặc đã xác nhận, và chủ mới đã có hồ sơ. Lịch sử khám, tiêm, lưu trú đi theo thú; Order và hóa đơn cũ ở lại với chủ cũ. Lịch hẹn và đặt chỗ `BOOKED` của thú bị hủy (không tính hủy muộn), nhắc tái chủng và tái khám đi theo thú sang chủ mới. Kể từ thời điểm chuyển, chủ cũ mất quyền xem thú. Ghi audit. | UC26 | Không cho chuyển khi thú có Visit mở, Order `PENDING` hoặc đang lưu trú. |
 | ~~BR-KH-09~~ | ~~Thú trùng khi liên kết~~ | Bỏ ở v11: liên kết chỉ gắn tài khoản vào hồ sơ có sẵn (BR-TK-19), không còn hai hồ sơ cần gộp. Giữ mã để không lệch số. | — | — |
 | BR-KH-10 | Tra cứu & nghi trùng hồ sơ | *(v16)* Tra cứu (UC23) theo SĐT, họ tên, email hoặc tên thú cưng. Tra theo SĐT có thể trả về nhiều hồ sơ; mỗi hồ sơ hiển thị họ tên, email đã che và danh sách thú cưng để nhân viên chọn đúng người. Khi lễ tân tạo hồ sơ, hoặc khi SĐT của một hồ sơ được sửa thành số đã có ở hồ sơ khác: cảnh báo nghi trùng kèm danh sách các hồ sơ đó. | UC22, UC23, UC24 | Nghi trùng: cảnh báo, không chặn. |
+| BR-KH-15 | Dị ứng của thú cưng | Danh mục 10 dị nguyên cố định (`CHICKEN`, `BEEF`, `PORK`, `FISH`, `LAMB`, `DAIRY`, `EGG`, `WHEAT`, `CORN`, `SOY`). Chủ hiện tại và bác sĩ (`VET`) khai / sửa (`PUT /api/pets/{petId}/allergies`), lễ tân và chăm sóc xem (`GET`). Mỗi lần ghi thay cả danh sách: dòng bỏ đi bị xóa mềm (`removed_at`, `removed_by`), đổi ghi chú thì xóa mềm dòng cũ rồi thêm dòng mới; mỗi dị nguyên tối đa 1 dòng đang hiệu lực trên một thú; thú đã mất chỉ đọc (BR-KH-05). Dùng cho bộ lọc an toàn gợi ý sản phẩm (BR-AI-36), không thay thế bệnh án. | UC24, UC92 | Từ chối ghi chú > 200 ký tự / trùng / > 10 mục (`VALIDATION_FAILED`), mã lạ (`MALFORMED_REQUEST`), vai trò ngoài chủ / VET (403), thú đã mất (`BR-KH-05`). |
 
 ## 6. Sản phẩm & dịch vụ (SP) — 📝
 
@@ -288,7 +289,7 @@
 | Mã BR | Nội dung | UC / ST | Nguồn |
 |---|---|---|---|
 | BR-NS-01…12 | Nhân sự | UC34–38 | §7 của file này |
-| BR-AI-01…28 | Trí tuệ nhân tạo | UC90–94, ST22, ST23 | `07` §4 |
+| BR-AI-01…36 | Trí tuệ nhân tạo | UC90–94, ST22, ST23 | `07` §4 |
 | BR-SP-08, 10, 11 | Phí vận chuyển, định mức vật tư | UC32 | `08` §A |
 | BR-BH-07…12 | Giỏ hàng, đơn online | UC61–65 | `08` §B (BR-BH-13…15 trả hàng bỏ ở ADR-0156) |
 | BR-TG-06…11 | Thanh toán online | UC63, ST11 | `08` §C (BR-TG-12…14 hoàn tiền bỏ ở ADR-0156; BR-TG-10 đối soát cổng / ST14 bỏ ở ADR-0162) |

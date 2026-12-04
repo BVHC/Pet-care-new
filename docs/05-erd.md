@@ -390,6 +390,22 @@ Quota riêng của một khung giờ cụ thể, ghi đè quota mặc định (B
 
 - Index: `(recorded_by) WHERE recorded_by IS NOT NULL` — kiểm FK khi xóa `accounts` (V7, ADR-0018)
 
+### `pet_allergies` — PART (`Pet`, V69, ADR-0165)
+
+| Cột | Kiểu | Ràng buộc | Ghi chú |
+|---|---|---|---|
+| id | BIGINT | PK | |
+| pet_id | BIGINT | NN, FK→pets | |
+| allergen | VARCHAR(30) | NN, CHECK `ck_pet_allergies_allergen` | `CHICKEN`, `BEEF`, `PORK`, `FISH`, `LAMB`, `DAIRY`, `EGG`, `WHEAT`, `CORN`, `SOY` (BR-KH-15) |
+| note | VARCHAR(200) | ? | Ghi chú ngắn |
+| recorded_by | BIGINT | NN, FK→accounts | |
+| removed_at | TIMESTAMPTZ | ? | Khác NULL = đã xóa mềm |
+| removed_by | BIGINT | ?, FK→accounts | Cả hai `removed_*` cùng NULL hoặc cùng khác NULL (`ck_pet_allergies_removed`) |
+| created_at, updated_at | TIMESTAMPTZ | NN | Xóa mềm sửa dòng tại chỗ nên bảng `PART` mang đủ cả hai cột (`SchemaMigrationIT`) |
+
+- Index: `UNIQUE (pet_id, allergen) WHERE removed_at IS NULL` (`ux_pet_allergies_active`) — mỗi dị nguyên tối đa 1 dòng hiệu lực trên một thú
+- Index: `(pet_id)` (`ix_pet_allergies_pet_id` — không partial để kiểm FK khi xóa cứng thú BR-KH-06); `(recorded_by)` (`ix_pet_allergies_recorded_by`); `(removed_by) WHERE removed_by IS NOT NULL` (`ix_pet_allergies_removed_by`)
+
 ## 4. Danh mục sản phẩm & dịch vụ (SP)
 
 ### `product_categories` — REF
@@ -1134,6 +1150,7 @@ Domain model gộp "bản bổ sung" vào CareLog; tách thành bảng con để
 | Address | `addresses` | CashierShift | `cashier_shifts` |
 | Pet | `pets` | Supplier | `suppliers` |
 | WeightRecord | `weight_records` | InventoryItem | `inventory_items` |
+| PetAllergy | `pet_allergies` | — | — |
 | ProductCategory | `product_categories` | StockLot | `stock_lots` |
 | Product | `products` | StockReceipt | `stock_receipts`, `stock_receipt_lines` |
 | Service | `services` | StockAdjustment | `stock_adjustments`, `stock_adjustment_lines` |
@@ -1264,6 +1281,7 @@ Mục 1–4: các câu hỏi mở của bản v14, chốt ở v15. Mục 5: thay
 | `ai_chunks` | PART |  | `07` §8 |
 | `ai_chat_logs` | LOG |  | `07` §8 |
 | `ai_item_profiles` | REF |  | `07` §8 |
+| `ai_reco_events` | LOG |  | `07` §8 |
 | `shipping_fee_configs` | REF |  | `08` §A |
 | `branch_home_visit_fees` | REF |  | `08` §A |
 | `service_material_norms` | REF |  | `08` §A |

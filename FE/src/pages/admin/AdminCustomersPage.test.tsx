@@ -54,5 +54,9 @@ describe('AdminCustomersPage — bác sĩ tra cứu khách & thú (UC23)', () =>
     expect(await within(drawer).findByText('Viêm da dị ứng — tái khám')).toBeInTheDocument();
     expect(within(drawer).getByText(/Ghi chú nội bộ: Chủ hay quên/)).toBeInTheDocument();
     expect(within(drawer).queryByLabelText('Cân nặng (kg)')).not.toBeInTheDocument();
+
+    await user.click(within(drawer).getByRole('tab', { name: 'Hồ sơ' }));
+    expect(await within(drawer).findByText('Chưa khai báo dị ứng')).toBeInTheDocument();
+    expect(within(drawer).queryAllByRole('button').filter((b) => b.hasAttribute('aria-pressed'))).toHaveLength(0);
   });
 });

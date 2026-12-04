@@ -1,11 +1,13 @@
 package com.petcare.module.ai.entity;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.List;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import com.petcare.module.customer.api.Allergen;
 import com.petcare.platform.model.TimestampedEntity;
 
 import jakarta.persistence.Column;
@@ -65,6 +67,16 @@ public class AiItemProfile extends TimestampedEntity {
     @Column(name = "repeat_interval_days")
     private Short repeatIntervalDays;
 
+    @Column(name = "edible")
+    private Boolean edible;
+
+    @Column(name = "ingredients_verified", nullable = false)
+    private boolean ingredientsVerified;
+
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "ingredient_tags", columnDefinition = "varchar(30)[]", nullable = false)
+    private String[] ingredientTags = new String[0];
+
     @Column(name = "updated_by")
     private Long updatedBy;
 
@@ -91,12 +103,17 @@ public class AiItemProfile extends TimestampedEntity {
         this.maxWeightKg = criteria.maxWeightKg();
         this.breedKeywords = criteria.breedKeywords().isEmpty() ? null : criteria.breedKeywords().toArray(String[]::new);
         this.repeatIntervalDays = toShort(criteria.repeatIntervalDays());
+        this.edible = criteria.edible();
+        this.ingredientsVerified = criteria.ingredientsVerified();
+        this.ingredientTags = criteria.ingredientTags().stream().map(Allergen::name).toArray(String[]::new);
         this.updatedBy = actor;
     }
 
     public ProfileCriteria criteria() {
         return new ProfileCriteria(species, toInt(minAgeWeeks), toInt(maxAgeWeeks), minWeightKg, maxWeightKg,
-                breedKeywords == null ? List.of() : List.of(breedKeywords), toInt(repeatIntervalDays));
+                breedKeywords == null ? List.of() : List.of(breedKeywords), toInt(repeatIntervalDays), edible,
+                ingredientsVerified,
+                ingredientTags == null ? List.of() : Arrays.stream(ingredientTags).map(Allergen::valueOf).toList());
     }
 
     private static Short toShort(Integer value) {

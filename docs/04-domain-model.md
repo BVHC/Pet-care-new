@@ -60,8 +60,9 @@
 |---|---|---|---|---|---|---|---|
 | Customer | ROOT | | Hồ sơ chủ thú cưng, dùng chung toàn chuỗi. Nguồn online (tạo khi đăng ký, có cờ chờ quyết định liên kết) hoặc tại quầy | 1–1? Account; 1–n Pet, Address, Appointment, Order | | *(v16)* SĐT không duy nhất; bắt buộc với hồ sơ tại quầy, không bắt buộc với hồ sơ online. Hồ sơ online chưa phát sinh dữ liệu bị xóa khi liên kết vào hồ sơ tại quầy. BR-TK-19; BR-KH-01, 10 | 1 |
 | Address | PART | Customer | Sổ địa chỉ | | | Tối đa 5, đúng 1 mặc định. BR-TK-18 | 1 |
-| Pet | ROOT | | Thú cưng; có ngày mất (đã mất thì chỉ đọc) | n–1 Customer (chủ hiện tại); 1–n WeightRecord, Vaccination, Visit, BoardingBooking | | Khóa loài khi đã có bệnh án/mũi tiêm. Chuyển chủ chỉ đổi chủ hiện tại; Order cũ giữ `customer_id` của chủ cũ. BR-KH-02, 03, 05, 06, 08 | 1 |
+| Pet | ROOT | | Thú cưng; có ngày mất (đã mất thì chỉ đọc) | n–1 Customer (chủ hiện tại); 1–n WeightRecord, PetAllergy, Vaccination, Visit, BoardingBooking | | Khóa loài khi đã có bệnh án/mũi tiêm. Chuyển chủ chỉ đổi chủ hiện tại; Order cũ giữ `customer_id` của chủ cũ. BR-KH-02, 03, 05, 06, 08, 15 | 1 |
 | WeightRecord | LOG | | Một lần đo cân nặng (VET khi khám, người nhận thú lưu trú, hoặc chủ tự khai) | n–1 Pet; n–1? Visit; n–1? BoardingBooking | | Cân nặng hiện tại = bản ghi mới nhất. BR-KH-04 | 1 |
+| PetAllergy | PART | Pet | Dị ứng đã khai báo của thú theo 10 dị nguyên cố định (dùng cho BR-AI-36) | n–1 Pet | | Thay cả tập qua `PUT /pets/{petId}/allergies`; bỏ hoặc đổi ghi chú = xóa mềm; xóa cứng kèm Pet ở BR-KH-06. BR-KH-15 | 2 |
 
 ## 4. Danh mục sản phẩm & dịch vụ (SP)
 

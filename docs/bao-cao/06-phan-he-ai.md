@@ -21,8 +21,9 @@ Chatbot dùng **RAG** (retrieval-augmented generation, truy hồi kết hợp si
 | UC94 | Khai báo hồ sơ gợi ý | A04 |
 | ST22 | Nạp lại chỉ mục tri thức; đồng bộ phác đồ và bài viết | Hệ thống |
 | ST23 | Xóa nhật ký hỏi đáp quá hạn lưu | Hệ thống |
+| ST25 | Xóa sự kiện gợi ý quá hạn lưu | Hệ thống |
 
-**Ngoài phạm vi:** chẩn đoán, kê đơn, nêu thuốc hay liều; bệnh án của một thú cụ thể; huấn luyện mô hình; ảnh và giọng nói; gợi ý thuốc, vaccine, dịch vụ khám. **Điều chỉnh so với đề cương** (Bảng 1.3, dòng 8 và 9): đề cương ghi phân hệ AI "chưa có trong đặc tả"; hiện hành có đặc tả riêng (14 endpoint, 35 quy tắc, 1 máy trạng thái, 2 tác vụ; Bảng S.5), dùng Gemini sau một interface trừu tượng và kho vector pgvector (ADR-0109, ADR-0110). Chương gọi thao tác bằng tên.
+**Ngoài phạm vi:** chẩn đoán, kê đơn, nêu thuốc hay liều; bệnh án của một thú cụ thể; huấn luyện mô hình; ảnh và giọng nói; gợi ý thuốc, vaccine, dịch vụ khám. **Điều chỉnh so với đề cương** (Bảng 1.3, dòng 8 và 9): đề cương ghi phân hệ AI "chưa có trong đặc tả"; hiện hành có đặc tả riêng (16 endpoint, 40 quy tắc, 1 máy trạng thái, 3 tác vụ; `docs/07`), dùng Gemini sau một interface trừu tượng và kho vector pgvector (ADR-0109, ADR-0110) cho chatbot và luật tất định (ADR-0133, ADR-0165–0169) cho gợi ý. Chương gọi thao tác bằng tên.
 
 ## 6.2. Kiến trúc RAG và các lớp chặn
 
@@ -178,18 +179,44 @@ erDiagram
     bigint product_id FK
     varchar species
     int repeat_interval_days
+    boolean edible "S3 V69"
+    boolean ingredients_verified "S3 V69"
+    varchar[] ingredient_tags "S3 V69"
+  }
+  ai_reco_events {
+    bigint id PK
+    bigint customer_id
+    bigint pet_id
+    varchar reco_group "GROOMING, BOARDING, PRODUCT"
+    varchar event_type "SHOWN, CLICKED, DISMISSED, ADDED_TO_CART"
+    varchar algorithm_version "reco-v2.0"
+    timestamptz created_at
   }
 ```
 
-**Hình 6.3. Mô hình dữ liệu của phân hệ AI.** *Nguồn: `docs/07` mục 8; ADR-0134, ADR-0136, ADR-0147.* Bốn bảng, đã rút gọn cột. `ai_chat_logs` cố ý không có khóa ngoại tới tài khoản hay IP (BR-AI-24); mỗi dòng `ai_item_profiles` thuộc đúng một dịch vụ hoặc một sản phẩm.
+**Hình 6.3. Mô hình dữ liệu của phân hệ AI.** *Nguồn: `docs/07` mục 8; ADR-0134, ADR-0136, ADR-0147, ADR-0165, ADR-0167.* Năm bảng phần `ai`, đã rút gọn cột (`pet_allergies` thuộc `customer`). `ai_chat_logs` và `ai_reco_events` cố ý không có khóa ngoại tới tài khoản hay thú cưng (BR-AI-24, BR-AI-38); mỗi dòng `ai_item_profiles` thuộc đúng một dịch vụ hoặc một sản phẩm.
 
-## 6.6. Gợi ý cá nhân hóa và hồ sơ gợi ý
+## 6.6. Gợi ý cá nhân hóa v2 (UC92) và hồ sơ gợi ý (UC94)
 
-Gợi ý (UC92) là **chấm điểm theo luật**, không huấn luyện mô hình và không gọi mô hình ngôn ngữ, nên minh bạch và kiểm thử được; lý do sinh từ mẫu. Ba nhóm: dịch vụ thẩm mỹ, loại chuồng, sản phẩm; không bao giờ gợi ý thuốc, vaccine, hàng kê đơn hay dịch vụ khám và tiêm (BR-AI-18). Quyền sở hữu thú kiểm lại ở mỗi lần gọi, trước cả bộ nhớ đệm.
+Gợi ý (UC92) là **chấm điểm theo luật tất định**, không huấn luyện mô hình học máy và không gọi mô hình ngôn ngữ (S7 chuyển thành hướng phát triển), bảo đảm minh bạch, giải thích được và kiểm thử từng thành phần (`RecoSafetyFilter`, `RecoReasonGenerator`, `RecoEventService`, `CareReminderService`, `CoPurchaseScorer`). Ba nhóm xếp hạng: dịch vụ thẩm mỹ (`GROOMING`), loại chuồng (`BOARDING`), sản phẩm (`PRODUCT`); không bao giờ gợi ý thuốc, vaccine, hàng kê đơn hay dịch vụ khám và tiêm (`BR-AI-18`). Quyền sở hữu và trạng thái còn sống của thú được kiểm lại ở mỗi lần gọi trước bộ nhớ đệm.
 
-Điểm là `100 × (0,5·A + 0,3·H + 0,2·P)` (ADR-0133). **A** là độ phù hợp thuộc tính: tỷ lệ tiêu chí khớp trên các tiêu chí đánh giá được (loài, tuổi, cân nặng, giống); loài, tuổi hoặc cân nặng đánh giá được mà không khớp thì loại mục; không tiêu chí nào đánh giá được thì A = 0,3. **H** là lịch sử dùng (đến hạn dùng lại thì 1,0; chưa dùng nhưng đã dùng loại tương tự thì 0,4). **P** là độ phổ biến trong 90 ngày gần nhất, chia cho giá trị lớn nhất của nhóm. Ví dụ minh họa của đặc tả (không phải số đo): chó poodle 20 tuần nặng 3,2 kg; "Tắm và vệ sinh chó nhỏ" có A = 1,0, H = 1,0, P = 0,6 nên điểm 92,0; "Cắt tỉa lông chó lớn" (hồ sơ từ 15 kg) bị loại; "Spa thư giãn" chưa có hồ sơ (A = 0,3, H = 0,4, P = 0,5) nên điểm 37,0.
+```mermaid
+flowchart LR
+  U["Ứng viên BR-AI-19<br/>(đang bán, còn tồn)"] --> F["Lọc dị ứng S3 (RecoSafetyFilter)<br/>theo thứ tự §0.3 + safetyNotes"]
+  F --> D["Loại mục DISMISSED 90 ngày (S4)<br/>cùng c_max tính trước lọc"]
+  D --> S["Chấm điểm A, H, P, C (S6/BR-AI-40)<br/>+ RecoReasonGenerator (S9: reco-v2.0)"]
+  S --> R["Gắn nhắc chăm sóc CareReminderService (S2)<br/>tính ngoài cache (4 loại khẩn)"]
+  R --> E["Phản hồi UI + nhật ký ai_reco_events (S4)<br/>SHOWN / CLICKED / DISMISSED / ADDED_TO_CART"]
+```
 
-**Hồ sơ gợi ý (UC94)** khai loài, khoảng tuổi, khoảng cân nặng, từ khóa giống, chu kỳ dùng lại cho từng dịch vụ thẩm mỹ và sản phẩm; lưu ghi đè toàn bộ, gửi rỗng là xóa. **Điểm yếu nằm ở dữ liệu:** danh mục vốn không có các thuộc tính này nên phải có hồ sơ riêng và người nhập, mục chưa có hồ sơ chỉ nhận điểm trung tính; độ phổ biến của sản phẩm tính toàn chuỗi vì đơn bán lẻ không gắn với thú; ngưỡng tuổi "già" theo loài là giá trị tạm. Chưa kiểm được hồ sơ thật đã nhập đến đâu và chưa đo hiệu năng lượt không trúng bộ nhớ đệm; giao diện đã gọi thao tác này trên backend thật ngày 11/11/2026, không có số đo hiệu năng. `TODO(T84)`.
+**Hình 6.4. Luồng gợi ý cá nhân hóa v2 (UC92).** *Nguồn: `docs/07` mục 7; ADR-0165 đến ADR-0169.*
+
+- **Bộ lọc dị ứng và `safetyNotes` (S3, ADR-0165, `BR-AI-36`):** Áp dụng cứng cho nhóm `PRODUCT` **trước** `RecoAttributes` (`c_max` tính trước lọc). Khi thú có dị ứng đã khai (`pet_allergies`, V69): (1) ẩn mục có nhãn thành phần giao tập dị nguyên (kể cả sản phẩm không ăn được như dầu gội); (2) với mục còn lại, nếu chưa có hồ sơ hoặc không (`edible=false`) và chưa xác minh thành phần thì ẩn dưới mã `INGREDIENTS_UNKNOWN`. Phản hồi trả kèm `safetyNotes` đếm số mục đã ẩn; giao diện không bao giờ khẳng định sản phẩm `"an toàn"` (chỉ nêu *"Chưa có dị ứng nào được khai báo"* khi thú chưa khai). Ngoài ra, cùng danh mục sản phẩm chỉ xét đơn hàng của sản phẩm cùng loài hoặc chưa gắn loài để tránh trộn chó/mèo.
+- **Minh bạch phiên bản & lý do có cấu trúc (S9, ADR-0166, `BR-AI-37`):** Phản hồi gắn `algorithmVersion = "reco-v2.0"` cùng ảnh chụp trọng số `weights` (`wA, wH, wP[, wC]`). Mỗi mục trả kèm `reasonCodes[]` có cấu trúc thông qua `RecoReasonGenerator` để dựng `reasons[]` tiếng Việt từ dữ kiện thật.
+- **Nhật ký phản hồi, ẩn theo thú & thống kê (S4, ADR-0167, `BR-AI-38`, ST25):** Bảng `ai_reco_events` (V70) ghi nhận `SHOWN` (khử trùng lặp theo thú, mục, ngày VN), `CLICKED`, `DISMISSED` (ẩn mục cho riêng thú đó trong `ai.reco.dismiss_days = 90` ngày và đưa vào khóa cache `trace()`), và `ADDED_TO_CART`. Quản lý chuỗi (`SUPER_MANAGER`) xem bảng tổng hợp CTR, tỉ lệ ẩn và tỉ lệ thêm giỏ theo nhóm và phiên bản tại tab *Thống kê gợi ý* (`#16`); job `ST25` dọn sự kiện quá hạn `ai.reco.event_retention_days = 365` ngày.
+- **Nhắc chăm sóc đúng thời điểm (S2, ADR-0168, `BR-AI-39`):** Nhóm thẻ nhắc `reminders[]` tách khỏi điểm và **luôn tính ngoài cache** mỗi lượt gọi (rỗng khi truyền `group`): tiêm quá hạn (`VACCINE_OVERDUE`) → tái khám sắp tới (`FOLLOW_UP_DUE` qua `VisitQueryApi.findPendingFollowUpDate`, bỏ qua khi đã có lịch hẹn khám `hasBookedMedical` hoặc đã có Visit `EXAM` mới hơn) → tiêm sắp đến (`VACCINE_DUE_SOON`) → sinh nhật trong 14 ngày (`BIRTHDAY_SOON`, `ageYears >= 1`). Không thẻ nhắc nào nêu thuốc, liều hay chẩn đoán.
+- **Đồng xuất hiện mua chung `C` (S6, ADR-0169, `BR-AI-40`):** Với nhóm `PRODUCT`, khi `ai.reco.weight_copurchase = 0,2` và sản phẩm neo cùng loài (hoặc chưa gắn loài) có ít nhất `ai.reco.copurchase_min_support = 3` đơn `PAID` mua kèm trong 90 ngày gần nhất (`OrderQueryApi.findCoPurchaseCounts`), công thức chuyển sang `100 × (0,4·A + 0,24·H + 0,16·P + 0,2·C)` kèm lý do *"Khách mua {tên SP} thường mua thêm"*. Khi dưới ngưỡng hoặc ở nhóm dịch vụ, công thức giữ nguyên **0,5 / 0,3 / 0,2** (`100 × (0,5·A + 0,3·H + 0,2·P)`).
+- **Hồ sơ gợi ý (UC94) và bộ ca vàng (S8):** UC94 bổ sung `edible`, `ingredientsVerified`, `ingredientTags` bên cạnh loài, khoảng tuổi, khoảng cân, từ khóa giống và chu kỳ dùng lại. **Bộ ca vàng 24 ca (`docs/testcases/reco-golden-set.md`) do nhóm tự lập từ luật nghiệp vụ (không phải bác sĩ thú y thẩm định)** và được thực thi tự động qua `RecoGoldenSetTest`: 0 vi phạm lọc dị ứng, 24/24 ca đạt mục kỳ vọng trong Top 6, đồng thời các đột biến cô lập trên `RecoSafetyFilter`, `RecoEventService`, `CareReminderService` và `CoPurchaseScorer` đều bị bắt. Phép kiểm chứng giấu lần mua trên giỏ giả lập chỉ đánh dấu *kiểm tra hợp lý offline* (không công bố Precision@K, Recall@K hay NDCG@K do thiếu dữ liệu người dùng thật; hướng phát triển tiếp theo khi đủ dữ liệu tương tác mới xét LightFM hoặc S7 Gemini diễn đạt lại câu lý do).
 
 ## 6.7. Đánh giá
 

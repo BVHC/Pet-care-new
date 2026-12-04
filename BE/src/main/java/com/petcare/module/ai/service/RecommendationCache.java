@@ -9,7 +9,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
 import com.petcare.module.ai.dto.RecoGroup;
+import com.petcare.module.ai.dto.RecoWeightsSnapshot;
 import com.petcare.module.ai.dto.RecommendedItem;
+import com.petcare.module.ai.dto.SafetyNote;
 
 /**
  * Bộ nhớ đệm gợi ý theo tiến trình (BR-AI-23, docs/adr/0133): khóa là {@code petId} + mã băm đặc điểm thú và dấu vết lịch sử,
@@ -23,7 +25,8 @@ public class RecommendationCache {
     private static final int PRUNE_THRESHOLD = 1000;
 
     /** Kết quả đã xếp hạng, chưa cắt theo nhóm hay giới hạn. */
-    record Ranked(Instant generatedAt, Map<RecoGroup, List<RecommendedItem>> byGroup) {
+    record Ranked(Instant generatedAt, RecoWeightsSnapshot weights, Map<RecoGroup, List<RecommendedItem>> byGroup,
+            List<SafetyNote> safetyNotes) {
     }
 
     private record Entry(Ranked ranked, Instant expiresAt) {

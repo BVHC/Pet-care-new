@@ -4,12 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.petcare.module.AiReadFixtures;
 import com.petcare.module.AiReadItSupport;
+import com.petcare.module.customer.api.Allergen;
 import com.petcare.module.customer.api.PetQueryApi;
 import com.petcare.module.customer.api.PetQueryApi.LivingPet;
 import com.petcare.module.customer.api.Sex;
@@ -105,5 +107,17 @@ class PetAiReadIT extends AiReadItSupport {
         assertThat(pets.findLivingPetsOfCustomer(former)).isEmpty();
         assertThat(pets.findLivingPetsOfCustomer(newer)).extracting(LivingPet::petId).containsExactly(pet);
         assertThat(pets.findLivingPetsOfCustomer(AiReadFixtures.next())).isEmpty();
+    }
+
+    /** I-13 (07 §11, BR-KH-15): chỉ dòng chưa xóa mềm; thú không có dị ứng hoặc không tồn tại thì tập rỗng. */
+    @Test
+    void allergensAreTheActiveRowsOnly() {
+        long pet = fx.pet(AiReadFixtures.next(), "DOG", null);
+        fx.allergy(pet, "CHICKEN", AiReadFixtures.next(), false);
+        fx.allergy(pet, "FISH", AiReadFixtures.next(), true);
+
+        assertThat(pets.findAllergens(pet)).isEqualTo(Set.of(Allergen.CHICKEN));
+        assertThat(pets.findAllergens(fx.pet(AiReadFixtures.next(), "CAT", null))).isEmpty();
+        assertThat(pets.findAllergens(AiReadFixtures.next())).isEmpty();
     }
 }

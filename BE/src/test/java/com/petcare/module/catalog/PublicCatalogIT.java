@@ -343,6 +343,25 @@ class PublicCatalogIT extends InventoryItSupport {
                 .containsEntry("galleryUrls", List.of());
     }
 
+    /** Danh sách công khai: sản phẩm có ảnh thật lên trước; ảnh NULL, rỗng hoặc icon nhóm xuống cuối, mỗi nhóm theo tên. */
+    @Test
+    void productsWithoutARealPhotoComeLastEachGroupByName() {
+        long icon = named(newProduct("GOODS", false), "a-icon");
+        long none = named(newProduct("GOODS", false), "b-none");
+        long photoLate = named(newProduct("GOODS", false), "d-photo");
+        long photoEarly = named(newProduct("GOODS", false), "c-photo");
+        long empty = named(newProduct("GOODS", false), "e-empty");
+        jdbc.update("UPDATE products SET image_url = '/imgs/B_C3_A1nh_20th_400x400.jpg' WHERE id = ?", icon);
+        jdbc.update("UPDATE products SET image_url = NULL WHERE id = ?", none);
+        jdbc.update("UPDATE products SET image_url = '/products/d.jpg' WHERE id = ?", photoLate);
+        jdbc.update("UPDATE products SET image_url = '/products/c.jpg' WHERE id = ?", photoEarly);
+        jdbc.update("UPDATE products SET image_url = '' WHERE id = ?", empty);
+
+        List<Long> order = productPage("?size=100&q=pub-" + tag).stream().map(p -> number(p.get("productId"))).toList();
+
+        assertThat(order).containsExactly(photoEarly, photoLate, icon, none, empty);
+    }
+
     /**
      * BR-BH-07: giỏ online chỉ nhận GOODS, nên cờ {@code purchasableOnline} là true với GOODS, false với thuốc không kê
      * đơn và vaccine (vẫn hiện ở cửa hàng). Cùng một DTO cho danh sách và chi tiết; không lộ {@code productType}.

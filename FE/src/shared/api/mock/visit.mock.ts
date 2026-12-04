@@ -723,6 +723,10 @@ export function pendingWorkOfLockedStaff(accountId: number): PendingWorkItem[] {
 /** Các lượt đã hoàn tất của một thú (hồ sơ sức khỏe, visit-v1 #21). */
 export const completedVisitsOfPet = (petId: number): VisitRow[] => load().visits.filter((v) => v.petId === petId && v.status === 'COMPLETED');
 
+/** Các lượt không hủy của một thú, dùng kiểm tra đã tái khám hay chưa (I-14, S2). */
+export const nonCancelledVisitsOfPet = (petId: number): VisitRow[] =>
+  load().visits.filter((v) => v.petId === petId && v.status !== 'CANCELLED');
+
 /** Thú còn lượt chưa kết thúc nào khác không (để gỡ `busy: OPEN_VISIT` khi lượt cuối hoàn tất). */
 export const hasOtherOpenVisit = (petId: number, exceptVisitId: number): boolean =>
   load().visits.some((v) => v.petId === petId && v.visitId !== exceptVisitId && (OPEN_VISIT_STATUSES as readonly string[]).includes(v.status));

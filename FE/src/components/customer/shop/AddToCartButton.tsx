@@ -2,6 +2,7 @@
 import { ShoppingCart } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { aiApi } from '@/shared/api/ai.api';
 import { plainMessage, toApiError } from '@/shared/api/api-error';
 import { shopApi } from '@/shared/api/shop.api';
 import { ROUTES } from '@/shared/constants/routes';
@@ -33,12 +34,25 @@ export function AddToCartButton({ productId, quantity = 1, className }: { produc
       navigate(ROUTES.login, { state: { from: location.pathname + location.search } });
       return;
     }
+    const params = new URLSearchParams(location.search);
+    const fromReco = params.get('from') === 'reco';
+    const recoPetId = Number(params.get('petId'));
+    const recoAlgo = (params.get('algo') || 'reco-v2.0').slice(0, 30);
     add.mutate(
       { productId, quantity },
       {
         onSuccess: (cart) => {
           if (!cart) return void toast.info(`Giỏ hàng đã có tối đa ${SHOP_LIMITS.maxQuantity} sản phẩm này`);
           openDrawer(true);
+          if (fromReco && Number.isInteger(recoPetId) && recoPetId > 0) {
+            void aiApi
+              .recordRecoEvents({
+                petId: recoPetId,
+                algorithmVersion: recoAlgo,
+                events: [{ eventType: 'ADDED_TO_CART', group: 'PRODUCT', itemType: 'PRODUCT', itemId: productId }],
+              })
+              .catch(() => {});
+          }
         },
         onError: (e) => toast.error(plainMessage(toApiError(e))),
       },

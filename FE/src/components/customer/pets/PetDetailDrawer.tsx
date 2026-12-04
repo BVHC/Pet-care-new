@@ -16,6 +16,7 @@ import {
   useAddWeight,
   useDeletePet,
   useHealthRecord,
+  usePetAllergies,
   usePetDetail,
   usePetWeights,
   weightErrors,
@@ -23,6 +24,7 @@ import {
 import { SERVICE_GROUP_LABEL, SEX_LABEL, SPECIES_LABEL, WEIGHT_SOURCE_LABEL } from '@/domains/pets/labels';
 import type { PetResponse } from '@/domains/pets/types';
 import { MarkDeceasedDialog } from './MarkDeceasedDialog';
+import { AllergyList } from './PetAllergies';
 import { PetAvatar } from './pet-presentation';
 import { PetFormDialog } from './PetFormDialog';
 
@@ -134,6 +136,7 @@ function ProfileSection({
   onDeleted: () => void;
 }) {
   const remove = useDeletePet();
+  const allergies = usePetAllergies(pet.petId);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const rows: [string, string][] = [
     ['Giống', pet.breed ?? '—'],
@@ -158,6 +161,10 @@ function ProfileSection({
           </div>
         ))}
       </dl>
+      <section aria-label="Dị ứng" className="space-y-1.5">
+        <h3 className="text-xs text-(--ws-ink-2)">Dị ứng</h3>
+        <AllergyList allergies={allergies.data} />
+      </section>
       {!readOnly && !pet.deceasedOn && (
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={onEdit}>

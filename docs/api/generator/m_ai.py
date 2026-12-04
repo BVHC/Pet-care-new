@@ -2,7 +2,7 @@ from lib import Module
 
 m = Module(
     key="ai", title="AI API v1 (tầng 3)", codes="AI", owner="FE-1 (dẫn) · cả nhóm",
-    sources="07-ai-subsystem.md (UC90–UC94, ST22–ST23, BR-AI-01…28, FSM #13, §8 bảng ai_documents / ai_chunks / ai_chat_logs / ai_item_profiles); adr/0109",
+    sources="07-ai-subsystem.md (UC90–UC94, ST22–ST23, ST25, BR-AI-01…40, FSM #13, §8 bảng ai_documents / ai_chunks / ai_chat_logs / ai_item_profiles / ai_reco_events); adr/0109",
     intro="Chatbot hỏi đáp (RAG + LLM), trả lời theo từng khách về lịch hẹn và lịch tiêm (tất định), gợi ý cá nhân hóa, quản lý tri thức và hồ sơ gợi ý. **Đặc tả bổ sung GĐ2, đã duyệt ở T54 (Hiến, 5/11/2026); chưa có cài đặt.**",
     frozen=[
         "UC91 và UC92 không gọi LLM; chỉ UC90 gọi nhà cung cấp LLM / embedding (07 §1.2).",
@@ -103,14 +103,85 @@ m.schema("VaccinationSummary", {
     "message": "string|Câu hiển thị trong khung chat, sinh từ mẫu cố định, không qua LLM (BR-AI-11)",
     "disclaimer": "string",
 })
+m.schema("ReasonCode", None,
+         enum=["GENERIC", "SPECIES_MATCH", "AGE_RANGE", "WEIGHT_RANGE", "BREED_MATCH", "KENNEL_MAX_WEIGHT",
+               "SERVICE_DUE", "SERVICE_RECENT", "USED_OTHER_GROOMING", "STAYED_SAME_KENNEL", "STAYED_BEFORE",
+               "PRODUCT_DUE", "SAME_CATEGORY", "CO_PURCHASE", "COHORT_POPULAR", "RECENTLY_POPULAR"],
+         desc="BR-AI-37")
+m.schema("ReasonRef", {
+    "code": "ref:ReasonCode",
+    "params": "object|Tham số đã dùng để dựng câu lý do",
+})
+m.schema("RecoWeightsSnapshot", {
+    "wA": "decimal",
+    "wH": "decimal",
+    "wP": "decimal",
+    "wC": "decimal?|Chỉ có khi áp thành phần mua chung",
+})
 m.schema("RecommendedItem", {
     "group": "ref:RecoGroup", "itemType": "ref:ItemType", "itemId": "int64", "name": "string",
     "price": "money", "priceIsFrom": "bool|BR-CK-02", "priceUnit": "string?|`đêm` với BOARDING",
     "imageUrl": "url?", "score": "decimal|0–100 (BR-AI-21)",
     "reasons": "array:string|Sinh từ mẫu, không dùng LLM (BR-AI-22)",
+    "reasonCodes": "array:ref:ReasonRef|Mã lý do có cấu trúc (BR-AI-37)",
+})
+m.schema("SafetyNoteCode", None, enum=["ALLERGEN_MATCH", "INGREDIENTS_UNKNOWN", "NO_ALLERGY_DECLARED"], desc="BR-AI-36")
+m.schema("SafetyNote", {
+    "code": "ref:SafetyNoteCode",
+    "count": "int|Số sản phẩm bị ẩn bởi mã này; 0 với NO_ALLERGY_DECLARED",
+    "params": "object|ALLERGEN_MATCH: allergens = nhãn dị nguyên khớp; mã khác: rỗng",
+    "text": "string|Câu hiển thị dựng sẵn, không chứa chữ an toàn",
+})
+m.schema("CareReminderType", None, enum=["VACCINE_OVERDUE", "FOLLOW_UP_DUE", "VACCINE_DUE_SOON", "BIRTHDAY_SOON"], desc="BR-AI-39")
+m.schema("CareReminderUrgency", None, enum=["HIGH", "MEDIUM", "LOW"], desc="BR-AI-39")
+m.schema("CareReminder", {
+    "type": "ref:CareReminderType",
+    "urgency": "ref:CareReminderUrgency",
+    "title": "string|Nhãn nhắc chăm sóc dựng sẵn từ mẫu, không nêu thuốc / liều",
+    "dueDate": "date?",
+    "actionPath": "string|Đích điều hướng trong ứng dụng, vd /booking",
+    "actionLabel": "string|Nhãn nút hành động, vd Đặt lịch tiêm",
+    "params": "object|Tham số dữ kiện dựng thẻ nhắc (BR-AI-39)",
 })
 m.schema("RecommendationResponse", {
-    "petId": "int64", "generatedAt": "datetime", "items": "array:ref:RecommendedItem|Sắp theo nhóm rồi điểm giảm dần",
+    "petId": "int64", "generatedAt": "datetime",
+    "algorithmVersion": "string|Phiên bản thuật toán, vd reco-v2.0 (BR-AI-37)",
+    "weights": "ref:RecoWeightsSnapshot|Trọng số hiệu lực lúc tính (BR-AI-37)",
+    "items": "array:ref:RecommendedItem|Sắp theo nhóm rồi điểm giảm dần",
+    "safetyNotes": "array:ref:SafetyNote|Chỉ khi có nhóm PRODUCT (BR-AI-36)",
+    "reminders": "array:ref:CareReminder|Nhắc chăm sóc đúng thời điểm, không điểm, không cache (BR-AI-39)",
+})
+m.schema("RecoEventType", None, enum=["SHOWN", "CLICKED", "DISMISSED", "ADDED_TO_CART"], desc="BR-AI-38")
+m.schema("RecoEventInput", {
+    "eventType": "ref:RecoEventType",
+    "group": "ref:RecoGroup",
+    "itemType": "ref:ItemType",
+    "itemId": "int64",
+    "score": "decimal?|Điểm 0–100 lúc gợi ý (BR-AI-38)",
+    "reasonCodes": "array<=10:ref:ReasonRef?|Mã lý do lúc gợi ý",
+})
+m.schema("RecordRecoEventsRequest", {
+    "petId": "int64",
+    "algorithmVersion": "string:30",
+    "weights": "ref:RecoWeightsSnapshot?|Ảnh chụp trọng số lúc gợi ý",
+    "events": "array<=18:ref:RecoEventInput|Tối đa 18 sự kiện một lượt gửi (BR-AI-38)",
+})
+m.schema("RecoStatsRow", {
+    "group": "ref:RecoGroup",
+    "algorithmVersion": "string",
+    "shown": "int64",
+    "clicked": "int64",
+    "dismissed": "int64",
+    "addedToCart": "int64",
+    "ctr": "decimal|clicked / shown, làm tròn 4 chữ số thập phân",
+    "dismissRate": "decimal|dismissed / shown, làm tròn 4 chữ số thập phân",
+    "addToCartRate": "decimal|addedToCart / shown (0 cho GROOMING / BOARDING)",
+})
+m.schema("RecoStatsResponse", {
+    "days": "int",
+    "from": "datetime",
+    "to": "datetime",
+    "rows": "array:ref:RecoStatsRow|Sắp theo phiên bản mới nhất rồi nhóm",
 })
 
 # ---- tri thức
@@ -155,12 +226,17 @@ m.schema("UpdateAiDocumentRequest", {
 }, required=[])
 
 # ---- hồ sơ gợi ý
+m.schema("Allergen", None, enum=["CHICKEN", "BEEF", "PORK", "FISH", "LAMB", "DAIRY", "EGG", "WHEAT", "CORN", "SOY"],
+         desc="Gà, Bò, Heo, Cá, Cừu, Sữa, Trứng, Lúa mì, Ngô, Đậu nành (BR-KH-15)")
 m.schema("ProfileSpecies", None, enum=["DOG", "CAT", "OTHER"])
 m.schema("ItemProfile", {
     "species": "ref:ProfileSpecies?|Vắng = mọi loài", "minAgeWeeks": "int?", "maxAgeWeeks": "int?",
     "minWeightKg": "decimal?", "maxWeightKg": "decimal?",
     "breedKeywords": "array:string|Từ khóa giống viết thường không dấu; rỗng = mọi giống",
     "repeatIntervalDays": "int?|Chu kỳ dùng lại (ngày); vắng = mặc định [CFG]",
+    "edible": "bool?|Vắng = chưa biết; false = không phải đồ ăn (dầu gội, đồ chơi)",
+    "ingredientsVerified": "bool?|Đã xác minh thành phần; vắng = false",
+    "ingredientTags": "array<=10:ref:Allergen?|Dị nguyên có trong sản phẩm; vắng = rỗng",
 }, required=["breedKeywords"])
 m.schema("ItemProfileRow", {
     "itemType": "ref:ItemType", "itemId": "int64", "name": "string", "group": "ref:RecoGroup",
@@ -198,12 +274,23 @@ m.op("get", "/me/ai/pets/{petId}/vaccination-summary", "getPetVaccinationSummary
      notes="Tất định, không qua LLM, chỉ mũi tiêm ghi nhận tại hệ thống (04 nguyên tắc 9); mỗi loại vaccine lấy mũi mới "
            "nhất chưa bị thay thế. Không ghi nội dung vào nhật ký. Giao diện gọi sau `NEED_PET_CHOICE` hoặc khi đã biết thú.")
 m.op("get", "/me/ai/pets/{petId}/recommendations", "getPetRecommendations", "Gợi ý cá nhân hóa cho thú",
-     "Pet assistant", "UC92", "BR-AI-18…23", "A02", OWN, resp="RecommendationResponse", path_params=["PetId"],
+     "Pet assistant", "UC92", "BR-AI-18…23, 36…40", "A02", OWN, resp="RecommendationResponse", path_params=["PetId"],
      query=["group=enum:GROOMING,BOARDING,PRODUCT|Vắng = cả ba nhóm", "limit=int|1–12, vắng = 6 mỗi nhóm [CFG]"],
      errors=(400, 401, 403, 404),
      err_desc={400: "`BR-KH-05` thú đã mất · `VALIDATION_FAILED` `limit` ngoài 1–12",
                404: "Không tìm thấy thú (kể cả thú của người khác)"},
      notes="Không bao giờ có thuốc, vaccine, sản phẩm kê đơn, dịch vụ khám / tiêm (BR-SP-01, BR-AI-18). Mỗi lần tính từ dữ liệu thú hiện tại (BR-AI-23).")
+m.op("post", "/me/ai/recommendations/events", "recordRecommendationEvents", "Ghi nhận sự kiện phản hồi gợi ý",
+     "Pet assistant", "UC92", "BR-AI-38", "A02", OWN, body="RecordRecoEventsRequest", resp=None, status=204,
+     errors=(400, 401, 403, 404),
+     err_desc={400: "`BR-KH-05` thú đã mất · `BR-AI-38` `ADDED_TO_CART` cho dịch vụ · `VALIDATION_FAILED` lô rỗng / quá 18 mục / điểm ngoài 0–100",
+               404: "Không tìm thấy thú (kể cả thú của người khác)"},
+     notes="Ghi lô tối đa 18 sự kiện; SHOWN khử trùng lặp mỗi ngày theo (thú, mục); DISMISSED ẩn mục cho riêng thú trong [CFG] `ai.reco.dismiss_days` ngày; ADDED_TO_CART chỉ cho PRODUCT.")
+m.op("get", "/ai/reco-stats", "getRecommendationStats", "Thống kê tương tác gợi ý",
+     "Pet assistant", "UC92", "BR-AI-38", "A04", A04,
+     query=["days=int|Số ngày gần nhất, 1–365, vắng = 30"], resp="RecoStatsResponse",
+     errors=(400, 401, 403), err_desc={400: "`VALIDATION_FAILED` `days` ngoài 1–365"},
+     notes="Tổng hợp SHOWN, CLICKED, DISMISSED, ADDED_TO_CART, CTR, tỉ lệ ẩn và tỉ lệ thêm giỏ theo nhóm và phiên bản thuật toán.")
 
 # ---- UC93 tri thức
 m.op("get", "/ai/documents", "listAiDocuments", "Danh sách tài liệu tri thức", "Knowledge", "UC93", "BR-AI-17",

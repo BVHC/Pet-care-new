@@ -280,6 +280,65 @@ class ItemProfileIT {
         assertThat(profileRows(bath, true)).isZero();
         assertThat(call(manager, HttpMethod.PUT, BASE + "/SERVICE/" + bath, profile("DOG", 10, 10, "8", "8", List.of(), 1))
                 .getStatusCode().value()).as("min = max hợp lệ").isEqualTo(200);
+
+        long food = goods("Hạt kiểm lỗi");
+        Map<String, Object> badTag = profile(null, null, null, null, null, List.of(), null);
+        badTag.put("ingredientTags", List.of("FEATHER"));
+        ResponseEntity<Map<String, Object>> unknownTag = call(manager, HttpMethod.PUT, BASE + "/PRODUCT/" + food, badTag);
+        assertThat(unknownTag.getStatusCode().value()).isEqualTo(400);
+        assertThat(unknownTag.getBody()).containsEntry("errorCode", "MALFORMED_REQUEST");
+
+        Map<String, Object> elevenTags = profile(null, null, null, null, null, List.of(), null);
+        elevenTags.put("ingredientTags", List.of("CHICKEN", "BEEF", "PORK", "FISH", "LAMB", "DAIRY", "EGG",
+                "WHEAT", "CORN", "SOY", "SOY"));
+        ResponseEntity<Map<String, Object>> tooMany = call(manager, HttpMethod.PUT, BASE + "/PRODUCT/" + food, elevenTags);
+        assertThat(tooMany.getStatusCode().value()).isEqualTo(400);
+        assertThat(tooMany.getBody()).containsEntry("errorCode", "VALIDATION_FAILED");
+        assertThat(profileRows(food, false)).isZero();
+    }
+
+    @Test
+    void ingredientFieldsRoundTripThroughPutAndList() {
+        long food = goods("Dầu gội gà");
+        Map<String, Object> req = profile(null, null, null, null, null, List.of(), null);
+        req.put("edible", false);
+        req.put("ingredientsVerified", true);
+        req.put("ingredientTags", List.of("CHICKEN"));
+
+        Map<String, Object> saved = data(put("PRODUCT", food, req));
+        assertThat(saved).containsEntry("hasProfile", true);
+        assertThat(profileOf(saved)).containsEntry("edible", false).containsEntry("ingredientsVerified", true)
+                .containsEntry("ingredientTags", List.of("CHICKEN"));
+
+        List<Map<String, Object>> listed = rows(call(manager, HttpMethod.GET, BASE + "?q=" + TAG + "&size=100", null));
+        assertThat(profileOf(byId(listed, food))).containsEntry("edible", false)
+                .containsEntry("ingredientsVerified", true).containsEntry("ingredientTags", List.of("CHICKEN"));
+
+        Map<String, Object> dbRow = jdbc.queryForMap(
+                "SELECT edible, ingredients_verified, ingredient_tags::text AS tags FROM ai_item_profiles "
+                        + "WHERE product_id = ?",
+                food);
+        assertThat(dbRow).containsEntry("edible", false).containsEntry("ingredients_verified", true)
+                .containsEntry("tags", "{CHICKEN}");
+    }
+
+    @Test
+    void anOldClientBodyWithoutTheIngredientFieldsStillSaves() {
+        long food = goods("Hạt body cũ");
+        Map<String, Object> oldBody = Map.of("species", "DOG", "breedKeywords", List.of());
+
+        Map<String, Object> saved = data(put("PRODUCT", food, oldBody));
+        assertThat(saved).containsEntry("hasProfile", true);
+        assertThat(profileOf(saved).get("edible")).isNull();
+        assertThat(profileOf(saved)).containsEntry("ingredientsVerified", false)
+                .containsEntry("ingredientTags", List.of());
+
+        Map<String, Object> dbRow = jdbc.queryForMap(
+                "SELECT edible, ingredients_verified, ingredient_tags::text AS tags FROM ai_item_profiles "
+                        + "WHERE product_id = ?",
+                food);
+        assertThat(dbRow.get("edible")).isNull();
+        assertThat(dbRow).containsEntry("ingredients_verified", false).containsEntry("tags", "{}");
     }
 
     // ================================================================ audit

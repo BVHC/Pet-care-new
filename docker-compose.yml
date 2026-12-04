@@ -178,9 +178,10 @@ services:
       PAYMENT_BASE_URL: ${PAYMENT_BASE_URL:-}
       PAYMENT_RETURN_URL: ${PAYMENT_RETURN_URL:-http://localhost:5173/checkout/result}
       PAYMENT_IPN_URL: ${PAYMENT_IPN_URL:-}
-      # ST22 nạp chỉ mục tri thức và ST23 dọn nhật ký hỏi đáp (docs/adr/0130); mặc định trùng application.yml.
+      # ST22 nạp chỉ mục tri thức, ST23 dọn nhật ký hỏi đáp (docs/adr/0130) và ST25 dọn sự kiện gợi ý (docs/adr/0167); mặc định trùng application.yml.
       KNOWLEDGE_INDEX_CRON: ${KNOWLEDGE_INDEX_CRON:-45 */5 * * * *}
       CHAT_LOG_CLEANUP_CRON: ${CHAT_LOG_CLEANUP_CRON:-29 0 4 * * *}
+      RECO_EVENT_CLEANUP_CRON: ${RECO_EVENT_CLEANUP_CRON:-43 10 4 * * *}
       # ST10 hủy đơn online quá hạn thanh toán và ST12 tự xác nhận đã nhận (docs/adr/0146); mặc định trùng application.yml.
       ONLINE_ORDER_PAYMENT_EXPIRY_CRON: ${ONLINE_ORDER_PAYMENT_EXPIRY_CRON:-20 6/15 * * * *}
       ONLINE_ORDER_AUTO_CONFIRM_CRON: ${ONLINE_ORDER_AUTO_CONFIRM_CRON:-40 12 * * * *}

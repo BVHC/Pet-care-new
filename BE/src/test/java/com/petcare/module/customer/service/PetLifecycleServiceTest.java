@@ -37,6 +37,7 @@ import com.petcare.module.customer.entity.Customer;
 import com.petcare.module.customer.entity.Pet;
 import com.petcare.module.customer.entity.PetSex;
 import com.petcare.module.customer.repository.CustomerRepository;
+import com.petcare.module.customer.repository.PetAllergyRepository;
 import com.petcare.module.customer.repository.PetRepository;
 import com.petcare.module.customer.repository.WeightRecordRepository;
 import com.petcare.module.sales.api.OrderQueryApi;
@@ -60,6 +61,7 @@ class PetLifecycleServiceTest {
     private final PetRepository pets = mock(PetRepository.class);
     private final CustomerRepository customers = mock(CustomerRepository.class);
     private final WeightRecordRepository weights = mock(WeightRecordRepository.class);
+    private final PetAllergyRepository allergies = mock(PetAllergyRepository.class);
     private final PetAccess access = mock(PetAccess.class);
     private final PetViews views = mock(PetViews.class);
     private final VisitQueryApi visits = mock(VisitQueryApi.class);
@@ -67,8 +69,8 @@ class PetLifecycleServiceTest {
     private final OrderQueryApi orders = mock(OrderQueryApi.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final AuditRecorder audit = mock(AuditRecorder.class);
-    private final PetLifecycleService service = new PetLifecycleService(pets, customers, weights, access, views,
-            visits, boardings, orders, events, audit, Clock.fixed(Instant.parse("2026-10-16T03:00:00Z"),
+    private final PetLifecycleService service = new PetLifecycleService(pets, customers, weights, allergies, access,
+            views, visits, boardings, orders, events, audit, Clock.fixed(Instant.parse("2026-10-16T03:00:00Z"),
                     ZoneOffset.UTC));
 
     private Pet pet;
@@ -168,10 +170,11 @@ class PetLifecycleServiceTest {
     void deleteRemovesWeightsThenThePet() {
         service.deletePet(1L);
 
-        InOrder order = inOrder(pets, views, weights);
+        InOrder order = inOrder(pets, views, weights, allergies);
         order.verify(pets).findByIdForUpdate(1L);
         order.verify(views).hasTransactions(1L);
         order.verify(weights).deleteByPet(1L);
+        order.verify(allergies).deleteByPet(1L);
         order.verify(pets).delete(pet);
         order.verify(pets).flush();
     }
@@ -183,6 +186,7 @@ class PetLifecycleServiceTest {
         assertThatThrownBy(() -> service.deletePet(1L)).isInstanceOf(BusinessRuleViolationException.class)
                 .hasMessageContaining("BR-KH-06");
         verify(weights, never()).deleteByPet(any());
+        verify(allergies, never()).deleteByPet(any());
         verify(pets, never()).delete(any());
     }
 

@@ -41,7 +41,8 @@ class SchemaMigrationIT {
      * = 59, cộng 10 bảng tầng 3 phần BE-1 (V36–V39: Nhân sự 3, phẫu thuật 1, vật tư tiêu hao 1, nội trú 3, khiếu nại 2;
      * docs/adr/0113), cộng 19 bảng tầng 3 phần BE-2 (V43–V48: phí 3, thương mại điện tử 4, thanh toán 3, trả hàng 3,
      * kho 4, gộp khách 1, bình luận 1; docs/adr/0117) = 88, trừ 2 bảng khiếu nại gỡ ở V51 (docs/adr/0122, 0131) = 86,
-     * trừ 3 bảng trả hàng / hoàn tiền gỡ ở V66 (docs/adr/0156) = 83, trừ 2 bảng đối soát gỡ ở V68 (docs/adr/0162) = 81.
+     * trừ 3 bảng trả hàng / hoàn tiền gỡ ở V66 (docs/adr/0156) = 83, trừ 2 bảng đối soát gỡ ở V68 (docs/adr/0162) = 81,
+     * cộng 1 bảng dị ứng của thú cưng ở V69 (docs/adr/0165) = 82.
      */
     private static final Set<String> ERD_TABLES = Set.of(
             "accounts", "staff_profiles", "otp_tokens", "sessions", "audit_logs", "system_configs",
@@ -59,12 +60,13 @@ class SchemaMigrationIT {
             "admissions", "admission_orders", "admission_observations",
             "shipping_fee_configs", "branch_home_visit_fees", "service_material_norms", "carts", "cart_items",
             "online_orders", "stock_reservations", "payment_transactions", "stock_transfers",
-            "stock_transfer_lines", "stock_counts", "stock_count_lines", "customer_merges", "article_comments");
+            "stock_transfer_lines", "stock_counts", "stock_count_lines", "customer_merges", "article_comments",
+            "pet_allergies", "ai_reco_events");
 
     /** Bảng loại LOG trong erd: chỉ có {@code created_at} (erd §0 L14). */
     private static final Set<String> LOG_TABLES = Set.of(
             "otp_tokens", "audit_logs", "weight_records", "visit_assignments", "medical_record_addenda",
-            "care_log_addenda", "stock_movements", "notification_outbox", "ai_chat_logs",
+            "care_log_addenda", "stock_movements", "notification_outbox", "ai_chat_logs", "ai_reco_events",
             "admission_observations", "visit_material_usages", "customer_merges");
 
     /** Bảng có khóa chính khác {@code id}: 1–1 dùng FK làm PK, PK ghép, PK chuỗi. */
@@ -221,11 +223,14 @@ class SchemaMigrationIT {
         // V65 giữ cho docs/adr/0153),
         // V67 công tắc [CFG] ai.chat.intent_llm_enabled (docs/adr/0157; viết là V66, đổi số vì V66 của BE-2 vào origin/dev trước),
         // V68 gỡ đối soát cổng: payment_reconciliations, reconciliation_items (docs/adr/0162, bỏ ST14),
+        // V69 pet_allergies + 3 cột thành phần của ai_item_profiles (docs/adr/0165, T95),
+        // V70 ai_reco_events + 2 khóa [CFG] ai.reco.dismiss_days, event_retention_days (docs/adr/0167, T97),
+        // V71 2 khóa [CFG] ai.reco.copurchase_min_support, weight_copurchase (docs/adr/0169, T99),
         // V9000 chỉ ở test: baseline session.access_ttl_minutes = 720
         assertThat(rows).extracting(row -> row.get("version"))
                 .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
                         "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30",
-                        "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "66", "67", "68", "9000");
+                        "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "66", "67", "68", "69", "70", "71", "9000");
         assertThat(rows).allSatisfy(row -> assertThat(row).containsEntry("success", true));
     }
 
@@ -328,7 +333,7 @@ class SchemaMigrationIT {
                 WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'flyway_schema_history'
                 """, String.class);
 
-        assertThat(ERD_TABLES).hasSize(81);
+        assertThat(ERD_TABLES).hasSize(83);
         // document_counters (V14, ADR-0043) và refresh_tokens (V27, ADR-0091) là bảng hạ tầng ngoài ERD v16
         // (erd 13 muc 18)
         assertThat(tables).containsExactlyInAnyOrderElementsOf(
@@ -338,7 +343,7 @@ class SchemaMigrationIT {
 
     @Test
     void commonTimestampColumnsMatchTableKind() {
-        assertThat(LOG_TABLES).hasSize(12);
+        assertThat(LOG_TABLES).hasSize(13);
         for (String table : ERD_TABLES) {
             Map<String, Column> columns = columns(table);
             assertCommonTimestamp(table, columns.get("created_at"));
@@ -804,8 +809,9 @@ class SchemaMigrationIT {
                 + "ai_item_profiles.updated_by; V36–V38: + 13 cột — shift_assignments 2, shift_requests 2, surgeries 3, "
                 + "visit_material_usages 1, admissions 2, admission_orders 2, admission_observations 1; V39 thêm 3 cột "
                 + "của complaints / complaint_messages và V51 gỡ lại; V43–V48 của BE-2: + 16 cột ở 14 bảng; V55 gỡ feedbacks.resolved_by; "
-                + "V66 gỡ return_requests.created_by / decided_by, refunds.confirmed_by; V68 gỡ reconciliation_items.resolved_by)")
-                .hasSize(69);
+                + "V66 gỡ return_requests.created_by / decided_by, refunds.confirmed_by; V68 gỡ reconciliation_items.resolved_by; "
+                + "V69: + pet_allergies.recorded_by, removed_by)")
+                .hasSize(71);
 
         List<String> unindexed = jdbc.queryForList("""
                 SELECT c.conrelid::regclass || '.' || a.attname
@@ -908,7 +914,23 @@ class SchemaMigrationIT {
                 .satisfies(ex -> assertThat(sqlState(ex)).isEqualTo("23514"));
     }
 
+    /** V69 (docs/adr/0165, BR-KH-15): mỗi dị nguyên một dòng đang hiệu lực cho mỗi thú; xóa mềm rồi khai lại được; mã lạ bị CHECK chặn. */
+    @Test
+    void petAllergiesKeepOneActiveRowPerAllergenAndCheckTheCode() {
+        long staff = staffAccount();
+        long pet = pet(counterCustomer());
+        insertAllergy(pet, "CHICKEN", staff);
+        assertThatThrownBy(() -> insertAllergy(pet, "CHICKEN", staff)).hasMessageContaining("ux_pet_allergies_active");
+        jdbc.update("UPDATE pet_allergies SET removed_at = now(), removed_by = ? WHERE pet_id = ?", staff, pet);
+        insertAllergy(pet, "CHICKEN", staff); // đã xóa mềm thì khai lại được
+        assertThatThrownBy(() -> insertAllergy(pet, "FEATHER", staff)).hasMessageContaining("ck_pet_allergies_allergen");
+    }
+
     // ---------------------------------------------------------------- fixture
+
+    private void insertAllergy(long pet, String allergen, long by) {
+        jdbc.update("INSERT INTO pet_allergies (pet_id, allergen, recorded_by) VALUES (?, ?, ?)", pet, allergen, by);
+    }
 
     private long staffAccount() {
         return jdbc.queryForObject("""

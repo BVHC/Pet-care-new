@@ -1,7 +1,7 @@
 # AI API v1 (tầng 3) — Pet Care v16
 
 > **Module:** AI · **Owner:** FE-1 (dẫn) · cả nhóm. Chatbot hỏi đáp (RAG + LLM), trả lời theo từng khách về lịch hẹn và lịch tiêm (tất định), gợi ý cá nhân hóa, quản lý tri thức và hồ sơ gợi ý. **Đặc tả bổ sung GĐ2, đã duyệt ở T54 (Hiến, 5/11/2026); chưa có cài đặt.**
-> **Nguồn chân lý:** 07-ai-subsystem.md (UC90–UC94, ST22–ST23, BR-AI-01…28, FSM #13, §8 bảng ai_documents / ai_chunks / ai_chat_logs / ai_item_profiles); adr/0109.
+> **Nguồn chân lý:** 07-ai-subsystem.md (UC90–UC94, ST22–ST23, ST25, BR-AI-01…40, FSM #13, §8 bảng ai_documents / ai_chunks / ai_chat_logs / ai_item_profiles / ai_reco_events); adr/0109.
 > **Contract máy đọc:** [`./openapi/ai-v1.yaml`](./openapi/ai-v1.yaml) — sinh cùng lúc với file này nên luôn khớp.
 
 **Legend:** `CONFIRMED` = có trong docs · `ASSUMPTION (A#)` = suy luận ít phát minh nhất · `TBD (Q#)` = cần quyết định (mục E). Method/path/shape là **PROPOSED** theo quy ước chung ở [`00-method.md`](./00-method.md); envelope, mã lỗi, phân trang, kiểu dữ liệu theo mục 3 của file đó.
@@ -16,24 +16,26 @@
 
 ---
 
-## A. Danh sách endpoint (14)
+## A. Danh sách endpoint (16)
 
 | # | Endpoint | Thao tác | Use case | Rule |
 |---|---|---|---|---|
 | 1 | `POST /public/ai/chat` | Hỏi đáp chatbot (khách vãng lai) | UC90, UC91 | BR-AI-01…10, 12, 24, 28 |
 | 2 | `POST /me/ai/chat` | Hỏi đáp chatbot (khách đăng nhập, có cá nhân hóa) | UC90, UC91 | BR-AI-01…10, 12, 24, 26…28 |
 | 3 | `GET /me/ai/pets/{petId}/vaccination-summary` | Tra lịch tiêm của thú | UC91 | BR-AI-11, 12 |
-| 4 | `GET /me/ai/pets/{petId}/recommendations` | Gợi ý cá nhân hóa cho thú | UC92 | BR-AI-18…23 |
-| 5 | `GET /ai/documents` | Danh sách tài liệu tri thức | UC93 | BR-AI-17 |
-| 6 | `POST /ai/documents` | Tạo tài liệu tri thức (nháp) | UC93 | BR-AI-14, 17 |
-| 7 | `POST /ai/documents/import` | Nạp tài liệu tri thức từ file | UC93 | BR-AI-14, 17, 29, 30 |
-| 8 | `GET /ai/documents/{documentId}` | Chi tiết tài liệu tri thức | UC93 | BR-AI-17 |
-| 9 | `PATCH /ai/documents/{documentId}` | Sửa tài liệu tri thức | UC93 | BR-AI-14, 16, 17 |
-| 10 | `POST /ai/documents/{documentId}/publish` | Xuất bản tài liệu | UC93 | BR-AI-14, 16, 17 |
-| 11 | `POST /ai/documents/{documentId}/archive` | Lưu trữ tài liệu | UC93 | BR-AI-16, 17 |
-| 12 | `POST /ai/documents/{documentId}/reindex` | Nạp lại chỉ mục của tài liệu | UC93 | BR-AI-15, 16, 17 |
-| 13 | `GET /ai/item-profiles` | Danh sách dịch vụ / sản phẩm kèm hồ sơ gợi ý | UC94 | BR-AI-18, 20 |
-| 14 | `PUT /ai/item-profiles/{itemType}/{itemId}` | Lưu hồ sơ gợi ý | UC94 | BR-AI-18, 20, 17 |
+| 4 | `GET /me/ai/pets/{petId}/recommendations` | Gợi ý cá nhân hóa cho thú | UC92 | BR-AI-18…23, 36…40 |
+| 5 | `POST /me/ai/recommendations/events` | Ghi nhận sự kiện phản hồi gợi ý | UC92 | BR-AI-38 |
+| 6 | `GET /ai/reco-stats` | Thống kê tương tác gợi ý | UC92 | BR-AI-38 |
+| 7 | `GET /ai/documents` | Danh sách tài liệu tri thức | UC93 | BR-AI-17 |
+| 8 | `POST /ai/documents` | Tạo tài liệu tri thức (nháp) | UC93 | BR-AI-14, 17 |
+| 9 | `POST /ai/documents/import` | Nạp tài liệu tri thức từ file | UC93 | BR-AI-14, 17, 29, 30 |
+| 10 | `GET /ai/documents/{documentId}` | Chi tiết tài liệu tri thức | UC93 | BR-AI-17 |
+| 11 | `PATCH /ai/documents/{documentId}` | Sửa tài liệu tri thức | UC93 | BR-AI-14, 16, 17 |
+| 12 | `POST /ai/documents/{documentId}/publish` | Xuất bản tài liệu | UC93 | BR-AI-14, 16, 17 |
+| 13 | `POST /ai/documents/{documentId}/archive` | Lưu trữ tài liệu | UC93 | BR-AI-16, 17 |
+| 14 | `POST /ai/documents/{documentId}/reindex` | Nạp lại chỉ mục của tài liệu | UC93 | BR-AI-15, 16, 17 |
+| 15 | `GET /ai/item-profiles` | Danh sách dịch vụ / sản phẩm kèm hồ sơ gợi ý | UC94 | BR-AI-18, 20 |
+| 16 | `PUT /ai/item-profiles/{itemType}/{itemId}` | Lưu hồ sơ gợi ý | UC94 | BR-AI-18, 20, 17 |
 
 ---
 
@@ -45,6 +47,8 @@
 | Hỏi đáp chatbot (khách đăng nhập, có cá nhân hóa) | A02 | CUSTOMER | — | — | Cùng luồng với endpoint công khai, thêm bước định tuyến ý định cá nhân trước truy hồi (BR-AI-26): lịch hẹn sắp tới và lịch tiêm trả `PERSONAL` bằng câu mẫu (không qua LLM, không ghi nội dung vào nhật ký); nhiều thú mà câu không nêu tên thì `NEED_PET_CHOICE` kèm `pets`. Khách lấy từ token, không lấy `petId` từ câu hỏi (BR-AI-27). |
 | Tra lịch tiêm của thú | A02 | CUSTOMER, chỉ thú hiện thuộc về mình | — | — | Tất định, không qua LLM, chỉ mũi tiêm ghi nhận tại hệ thống (04 nguyên tắc 9); mỗi loại vaccine lấy mũi mới nhất chưa bị thay thế. Không ghi nội dung vào nhật ký. Giao diện gọi sau `NEED_PET_CHOICE` hoặc khi đã biết thú. |
 | Gợi ý cá nhân hóa cho thú | A02 | CUSTOMER, chỉ thú hiện thuộc về mình | — | — | Không bao giờ có thuốc, vaccine, sản phẩm kê đơn, dịch vụ khám / tiêm (BR-SP-01, BR-AI-18). Mỗi lần tính từ dữ liệu thú hiện tại (BR-AI-23). |
+| Ghi nhận sự kiện phản hồi gợi ý | A02 | CUSTOMER, chỉ thú hiện thuộc về mình | — | — | Ghi lô tối đa 18 sự kiện; SHOWN khử trùng lặp mỗi ngày theo (thú, mục); DISMISSED ẩn mục cho riêng thú trong [CFG] `ai.reco.dismiss_days` ngày; ADDED_TO_CART chỉ cho PRODUCT. |
+| Thống kê tương tác gợi ý | A04 | Chỉ SUPER_MANAGER | — | — | Tổng hợp SHOWN, CLICKED, DISMISSED, ADDED_TO_CART, CTR, tỉ lệ ẩn và tỉ lệ thêm giỏ theo nhóm và phiên bản thuật toán. |
 | Danh sách tài liệu tri thức | A04 | Chỉ SUPER_MANAGER | — | — | Mới sửa trước (`updatedAt` giảm dần, trùng thì `documentId` giảm dần). |
 | Tạo tài liệu tri thức (nháp) | A04 | Chỉ SUPER_MANAGER | — → DRAFT (Tài liệu#1) | — | — |
 | Nạp tài liệu tri thức từ file | A04 | Chỉ SUPER_MANAGER | — → DRAFT (Tài liệu#1) | — | Nhận `.md`, `.txt`, `.docx`, `.pdf` (base64 trong JSON; trần cỡ là [CFG] `ai.ingest.max_file_kb`, mặc định 2048 kB, khoảng 256–10240, đọc mỗi lần nạp); trích văn bản tối đa 20 giây. Tạo một hoặc nhiều nháp `MANUAL` có `externalId` = `FILE-<16 hex đầu của SHA-256 của file>-<n>`, không xuất bản. PDF scan không có lớp chữ bị từ chối. Xuất bản đi #9 với hai lớp BR-AI-14. |
@@ -68,6 +72,8 @@
 
 - **`GET /me/ai/pets/{petId}/vaccination-summary`** — Tra lịch tiêm của thú. Response `200` `VaccinationSummary`. Lỗi: `400` `BR-KH-05` thú đã mất · `MALFORMED_REQUEST` `petId` sai kiểu · `401` · `403` · `404` Không tìm thấy thú — cả khi thú thuộc người khác hoặc chủ cũ (ADR-0006).
 - **`GET /me/ai/pets/{petId}/recommendations`** — Gợi ý cá nhân hóa cho thú. Query: `group?`, `limit?`. Response `200` `RecommendationResponse`. Lỗi: `400` `BR-KH-05` thú đã mất · `VALIDATION_FAILED` `limit` ngoài 1–12 · `401` · `403` · `404` Không tìm thấy thú (kể cả thú của người khác).
+- **`POST /me/ai/recommendations/events`** — Ghi nhận sự kiện phản hồi gợi ý. Request `RecordRecoEventsRequest`. Response `204` rỗng. Lỗi: `400` `BR-KH-05` thú đã mất · `BR-AI-38` `ADDED_TO_CART` cho dịch vụ · `VALIDATION_FAILED` lô rỗng / quá 18 mục / điểm ngoài 0–100 · `401` · `403` · `404` Không tìm thấy thú (kể cả thú của người khác).
+- **`GET /ai/reco-stats`** — Thống kê tương tác gợi ý. Query: `days?`. Response `200` `RecoStatsResponse`. Lỗi: `400` `VALIDATION_FAILED` `days` ngoài 1–365 · `401` · `403`.
 ### Knowledge
 
 - **`GET /ai/documents`** — Danh sách tài liệu tri thức. Query: `status?`, `topic?`, `species?`, `fromArticle?`, `q?`, `page?`, `size?`. Response `200` trang `AiDocumentSummary`. Lỗi: `400` · `401` · `403`.
@@ -105,16 +111,30 @@ Trường có `?` là không bắt buộc / có thể null. Kiểu `email`, `dat
 - **`ChatResponse`** — {`result`: ChatResult, `answer`: string, `sources`: [ChatSource], `disclaimer?`: string, `bookingHint`: boolean, `emergencyBranches`: [EmergencyBranch], `pets`: [PetChoice], `sourceType?`: ChatSourceType}
 - **`VaccinationItem`** — {`vaccineTypeId`: int64, `vaccineName`: string, `status`: VaccinationStatus, `lastDoseNumber?`: int32, `lastAdministeredOn?`: date, `nextDoseNumber?`: int32, `nextDueDate?`: date, `firstDoseFromAgeWeeks?`: int32}
 - **`VaccinationSummary`** — {`petId`: int64, `petName`: string, `items`: [VaccinationItem], `message`: string, `disclaimer`: string}
-- **`RecommendedItem`** — {`group`: RecoGroup, `itemType`: ItemType, `itemId`: int64, `name`: string, `price`: int64, `priceIsFrom`: boolean, `priceUnit?`: string, `imageUrl?`: string, `score`: number, `reasons`: [string]}
-- **`RecommendationResponse`** — {`petId`: int64, `generatedAt`: date-time, `items`: [RecommendedItem]}
+- **`ReasonCode`** — enum: `GENERIC`, `SPECIES_MATCH`, `AGE_RANGE`, `WEIGHT_RANGE`, `BREED_MATCH`, `KENNEL_MAX_WEIGHT`, `SERVICE_DUE`, `SERVICE_RECENT`, `USED_OTHER_GROOMING`, `STAYED_SAME_KENNEL`, `STAYED_BEFORE`, `PRODUCT_DUE`, `SAME_CATEGORY`, `CO_PURCHASE`, `COHORT_POPULAR`, `RECENTLY_POPULAR`. BR-AI-37
+- **`ReasonRef`** — {`code`: ReasonCode, `params`: object}
+- **`RecoWeightsSnapshot`** — {`wA`: number, `wH`: number, `wP`: number, `wC?`: number}
+- **`RecommendedItem`** — {`group`: RecoGroup, `itemType`: ItemType, `itemId`: int64, `name`: string, `price`: int64, `priceIsFrom`: boolean, `priceUnit?`: string, `imageUrl?`: string, `score`: number, `reasons`: [string], `reasonCodes`: [ReasonRef]}
+- **`SafetyNoteCode`** — enum: `ALLERGEN_MATCH`, `INGREDIENTS_UNKNOWN`, `NO_ALLERGY_DECLARED`. BR-AI-36
+- **`SafetyNote`** — {`code`: SafetyNoteCode, `count`: int32, `params`: object, `text`: string}
+- **`CareReminderType`** — enum: `VACCINE_OVERDUE`, `FOLLOW_UP_DUE`, `VACCINE_DUE_SOON`, `BIRTHDAY_SOON`. BR-AI-39
+- **`CareReminderUrgency`** — enum: `HIGH`, `MEDIUM`, `LOW`. BR-AI-39
+- **`CareReminder`** — {`type`: CareReminderType, `urgency`: CareReminderUrgency, `title`: string, `dueDate?`: date, `actionPath`: string, `actionLabel`: string, `params`: object}
+- **`RecommendationResponse`** — {`petId`: int64, `generatedAt`: date-time, `algorithmVersion`: string, `weights`: RecoWeightsSnapshot, `items`: [RecommendedItem], `safetyNotes`: [SafetyNote], `reminders`: [CareReminder]}
+- **`RecoEventType`** — enum: `SHOWN`, `CLICKED`, `DISMISSED`, `ADDED_TO_CART`. BR-AI-38
+- **`RecoEventInput`** — {`eventType`: RecoEventType, `group`: RecoGroup, `itemType`: ItemType, `itemId`: int64, `score?`: number, `reasonCodes?`: [ReasonRef]}
+- **`RecordRecoEventsRequest`** — {`petId`: int64, `algorithmVersion`: string, `weights?`: RecoWeightsSnapshot, `events`: [RecoEventInput]}
+- **`RecoStatsRow`** — {`group`: RecoGroup, `algorithmVersion`: string, `shown`: int64, `clicked`: int64, `dismissed`: int64, `addedToCart`: int64, `ctr`: number, `dismissRate`: number, `addToCartRate`: number}
+- **`RecoStatsResponse`** — {`days`: int32, `from`: date-time, `to`: date-time, `rows`: [RecoStatsRow]}
 - **`AiDocumentSummary`** — {`documentId`: int64, `sourceType`: DocumentSource, `title`: string, `topic`: DocumentTopic, `species`: DocumentSpecies, `status`: DocumentStatus, `version`: int32, `indexStatus`: IndexStatus, `updatedAt`: date-time, `externalId?`: string, `riskLevel?`: RiskLevel}
 - **`AiDocument`** — {`documentId`: int64, `sourceType`: DocumentSource, `title`: string, `topic`: DocumentTopic, `species`: DocumentSpecies, `content`: string, `sourceNote?`: string, `reviewerName?`: string, `reviewedOn?`: date, `status`: DocumentStatus, `version`: int32, `indexedVersion`: int32, `indexStatus`: IndexStatus, `indexError?`: string, `chunkCount`: int32, `publishedAt?`: date-time, `updatedAt`: date-time, `externalId?`: string, `riskLevel?`: RiskLevel}
 - **`CreateAiDocumentRequest`** — {`title`: string, `topic`: DocumentTopic, `species`: DocumentSpecies, `content`: string, `sourceNote?`: string, `reviewerName?`: string, `reviewedOn?`: date, `riskLevel?`: RiskLevel}
 - **`ImportAiDocumentRequest`** — {`fileName`: string, `contentBase64`: string, `topic`: DocumentTopic, `species`: DocumentSpecies, `sourceNote?`: string}
 - **`ImportAiDocumentResponse`** — {`fileKind`: string, `documents`: [AiDocument]}
 - **`UpdateAiDocumentRequest`** — {`title?`: string, `topic?`: DocumentTopic, `species?`: DocumentSpecies, `content?`: string, `sourceNote?`: string, `reviewerName?`: string, `reviewedOn?`: date, `riskLevel?`: RiskLevel}
+- **`Allergen`** — enum: `CHICKEN`, `BEEF`, `PORK`, `FISH`, `LAMB`, `DAIRY`, `EGG`, `WHEAT`, `CORN`, `SOY`. Gà, Bò, Heo, Cá, Cừu, Sữa, Trứng, Lúa mì, Ngô, Đậu nành (BR-KH-15)
 - **`ProfileSpecies`** — enum: `DOG`, `CAT`, `OTHER`.
-- **`ItemProfile`** — {`species?`: ProfileSpecies, `minAgeWeeks?`: int32, `maxAgeWeeks?`: int32, `minWeightKg?`: number, `maxWeightKg?`: number, `breedKeywords`: [string], `repeatIntervalDays?`: int32}
+- **`ItemProfile`** — {`species?`: ProfileSpecies, `minAgeWeeks?`: int32, `maxAgeWeeks?`: int32, `minWeightKg?`: number, `maxWeightKg?`: number, `breedKeywords`: [string], `repeatIntervalDays?`: int32, `edible?`: boolean, `ingredientsVerified?`: boolean, `ingredientTags?`: [Allergen]}
 - **`ItemProfileRow`** — {`itemType`: ItemType, `itemId`: int64, `name`: string, `group`: RecoGroup, `hasProfile`: boolean, `profile?`: ItemProfile}
 
 ---
