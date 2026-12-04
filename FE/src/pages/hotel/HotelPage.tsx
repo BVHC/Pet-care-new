@@ -13,17 +13,19 @@ import { BOARDING_CFG } from '@/shared/types/boarding';
 import { formatWeight, vnd } from '@/pages/customer/boarding/format';
 import { usePublicKennelTypes } from '@/pages/customer/boarding/hooks';
 import { branchIdsWithBoarding, type KennelOption } from '@/pages/customer/boarding/rules';
+import { serviceImage } from '@/shared/utils/service-image';
 import { StayCalculator } from './StayCalculator';
 import styles from './HotelPage.module.css';
 
-const IMAGE_BY_SPECIES = { DOG: '/imgs/hero-dog.png', CAT: '/imgs/cat-boarding.png', OTHER: '/imgs/hero-dog-clean.png' } as const;
+// Ảnh theo tên loại chuồng (nhỏ / vừa / lớn / phòng mèo); loài khác dùng ảnh chung.
+const kennelImage = (name: string, species: string) => (species === 'OTHER' ? '/imgs/hero-dog-clean.png' : serviceImage(name, 'BOARDING'));
 
 function KennelCard({ kennel, branchNames, active, onToggle }: { kennel: KennelOption; branchNames: string[]; active: boolean; onToggle: () => void }) {
   const { species, maxWeightKg } = kennel.kennelType;
   return (
     <article aria-label={kennel.name} className={`${styles.roomCard} ${active ? styles.roomCardActive : ''}`}>
       <div className={styles.roomCardMedia}>
-        <img src={IMAGE_BY_SPECIES[species]} alt={kennel.name} loading="lazy" />
+        <img src={kennelImage(kennel.name, species)} alt={kennel.name} loading="lazy" />
       </div>
       <div className={styles.roomCardBody}>
         <h3 className={styles.roomName}>{kennel.name}</h3>

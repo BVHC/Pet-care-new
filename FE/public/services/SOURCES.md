@@ -14,3 +14,7 @@ All images downloaded from Wikimedia Commons / Openverse; resized to max 900px J
 | ear.jpg | Military Working Dog exam (6515565).jpg | U.S. Army RHCE by Russell Toof | Public domain | https://commons.wikimedia.org/wiki/File:Military_Working_Dog_exam_(6515565).jpg |
 | dog-kennel.jpg | A pair of boxers in a dog kennel.jpg | Bobjgalindo | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:A_pair_of_boxers_in_a_dog_kennel.jpg |
 | cat-boarding.jpg | Shleter kitten 6.jpg | Lisafern | CC0 | https://commons.wikimedia.org/wiki/File:Shleter_kitten_6.jpg |
+| dog-room-small.jpg | Small dog in doggy bed.jpg | KarinaHolosko | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Small_dog_in_doggy_bed.jpg |
+| dog-room-medium.jpg | Taro the Shiba Inu scores a goal.jpg | Taro the Shiba Inu | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Taro_the_Shiba_Inu_scores_a_goal.jpg |
+| dog-room-large.jpg | Greyhound in dog crate.jpg | Chaoticfluffy | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Greyhound_in_dog_crate.jpg |
+| cat-room.jpg | Poetzenboot (Flickr, via Openverse) | Shadowgate | CC BY 2.0 | https://www.flickr.com/photos/79586279@N00/17383624840 |
