@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -32,6 +33,7 @@ import com.petcare.module.identity.api.SystemConfigApi;
  * thử lại khi 429 (07 §5.3). Logic gốc: {@code BE/scripts/spike/gemini.mjs} (T56).
  */
 @Component
+@ConditionalOnExpression("'${app.ai.provider:gemini}' != 'openai'")
 @EnableConfigurationProperties(AiProperties.class)
 public class GeminiClient implements LlmClient, EmbeddingClient {
 

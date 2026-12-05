@@ -103,7 +103,7 @@ app:
     ai-hour:
       limit: ${RATE_LIMIT_AI_HOUR_MAX:60}
       window-seconds: ${RATE_LIMIT_AI_HOUR_WINDOW_SECONDS:3600}
-  # Nhà cung cấp AI (docs/adr/0109 D4, 0130; BR-AI-25). Khóa chỉ đến từ biến môi trường GEMINI_API_KEY, KHÔNG đặt giá trị
+  # Nhà cung cấp AI (docs/adr/0109 D4, 0130; BR-AI-25). Khóa chỉ đến từ biến môi trường, KHÔNG đặt giá trị
   # ở đây hay ở .env.example. Thiếu khóa: BE vẫn chạy, UC90 trả UNAVAILABLE / NO_KEY (BR-AI-10). embedding-dim cố định
   # 768 theo cột vector(768); đổi cần migration (BR-AI-15).
   ai:
@@ -113,6 +113,11 @@ app:
     llm-model: ${AI_LLM_MODEL:gemini-3.1-flash-lite}
     embedding-model: ${AI_EMBEDDING_MODEL:gemini-embedding-001}
     embedding-dim: ${AI_EMBEDDING_DIM:768}
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+      base-url: https://api.openai.com/v1
+      llm-model: ${OPENAI_LLM_MODEL:gpt-6-luna}
+      embedding-model: ${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}
     # ST22 (docs/adr/0130): enabled=false tắt cả lượt nạp sau commit lẫn lượt quét khi khởi động (profile test tắt).
     indexing:
       enabled: ${AI_INDEXING_ENABLED:true}

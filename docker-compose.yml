@@ -166,8 +166,12 @@ services:
       RATE_LIMIT_AI_WINDOW_SECONDS: ${RATE_LIMIT_AI_WINDOW_SECONDS:-60}
       RATE_LIMIT_AI_HOUR_MAX: ${RATE_LIMIT_AI_HOUR_MAX:-60}
       RATE_LIMIT_AI_HOUR_WINDOW_SECONDS: ${RATE_LIMIT_AI_HOUR_WINDOW_SECONDS:-3600}
-      # Nhà cung cấp AI (docs/adr/0109, 0130; BR-AI-25): khóa Gemini chỉ qua biến môi trường, để trống thì chatbot trả UNAVAILABLE.
+      # Nhà cung cấp AI (docs/adr/0109, 0130; BR-AI-25): khóa chỉ qua biến môi trường, để trống thì chatbot trả UNAVAILABLE.
+      AI_PROVIDER: ${AI_PROVIDER:-gemini}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_LLM_MODEL: ${OPENAI_LLM_MODEL:-gpt-6-luna}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
       # Đăng nhập Google (docs/adr/0152): OAuth client ID loại Web; trống thì POST /api/auth/google trả 503.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # Cổng thanh toán online (task 127, ADR-0137 D4; BR-TG-07): FAKE mặc định (không gọi mạng); VNPAY cần mã website + khóa.
