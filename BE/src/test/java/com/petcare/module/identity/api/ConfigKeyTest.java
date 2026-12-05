@@ -19,7 +19,7 @@ class ConfigKeyTest {
     }
 
     @Test
-    void catalogHas85Parameters() {
+    void catalogHas90Parameters() {
         // 50 tham số [CFG] của docs/02 + session.ttl_hours (docs/adr/0003) + session.access_ttl_minutes (docs/adr/0091); V2 + V27 = 52 dòng
         // + 18 khóa ai.* (docs/07 §4.6, V35, docs/adr/0110) = 70
         // + 6 khóa complaint.* + 2 khóa workforce.* (V40, docs/adr/0113) = 78
@@ -33,7 +33,9 @@ class ConfigKeyTest {
         // + 1 khóa INT workforce.weekly_required_shifts (V61, docs/adr/0123, T58) = 86
         // − payment.refund_max_attempts, returns.window_days (V66, docs/adr/0156) = 84
         // + 1 công tắc BOOL ai.chat.intent_llm_enabled (V67, docs/adr/0157) = 85
-        assertThat(ConfigKey.values()).hasSize(85);
+        // + 2 khóa sự kiện gợi ý (V70, docs/adr/0167) và 2 khóa mua kèm (V71, docs/adr/0169) = 89
+        // + 1 công tắc BOOL ai.chat.guard_llm_check_enabled (V72, docs/adr/0171) = 90
+        assertThat(ConfigKey.values()).hasSize(90);
     }
 
     @Test
@@ -61,6 +63,6 @@ class ConfigKeyTest {
     @Test
     void aiKeysCoverSpec07Section46() {
         assertThat(Arrays.stream(ConfigKey.values()).map(ConfigKey::key).filter(key -> key.startsWith("ai.")))
-                .hasSize(24); // + ai.chat.open_domain_enabled (V57), ai.ingest.max_file_kb (V59), ai.chat.intent_llm_enabled (V67)
+                .hasSize(29); // V70, V71 thêm 4 khóa gợi ý; V72 thêm công tắc xác nhận từ khóa
     }
 }

@@ -78,7 +78,7 @@ class ChatServiceTest {
         service = new ChatService(config, new EmergencyDetector(), new PersonalIntentRouter(), new DoseGuard(), branches,
                 embeddings, llm, retriever, logs, meters, mock(com.petcare.module.customer.api.CustomerQueryApi.class),
                 mock(com.petcare.module.customer.api.PetQueryApi.class), mock(PersonalService.class),
-                mock(BusinessAnswerService.class), mock(PetContextBuilder.class));
+                mock(BusinessAnswerService.class), mock(PetContextBuilder.class), new GuardCheck(llm, meters));
     }
 
     // ---- bảng tất định từ questions.json -------------------------------------------------------------------------
@@ -168,9 +168,13 @@ class ChatServiceTest {
     }
 
     @Test
-    void emergencyIsDetectedOnTheMaskedQuestionAndNeverReachesTheProvider() {
-        ask("Chó ngộ độc, gọi tôi 0901234567");
+    void emergencyIsDetectedOnTheMaskedQuestionAndSkipsEmbeddingAndGeneration() {
+        // ADR-0171 cho phép một lần phân loại trước khi trả cấp cứu.
+        when(config.getBool(ConfigKey.AI_CHAT_GUARD_LLM_CHECK_ENABLED)).thenReturn(true);
+        llm.classifyReply("EMERGENCY_NOW");
 
+        assertThat(ask("Chó ngộ độc, gọi tôi 0901234567").result()).isEqualTo(ChatResult.EMERGENCY);
+        assertThat(llm.classifyCalls()).hasSize(1);
         assertThat(embeddings.calls()).isZero();
         assertThat(llm.calls()).isEmpty();
     }

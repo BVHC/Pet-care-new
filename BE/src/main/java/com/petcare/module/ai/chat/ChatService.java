@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import com.petcare.module.ai.chat.GuardCheck.Guard;
 import com.petcare.module.ai.dto.ChatRequest;
 import com.petcare.module.ai.dto.ChatResponse;
 import com.petcare.module.ai.dto.ChatSource;
@@ -39,7 +40,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 
 /**
  * Đường ống hỏi đáp UC90 (07 §5.2, docs/adr/0141). Thứ tự cố định: kiểm đầu vào → che email / SĐT / số giấy tờ →
- * cấp cứu (không nhúng, không LLM) → bệnh án → ý định cá nhân → khối thông tin thú (chỉ {@code /me}, khi [CFG] bật, BR-AI-32)
+ * cấp cứu (xác nhận từ khóa theo [CFG], docs/adr/0171) → bệnh án → ý định cá nhân → khối thông tin thú (chỉ {@code /me}, khi [CFG] bật, BR-AI-32)
  * → nhúng → truy hồi → ngưỡng τ → LLM → hậu kiểm → nhật ký và bộ đếm. Bước 1 còn có giới hạn tần suất theo IP ở {@code RateLimitFilter} (BR-AI-09), chạy trước cả controller.
  * <p>
  * Không có {@code @Transactional}: lệnh nhúng và lệnh LLM có thể chậm tới {@code ai.llm.timeout_seconds} nên không được
@@ -77,11 +78,13 @@ public class ChatService {
     private final PersonalService personal;
     private final BusinessAnswerService business;
     private final PetContextBuilder petContext;
+    private final GuardCheck guard;
 
     public ChatService(SystemConfigApi config, EmergencyDetector emergency, PersonalIntentRouter router,
             DoseGuard doseGuard, BranchQueryApi branches, EmbeddingClient embeddings, LlmClient llm,
             ChunkRetriever retriever, AiChatLogRepository logs, MeterRegistry meters, CustomerQueryApi customers,
-            PetQueryApi pets, PersonalService personal, BusinessAnswerService business, PetContextBuilder petContext) {
+            PetQueryApi pets, PersonalService personal, BusinessAnswerService business, PetContextBuilder petContext,
+            GuardCheck guard) {
         this.config = config;
         this.emergency = emergency;
         this.router = router;
@@ -97,6 +100,7 @@ public class ChatService {
         this.personal = personal;
         this.business = business;
         this.petContext = petContext;
+        this.guard = guard;
     }
 
     /** {@code POST /public/ai/chat} (ai-v1 #1): khách vãng lai, không có tên thú. */
@@ -133,7 +137,9 @@ public class ChatService {
         String withoutPetNames = maskPetNames(masked, petNames);
         Trace trace = new Trace(withoutPetNames, started);
 
-        if (emergency.isEmergency(masked)) {
+        boolean emergencyHit = emergency.isEmergency(masked);
+        boolean guardEnabled = emergencyHit && guardOn();
+        if (emergencyHit && (!guardEnabled || guard.confirms(Guard.EMERGENCY, withoutPetNames))) {
             trace.intent = ChatIntent.EMERGENCY;
             return finish(emergencyResponse(), trace, true);
         }
@@ -142,7 +148,7 @@ public class ChatService {
             return finish(ChatResponse.canned(ChatResult.MEDICAL_REFUSAL, ChatTexts.MEDICAL_RECORD, false), trace, true);
         }
         Optional<PersonalIntent> intent = router.detect(masked, petNames);
-        // docs/adr/0157: chỉ /me, đọc công tắc mỗi lượt; endpoint công khai không bao giờ chạm tới công tắc lẫn mô hình.
+        // docs/adr/0157: chỉ /me đọc công tắc ý định cá nhân và gọi mô hình để phân loại ý định đó.
         if (intent.isEmpty() && viewer.signedIn() && config.getBool(ConfigKey.AI_CHAT_INTENT_LLM_ENABLED)
                 && router.isAmbiguous(masked, petNames)) {
             intent = classifyAmbiguous(withoutPetNames);
@@ -170,12 +176,17 @@ public class ChatService {
         if (general && GeneralKnowledgeGuards.isGreeting(masked)) {
             return finish(ChatResponse.canned(ChatResult.ANSWERED, ChatTexts.GREETING, false), trace, true);
         }
-        if (general && GeneralKnowledgeGuards.isMedicalRisk(masked)) {
+        if (general && GeneralKnowledgeGuards.isMedicalRisk(masked)
+                && (!(emergencyHit ? guardEnabled : guardOn()) || guard.confirms(Guard.MEDICAL, withoutPetNames))) {
             trace.intent = ChatIntent.MEDICAL_RISK;
             return finish(ChatResponse.canned(ChatResult.MEDICAL_REFUSAL, ChatTexts.MEDICAL_REFUSAL, true), trace, true);
         }
         return retrieveAndAnswer(withoutPetNames, maskedPrevious.stream().map(text -> maskPetNames(text, petNames)).toList(),
                 trace, general, open, petContextOf(viewer, masked, withoutPetNames, petNames));
+    }
+
+    private boolean guardOn() {
+        return config.getBool(ConfigKey.AI_CHAT_GUARD_LLM_CHECK_ENABLED);
     }
 
     /**

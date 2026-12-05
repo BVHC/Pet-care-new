@@ -94,7 +94,7 @@ class ChatIntentLlmTest {
                 vaccinations, config, CLOCK);
         service = new ChatService(config, new EmergencyDetector(), new PersonalIntentRouter(), new DoseGuard(),
                 mock(BranchQueryApi.class), embeddings, llm, retriever, logs, meters, customers, pets, personal,
-                mock(BusinessAnswerService.class), mock(PetContextBuilder.class));
+                mock(BusinessAnswerService.class), mock(PetContextBuilder.class), new GuardCheck(llm, meters));
     }
 
     @Test
@@ -189,12 +189,14 @@ class ChatIntentLlmTest {
     }
 
     @Test
-    void thePublicEndpointNeverAsksTheModel() {
+    void thePublicEndpointNeverClassifiesPersonalIntent() {
         llm.classifyReply("APPOINTMENT_UPCOMING");
 
         service.ask(new ChatRequest(AMBIGUOUS_APPOINTMENT, null));
 
-        assertThat(llm.classifyCalls()).isEmpty();
+        // Endpoint công khai có thể xác nhận từ khóa theo ADR-0171, chỉ bỏ qua phân loại ý định cá nhân.
+        verify(config, never()).getBool(ConfigKey.AI_CHAT_INTENT_LLM_ENABLED);
+        assertThat(llm.classifyCalls()).noneMatch(call -> call.systemPrompt().equals(ChatPrompt.INTENT_SYSTEM));
     }
 
     @Test

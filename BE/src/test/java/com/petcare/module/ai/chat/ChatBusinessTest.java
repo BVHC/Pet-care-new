@@ -58,11 +58,12 @@ class ChatBusinessTest {
         BranchQueryApi branches = mock(BranchQueryApi.class);
         when(branches.findEmergencyBranches()).thenReturn(List.of());
         when(retriever.nearest(any(float[].class), anyInt())).thenReturn(List.of());
+        SimpleMeterRegistry meters = new SimpleMeterRegistry();
         service = new ChatService(config, new EmergencyDetector(), new PersonalIntentRouter(), new DoseGuard(), branches,
-                embeddings, llm, retriever, logs, new SimpleMeterRegistry(),
+                embeddings, llm, retriever, logs, meters,
                 mock(com.petcare.module.customer.api.CustomerQueryApi.class),
                 mock(com.petcare.module.customer.api.PetQueryApi.class), mock(PersonalService.class), business,
-                mock(PetContextBuilder.class));
+                mock(PetContextBuilder.class), new GuardCheck(llm, meters));
     }
 
     private ChatResponse ask(String question) {

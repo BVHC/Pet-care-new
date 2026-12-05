@@ -98,9 +98,10 @@ class ChatPetContextTest {
                 .thenReturn(new PersonalService.Reply(ChatResult.PERSONAL, "Lịch tiêm", false, List.of()));
         BranchQueryApi branches = mock(BranchQueryApi.class);
         when(branches.findEmergencyBranches()).thenReturn(List.of());
+        SimpleMeterRegistry meters = new SimpleMeterRegistry();
         service = new ChatService(config, new EmergencyDetector(), new PersonalIntentRouter(), new DoseGuard(), branches,
-                embeddings, llm, retriever, logs, new SimpleMeterRegistry(), customers, pets, personal,
-                mock(BusinessAnswerService.class), petContext);
+                embeddings, llm, retriever, logs, meters, customers, pets, personal,
+                mock(BusinessAnswerService.class), petContext, new GuardCheck(llm, meters));
     }
 
     private ChatResponse askAsCustomer(String question) {

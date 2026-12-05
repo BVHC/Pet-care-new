@@ -108,6 +108,7 @@ public enum ConfigKey {
     AI_CHAT_PET_CONTEXT_ENABLED("ai.chat.pet_context_enabled", BOOL),                    // BR-AI-32 (V56, docs/adr/0135)
     AI_CHAT_OPEN_DOMAIN_ENABLED("ai.chat.open_domain_enabled", BOOL),                    // BR-AI-33 chế độ mở (V57, docs/adr/0136)
     AI_CHAT_INTENT_LLM_ENABLED("ai.chat.intent_llm_enabled", BOOL),                      // BR-AI-26 câu mơ hồ hỏi mô hình (V67, docs/adr/0157)
+    AI_CHAT_GUARD_LLM_CHECK_ENABLED("ai.chat.guard_llm_check_enabled", BOOL),            // từ khóa cấp cứu / y khoa hỏi mô hình xác nhận (V72, docs/adr/0171)
     AI_INGEST_MAX_FILE_KB("ai.ingest.max_file_kb", INT),                                 // BR-AI-29 (V59, docs/adr/0147)
 
     // BH online, TG online, bình luận (docs/08 §G, docs/adr/0117; V44, V45, V48; trả hàng bỏ ở V66, ADR-0156)

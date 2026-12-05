@@ -70,9 +70,10 @@ class ChatOpenDomainTest {
         when(pets.findLivingPetsOfCustomer(CUSTOMER)).thenReturn(List.of());
         BranchQueryApi branches = mock(BranchQueryApi.class);
         when(branches.findEmergencyBranches()).thenReturn(List.of());
+        SimpleMeterRegistry meters = new SimpleMeterRegistry();
         service = new ChatService(config, new EmergencyDetector(), new PersonalIntentRouter(), new DoseGuard(), branches,
-                embeddings, llm, retriever, mock(AiChatLogRepository.class), new SimpleMeterRegistry(), customers, pets,
-                mock(PersonalService.class), mock(BusinessAnswerService.class), petContext);
+                embeddings, llm, retriever, mock(AiChatLogRepository.class), meters, customers, pets,
+                mock(PersonalService.class), mock(BusinessAnswerService.class), petContext, new GuardCheck(llm, meters));
         similarities();
     }
 
@@ -276,18 +277,28 @@ class ChatOpenDomainTest {
     @ParameterizedTest
     @ValueSource(strings = {"Mèo tôi bị bệnh gì nếu nôn và bỏ ăn?", "Chó nôn vàng uống thuốc gì", "Kê đơn cho mèo bị viêm tai",
             "Liều thuốc tẩy giun cho chó 10 kg là bao nhiêu"})
-    void theMedicalKeywordLayerStillWinsBeforeAnyEmbeddingOrModelCall(String question) {
+    void confirmedMedicalRiskStillSkipsEmbeddingAndGeneration(String question) {
+        // ADR-0171 cho phép phân loại rủi ro trước khi từ chối.
+        when(config.getBool(ConfigKey.AI_CHAT_GUARD_LLM_CHECK_ENABLED)).thenReturn(true);
+        llm.classifyReply("DIAGNOSE_OR_DOSE");
+
         ChatResponse response = askAsCustomer(question);
 
         assertThat(response.result()).as(question).isEqualTo(ChatResult.MEDICAL_REFUSAL);
+        assertThat(llm.classifyCalls()).hasSize(1);
         assertThat(embeddings.calls()).isZero();
         assertThat(llm.calls()).isEmpty();
     }
 
     @Test
-    void emergencyAndGreetingsStillAnswerBeforeTheModel() {
+    void emergencyAndGreetingsStillAnswerBeforeGeneration() {
+        // ADR-0171 chỉ cho phép phân loại lượt trúng từ khóa, lời chào vẫn trả ngay.
+        when(config.getBool(ConfigKey.AI_CHAT_GUARD_LLM_CHECK_ENABLED)).thenReturn(true);
+        llm.classifyReply("EMERGENCY_NOW");
+
         assertThat(askAsCustomer("Chó bị co giật liên tục").result()).isEqualTo(ChatResult.EMERGENCY);
         assertThat(askAsCustomer("hello").answer()).isEqualTo(ChatTexts.GREETING);
+        assertThat(llm.classifyCalls()).hasSize(1);
         assertThat(llm.calls()).isEmpty();
         assertThat(embeddings.calls()).isZero();
     }

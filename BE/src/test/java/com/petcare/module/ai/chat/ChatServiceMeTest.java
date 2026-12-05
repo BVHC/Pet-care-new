@@ -109,7 +109,7 @@ class ChatServiceMeTest {
                 config, CLOCK);
         service = new ChatService(config, new EmergencyDetector(), new PersonalIntentRouter(), new DoseGuard(), branches,
                 embeddings, llm, retriever, logs, meters, customers, pets, personal, mock(BusinessAnswerService.class),
-                mock(PetContextBuilder.class));
+                mock(PetContextBuilder.class), new GuardCheck(llm, meters));
     }
 
     // ---- bảng tất định từ questions.json (endpoint = me) ------------------------------------------------------------

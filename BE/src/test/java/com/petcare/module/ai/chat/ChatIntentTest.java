@@ -68,9 +68,10 @@ class ChatIntentTest {
                 .thenReturn(new PersonalService.Reply(ChatResult.PERSONAL, "Lịch", false, List.of()));
         BranchQueryApi branches = mock(BranchQueryApi.class);
         when(branches.findEmergencyBranches()).thenReturn(List.of());
+        SimpleMeterRegistry meters = new SimpleMeterRegistry();
         service = new ChatService(config, new EmergencyDetector(), new PersonalIntentRouter(), new DoseGuard(), branches,
-                embeddings, llm, retriever, logs, new SimpleMeterRegistry(), customers, pets, personal, business,
-                mock(PetContextBuilder.class));
+                embeddings, llm, retriever, logs, meters, customers, pets, personal, business,
+                mock(PetContextBuilder.class), new GuardCheck(llm, meters));
         when(business.answer(any())).thenReturn(Optional.empty());
         similarities(0.82);
     }

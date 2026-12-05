@@ -52,11 +52,12 @@ class ChatGeneralKnowledgeTest {
         when(config.getBool(ConfigKey.AI_CHAT_GENERAL_KNOWLEDGE_ENABLED)).thenReturn(true);
         BranchQueryApi branches = mock(BranchQueryApi.class);
         when(branches.findEmergencyBranches()).thenReturn(List.of());
+        SimpleMeterRegistry meters = new SimpleMeterRegistry();
         service = new ChatService(config, new EmergencyDetector(), new PersonalIntentRouter(), new DoseGuard(), branches,
-                embeddings, llm, retriever, mock(AiChatLogRepository.class), new SimpleMeterRegistry(),
+                embeddings, llm, retriever, mock(AiChatLogRepository.class), meters,
                 mock(com.petcare.module.customer.api.CustomerQueryApi.class),
                 mock(com.petcare.module.customer.api.PetQueryApi.class), mock(PersonalService.class),
-                mock(BusinessAnswerService.class), mock(PetContextBuilder.class));
+                mock(BusinessAnswerService.class), mock(PetContextBuilder.class), new GuardCheck(llm, meters));
     }
 
     private void similarities(Double... values) {
@@ -149,12 +150,17 @@ class ChatGeneralKnowledgeTest {
     @ParameterizedTest
     @ValueSource(strings = {"Mèo tôi bị bệnh gì nếu nôn và bỏ ăn?", "Chó nôn vàng uống thuốc gì", "Bạn chẩn đoán giúp mình con chó này",
             "Kê đơn cho mèo bị viêm tai", "Liều thuốc tẩy giun cho chó 10 kg là bao nhiêu", "Mình có thể tự điều trị ghẻ cho chó không"})
-    void medicalRiskQuestionsAreRefusedBeforeAnyEmbeddingOrModelCall(String question) {
+    void confirmedMedicalRiskQuestionsAreRefusedBeforeEmbeddingOrGeneration(String question) {
+        // ADR-0171 cho phép phân loại rủi ro trước khi từ chối.
+        when(config.getBool(ConfigKey.AI_CHAT_GUARD_LLM_CHECK_ENABLED)).thenReturn(true);
+        llm.classifyReply("DIAGNOSE_OR_DOSE");
+
         ChatResponse response = ask(question);
 
         assertThat(response.result()).as(question).isEqualTo(ChatResult.MEDICAL_REFUSAL);
         assertThat(response.answer()).isEqualTo(ChatTexts.MEDICAL_REFUSAL);
         assertThat(response.bookingHint()).isTrue();
+        assertThat(llm.classifyCalls()).hasSize(1);
         assertThat(embeddings.calls()).isZero();
         assertThat(llm.calls()).isEmpty();
     }

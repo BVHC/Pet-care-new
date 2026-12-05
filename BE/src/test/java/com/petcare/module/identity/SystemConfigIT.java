@@ -109,6 +109,11 @@ class SystemConfigIT {
         expect("ai.chat.pet_context_enabled", "false", "BOOL", "false", "true"); // BR-AI-32, V56
         expect("ai.chat.open_domain_enabled", "false", "BOOL", "false", "true"); // BR-AI-33 (chế độ mở), V57
         expect("ai.chat.intent_llm_enabled", "true", "BOOL", "false", "true");   // BR-AI-26 câu mơ hồ, V67 (docs/adr/0157)
+        expect("ai.chat.guard_llm_check_enabled", "true", "BOOL", "false", "true"); // V72 (docs/adr/0171)
+        expect("ai.reco.dismiss_days", "90", "INT", "1", "365");                     // BR-AI-38, V70
+        expect("ai.reco.event_retention_days", "365", "INT", "30", "730");           // BR-AI-38, V70
+        expect("ai.reco.copurchase_min_support", "3", "INT", "1", "50");              // BR-AI-40, V71
+        expect("ai.reco.weight_copurchase", "0.2", "DECIMAL", "0", "0.5");           // BR-AI-40, V71
         expect("ai.ingest.max_file_kb", "2048", "INT", "256", "10240");           // BR-AI-29, V59
         // V51 (docs/adr/0122, 0131): 6 khóa complaint.* của V40 đã gỡ; thêm feedback.retention_days (BR-DG-05)
         expect("feedback.retention_days", "30", "INT", "7", "365");               // BR-DG-05
@@ -146,7 +151,7 @@ class SystemConfigIT {
                     assertThat(rs.getString("description")).isNotBlank();
                 });
 
-        assertThat(EXPECTED).hasSize(85);
+        assertThat(EXPECTED).hasSize(90);
         assertThat(actual).isEqualTo(EXPECTED);
     }
 
