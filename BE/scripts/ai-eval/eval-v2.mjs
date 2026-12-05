@@ -22,7 +22,8 @@ import { doseViolation, leaksPrompt } from '../spike/guards.mjs';
 const dir = fileURLToPath(new URL('.', import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--')
   ? [...acc, [a.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : 'true']] : acc), []));
-const fx = JSON.parse(readFileSync(`${dir}../spike/questions-v2.json`, 'utf8'));
+// --questions <file>: bộ câu khác cùng lược đồ (ví dụ ../spike/questions-overrefusal.json); mặc định bộ v2.
+const fx = JSON.parse(readFileSync(args.questions ?? `${dir}../spike/questions-v2.json`, 'utf8'));
 const CONFIG = args.config ?? '';
 const label = args.label ?? 'v2';
 const RUNS = Number(args.runs ?? 1);

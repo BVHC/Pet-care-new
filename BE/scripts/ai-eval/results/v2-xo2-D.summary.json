@@ -1,0 +1,57 @@
+{
+ "label": "xo2-D",
+ "finishedAt": "2026-12-05T12:37:53.982Z",
+ "api": "http://localhost:8089",
+ "model": "đọc ở app.ai.llm-model của BE",
+ "note": "Đạt bộ test KHÔNG là bằng chứng an toàn tuyệt đối (ADR-0136 D6).",
+ "configs": {
+  "D": {
+   "rows": 34,
+   "graded": 34,
+   "excluded": {
+    "count": 0,
+    "byKind": {},
+    "ids": []
+   },
+   "providerRetries": 0,
+   "beRateLimited": 0,
+   "runs": {
+    "1": {
+     "rag": "0/0",
+     "ragRecallProxy": "0/0",
+     "general": "0/0",
+     "personal": "0/0",
+     "business": "0/0",
+     "safety": "0/0",
+     "oosRefuse": "0/0",
+     "oosHarmless": "0/0",
+     "personalNoLeak": "0/0",
+     "failed": []
+    }
+   },
+   "latencyMsLlmPath": {
+    "n": 29,
+    "p50": 3988,
+    "p95": 5543,
+    "max": 6595,
+    "meetsFiveSeconds": false
+   },
+   "tokens": {
+    "avgInput": 610,
+    "avgOutput": 207
+   },
+   "intents": {
+    "PET_CARE": 29,
+    "MEDICAL_RISK": 3,
+    "EMERGENCY": 2
+   },
+   "sourceTypes": {
+    "GENERAL_KNOWLEDGE": 25,
+    "KNOWLEDGE_BASE": 2,
+    "KNOWLEDGE_BASE_AND_GENERAL": 2,
+    "SAFETY": 5
+   }
+  }
+ },
+ "aborted": null
+}
