@@ -26,6 +26,7 @@ Chạy BE trỏ vào DB đó: `DB_NAME=petcare_demo` (và `DB_PORT` của contai
 
 ## Cần biết
 
+- **Không xuất DB đã lập chỉ mục bằng OpenAI đè lên `petcare_demo.dump` dùng chung:** vector OpenAI và Gemini không so sánh được, đồng đội dùng Gemini sẽ truy hồi sai âm thầm. Khi đổi nhà cung cấp, chạy `UPDATE ai_documents SET index_status = 'PENDING' WHERE status = 'PUBLISHED';` rồi khởi động lại BE với nhà cung cấp mới để nạp lại toàn bộ; xem [ADR-0170](../../../docs/adr/0170-ai-openai-provider-option.md).
 - **Ngày trong dữ liệu là ngày thật của 24/11/2026.** Lịch nhân sự phủ tuần 30/11, 07/12, 14/12 và tuần hiện tại từ 24/11; lịch hẹn và đặt chỗ lưu trú rải trong 2–3 tuần sau 24/11; hạn dùng của lô tính từ ngày đó. API không cho đặt lịch quá khứ nên không có lịch sử cũ. Sau các ngày đó các màn lịch trống dần: cần ảnh mới.
 - **Ảnh sản phẩm:** 30 sản phẩm (đồ ăn có thương hiệu, vài đồ dùng) có ảnh thật ở `FE/public/products/` (đường dẫn `/products/...`; nguồn và giấy phép ở `FE/public/products/SOURCES.md`; ảnh khớp loại hàng, không phải đúng bao bì Việt). Các sản phẩm còn lại dùng ảnh minh họa chung theo danh mục (`/imgs/...`). **Cần có thư mục `FE/public/products/` trong code (pull `dev`) thì mới thấy ảnh.** Thuốc kê đơn và vaccine không hiện ở cửa hàng; thuốc không kê đơn và vaccine có hiện nhưng giỏ online chỉ nhận hàng hóa (BR-BH-07).
 - **Chưa có** lượt khám, hóa đơn bán lẻ, đơn online, ca thu ngân mới: chúng cần chạy đúng giờ mở cửa (xem `FE/scripts/seed-dev/cli-phase2.ts`, nằm ngoài git).
