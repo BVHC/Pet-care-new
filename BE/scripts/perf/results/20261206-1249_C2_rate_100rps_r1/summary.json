@@ -1,0 +1,539 @@
+{
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "GET /api/public/product-categories → 200": {
+                "name": "GET /api/public/product-categories → 200",
+                "path": "::GET /api/public/product-categories → 200",
+                "id": "3ad9f69533e6fdfbe285e13c2427af41",
+                "passes": 1539,
+                "fails": 0
+            },
+            "GET /api/public/products → 200": {
+                "name": "GET /api/public/products → 200",
+                "path": "::GET /api/public/products → 200",
+                "id": "45214d2a4e77173d70d876faed84811a",
+                "passes": 6372,
+                "fails": 0
+            },
+            "POST /api/auth/login → 200": {
+                "name": "POST /api/auth/login → 200",
+                "path": "::POST /api/auth/login → 200",
+                "id": "6b5a38c726056e8238b2b902287e2e3e",
+                "passes": 219,
+                "fails": 0
+            },
+            "GET /api/public/articles → 200": {
+                "name": "GET /api/public/articles → 200",
+                "path": "::GET /api/public/articles → 200",
+                "id": "e0696a9a4dd9f3454d5fb85639bb770a",
+                "passes": 2514,
+                "fails": 0
+            },
+            "GET /api/pets/{id} → 200": {
+                "name": "GET /api/pets/{id} → 200",
+                "path": "::GET /api/pets/{id} → 200",
+                "id": "33fab10bdebd510888266c24f3b4950d",
+                "passes": 730,
+                "fails": 0
+            },
+            "GET /api/public/products/{id} → 200": {
+                "name": "GET /api/public/products/{id} → 200",
+                "path": "::GET /api/public/products/{id} → 200",
+                "id": "b0e310a71ae598d72a45d3954f24fb44",
+                "passes": 3161,
+                "fails": 0
+            },
+            "GET /api/inventory → 200": {
+                "name": "GET /api/inventory → 200",
+                "path": "::GET /api/inventory → 200",
+                "id": "164d6cc95146ee0059a6795b43ae2501",
+                "passes": 2116,
+                "fails": 0
+            },
+            "GET /api/visits → 200": {
+                "name": "GET /api/visits → 200",
+                "path": "::GET /api/visits → 200",
+                "id": "8098b3a6813b14375d9da0e4b604f726",
+                "passes": 5066,
+                "fails": 0
+            },
+            "GET /api/appointments (staff) → 200": {
+                "name": "GET /api/appointments (staff) → 200",
+                "path": "::GET /api/appointments (staff) → 200",
+                "id": "dc59dbde7dffb3fb0e17018e37ef713a",
+                "passes": 2055,
+                "fails": 0
+            },
+            "GET /api/orders?status → 200": {
+                "id": "f3b99487ce3e6ebe47358826a3af2901",
+                "passes": 1690,
+                "fails": 0,
+                "name": "GET /api/orders?status → 200",
+                "path": "::GET /api/orders?status → 200"
+            },
+            "GET /api/me/notifications/unread-count → 200": {
+                "id": "b44b0d5035cdfa59ee0b3234c0be21b7",
+                "passes": 3927,
+                "fails": 0,
+                "name": "GET /api/me/notifications/unread-count → 200",
+                "path": "::GET /api/me/notifications/unread-count → 200"
+            },
+            "GET /api/me/pets → 200": {
+                "fails": 0,
+                "name": "GET /api/me/pets → 200",
+                "path": "::GET /api/me/pets → 200",
+                "id": "7dce1481b9105955adad608c37f437fa",
+                "passes": 3170
+            },
+            "GET /api/products → 200": {
+                "path": "::GET /api/products → 200",
+                "id": "89bd2bf08cecf5df60698506127b122a",
+                "passes": 2077,
+                "fails": 0,
+                "name": "GET /api/products → 200"
+            },
+            "GET /api/me/queue → 200": {
+                "passes": 2833,
+                "fails": 0,
+                "name": "GET /api/me/queue → 200",
+                "path": "::GET /api/me/queue → 200",
+                "id": "c5f787a4b0af040abd5b94f66a477efd"
+            },
+            "GET /api/me → 200": {
+                "passes": 3070,
+                "fails": 0,
+                "name": "GET /api/me → 200",
+                "path": "::GET /api/me → 200",
+                "id": "6c81126b502e6eb69bcc5f0fc4c623ea"
+            },
+            "GET /api/pets/{id}/health-record → 200": {
+                "name": "GET /api/pets/{id}/health-record → 200",
+                "path": "::GET /api/pets/{id}/health-record → 200",
+                "id": "b5a10dcccfb9a5d097723a9bd5786efe",
+                "passes": 2330,
+                "fails": 0
+            },
+            "GET /api/customers?phone → 200": {
+                "passes": 1473,
+                "fails": 0,
+                "name": "GET /api/customers?phone → 200",
+                "path": "::GET /api/customers?phone → 200",
+                "id": "34dbcb9dd811d42ba639881534cfd8c0"
+            },
+            "GET /api/customers?petName → 200": {
+                "id": "b0fc018be3acac02a4934a62ed39ad2d",
+                "passes": 1195,
+                "fails": 0,
+                "name": "GET /api/customers?petName → 200",
+                "path": "::GET /api/customers?petName → 200"
+            },
+            "GET /api/me/cashier-shift → 200/204/404": {
+                "name": "GET /api/me/cashier-shift → 200/204/404",
+                "path": "::GET /api/me/cashier-shift → 200/204/404",
+                "id": "8bde198927af75e5ec9a3096f35394eb",
+                "passes": 944,
+                "fails": 0
+            },
+            "GET /api/appointments (customer) → 200": {
+                "path": "::GET /api/appointments (customer) → 200",
+                "id": "fd858c90f8ce15bba0b61733959d2f19",
+                "passes": 2506,
+                "fails": 0,
+                "name": "GET /api/appointments (customer) → 200"
+            },
+            "GET /api/public/services → 200": {
+                "passes": 1591,
+                "fails": 0,
+                "name": "GET /api/public/services → 200",
+                "path": "::GET /api/public/services → 200",
+                "id": "4ec37770db47341901bb76565c2df40d"
+            },
+            "GET /api/public/branches → 200": {
+                "id": "511062cc2000a40b539f1ca240a16937",
+                "passes": 1584,
+                "fails": 0,
+                "name": "GET /api/public/branches → 200",
+                "path": "::GET /api/public/branches → 200"
+            },
+            "GET /api/branches/{id}/available-slots → 200": {
+                "id": "86107e04c2d6895e79a220b23847a086",
+                "passes": 2878,
+                "fails": 0,
+                "name": "GET /api/branches/{id}/available-slots → 200",
+                "path": "::GET /api/branches/{id}/available-slots → 200"
+            },
+            "GET /api/orders?date → 200": {
+                "fails": 0,
+                "name": "GET /api/orders?date → 200",
+                "path": "::GET /api/orders?date → 200",
+                "id": "9c57a94d25cdf0c62fa9c6fa14ee893a",
+                "passes": 200
+            },
+            "GET /api/customers?name → 200": {
+                "name": "GET /api/customers?name → 200",
+                "path": "::GET /api/customers?name → 200",
+                "id": "9a839f9834d4563dd26a0c4b7d8f3a96",
+                "passes": 1185,
+                "fails": 0
+            },
+            "GET /api/inventory?belowMin → 200": {
+                "name": "GET /api/inventory?belowMin → 200",
+                "path": "::GET /api/inventory?belowMin → 200",
+                "id": "3cfb9b84d03d2a76dc539519f79945d7",
+                "passes": 192,
+                "fails": 0
+            },
+            "POST /api/cashier-shifts → 201/409": {
+                "fails": 0,
+                "name": "POST /api/cashier-shifts → 201/409",
+                "path": "::POST /api/cashier-shifts → 201/409",
+                "id": "acc4968f299d9e3788acc67acf70524c",
+                "passes": 29
+            },
+            "POST /api/me/pets → 201": {
+                "name": "POST /api/me/pets → 201",
+                "path": "::POST /api/me/pets → 201",
+                "id": "00c151d6748916193c84a9c279c2bd9b",
+                "passes": 1207,
+                "fails": 0
+            },
+            "POST /api/appointments → 201": {
+                "id": "10ec03d9ccc778426466b5b4e7c8e1c1",
+                "passes": 945,
+                "fails": 0,
+                "name": "POST /api/appointments → 201",
+                "path": "::POST /api/appointments → 201"
+            },
+            "POST /api/visits (appointment) → 201": {
+                "id": "cc5e4a83c49322fcd67a706efe357556",
+                "passes": 945,
+                "fails": 0,
+                "name": "POST /api/visits (appointment) → 201",
+                "path": "::POST /api/visits (appointment) → 201"
+            },
+            "POST /api/visits/{id}/assign → 200": {
+                "id": "90adfdd26ea49ba9de866a6e14cea5f5",
+                "passes": 1207,
+                "fails": 0,
+                "name": "POST /api/visits/{id}/assign → 200",
+                "path": "::POST /api/visits/{id}/assign → 200"
+            },
+            "POST /api/visits/{id}/call → 200": {
+                "name": "POST /api/visits/{id}/call → 200",
+                "path": "::POST /api/visits/{id}/call → 200",
+                "id": "2353bb33fdbedfaf2b27ba7dfcc8716a",
+                "passes": 1207,
+                "fails": 0
+            },
+            "PUT /api/visits/{id}/medical-record → 200": {
+                "passes": 1207,
+                "fails": 0,
+                "name": "PUT /api/visits/{id}/medical-record → 200",
+                "path": "::PUT /api/visits/{id}/medical-record → 200",
+                "id": "de52dccba490a165361edbe1da89a2a1"
+            },
+            "POST /api/visits/{id}/prescriptions → 201": {
+                "name": "POST /api/visits/{id}/prescriptions → 201",
+                "path": "::POST /api/visits/{id}/prescriptions → 201",
+                "id": "abfd3d69eb57c16153a37c2c63b02725",
+                "passes": 713,
+                "fails": 0
+            },
+            "POST /api/visits/{id}/complete → 200": {
+                "path": "::POST /api/visits/{id}/complete → 200",
+                "id": "17ed20ddb005d4c7be84821506c54950",
+                "passes": 1207,
+                "fails": 0,
+                "name": "POST /api/visits/{id}/complete → 200"
+            },
+            "POST /api/orders/{id}/lines → 201": {
+                "name": "POST /api/orders/{id}/lines → 201",
+                "path": "::POST /api/orders/{id}/lines → 201",
+                "id": "93e130ffb398d72926267e3d6a142f47",
+                "passes": 1207,
+                "fails": 0
+            },
+            "POST /api/payments/preview → 200": {
+                "passes": 1207,
+                "fails": 0,
+                "name": "POST /api/payments/preview → 200",
+                "path": "::POST /api/payments/preview → 200",
+                "id": "9c967787c2e24bf0e270d2d65969ab90"
+            },
+            "POST /api/payments → 201/400": {
+                "id": "a306828e49d849af1190a4e0acf09440",
+                "passes": 1207,
+                "fails": 0,
+                "name": "POST /api/payments → 201/400",
+                "path": "::POST /api/payments → 201/400"
+            },
+            "GET /api/visits/{id}/vaccination-options → 200": {
+                "name": "GET /api/visits/{id}/vaccination-options → 200",
+                "path": "::GET /api/visits/{id}/vaccination-options → 200",
+                "id": "74ffac6fa7d8595063064dd604eb6255",
+                "passes": 494,
+                "fails": 0
+            },
+            "POST /api/visits/{id}/vaccinations → 201": {
+                "name": "POST /api/visits/{id}/vaccinations → 201",
+                "path": "::POST /api/visits/{id}/vaccinations → 201",
+                "id": "601821a8be9cc9383a612014f7a6f821",
+                "passes": 494,
+                "fails": 0
+            },
+            "POST /api/auth/refresh → 200/401": {
+                "path": "::POST /api/auth/refresh → 200/401",
+                "id": "e0521ae35b68d9f55ec77b56988cd83e",
+                "passes": 177,
+                "fails": 0,
+                "name": "POST /api/auth/refresh → 200/401"
+            },
+            "POST /api/visits (walk-in) → 201": {
+                "path": "::POST /api/visits (walk-in) → 201",
+                "id": "d5c2f5c683929964fc7b89cd66870b51",
+                "passes": 262,
+                "fails": 0,
+                "name": "POST /api/visits (walk-in) → 201"
+            }
+        }
+    },
+    "metrics": {
+        "server_errors{phase:main}": {
+            "passes": 0,
+            "fails": 69090,
+            "thresholds": {
+                "rate<0.001": false
+            },
+            "value": 0
+        },
+        "http_req_waiting": {
+            "med": 9.07525,
+            "p(90)": 26.55687,
+            "p(95)": 40.57486499999997,
+            "p(99)": 87.32323200000019,
+            "max": 1705.3858,
+            "avg": 14.495940479440277,
+            "min": 1.5579
+        },
+        "http_req_connecting": {
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0.5047760000000009,
+            "max": 14.5867,
+            "avg": 0.00861024569186146
+        },
+        "http_req_duration{kind:read,phase:main}": {
+            "min": 1.5811,
+            "med": 7.854,
+            "p(90)": 26.103960000000008,
+            "p(95)": 41.089749999999995,
+            "p(99)": 75.37899999999996,
+            "max": 400.3039,
+            "avg": 12.596602332202739,
+            "thresholds": {
+                "p(95)<=500": false
+            }
+        },
+        "http_req_duration": {
+            "avg": 14.738420071944468,
+            "min": 1.5811,
+            "med": 9.242899999999999,
+            "p(90)": 27.351930000000007,
+            "p(95)": 40.94418,
+            "p(99)": 87.73948500000006,
+            "max": 1706.9685
+        },
+        "http_req_duration{kind:write,phase:main}": {
+            "avg": 17.945470613143677,
+            "min": 6.7115,
+            "med": 16.10125,
+            "p(90)": 26.350060000000003,
+            "p(95)": 31.773999999999994,
+            "p(99)": 49.987295,
+            "max": 350.4126,
+            "thresholds": {
+                "p(95)<=500": false
+            }
+        },
+        "flow_failed": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "http_req_duration{expected_response:true}": {
+            "max": 1706.9685,
+            "avg": 14.738420071944468,
+            "min": 1.5811,
+            "med": 9.242899999999999,
+            "p(90)": 27.351930000000007,
+            "p(95)": 40.94418,
+            "p(99)": 87.73948500000006
+        },
+        "http_req_receiving": {
+            "p(99)": 2.8077470000000146,
+            "max": 120.3581,
+            "avg": 0.21799557953705295,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0.5768,
+            "p(95)": 1.0292049999999975
+        },
+        "vus_max": {
+            "value": 140,
+            "min": 139,
+            "max": 140
+        },
+        "http_req_blocked": {
+            "avg": 0.014786263720639266,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0.5645690000000002,
+            "max": 22.2267
+        },
+        "http_req_sending": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0.5822,
+            "max": 16.5761,
+            "avg": 0.02448401296707046,
+            "min": 0,
+            "med": 0
+        },
+        "http_reqs{phase:main}": {
+            "count": 69090,
+            "rate": 82.24995412606725,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "iteration_duration": {
+            "med": 8.2892,
+            "p(90)": 34.13671999999999,
+            "p(95)": 55.20635999999996,
+            "p(99)": 191.45154799999997,
+            "max": 2912.9181,
+            "avg": 18.360216335387552,
+            "min": 1.7758
+        },
+        "dropped_iterations": {
+            "count": 1,
+            "rate": 0.0011904755265026378,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "http_req_tls_handshaking": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0
+        },
+        "http_req_duration{phase:main}": {
+            "med": 9.15875,
+            "p(90)": 26.67927,
+            "p(95)": 39.989140000000006,
+            "p(99)": 78.782919,
+            "max": 400.3039,
+            "avg": 13.817340823563473,
+            "min": 1.5811,
+            "thresholds": {
+                "max>=0": false
+            }
+        },
+        "http_req_duration{kind:auth}": {
+            "avg": 153.2884952020202,
+            "min": 6.0637,
+            "med": 101.3825,
+            "p(90)": 253.6407,
+            "p(95)": 834.5696750000001,
+            "p(99)": 1497.97341,
+            "max": 1658.455,
+            "thresholds": {
+                "max>=0": false
+            }
+        },
+        "checks": {
+            "passes": 70332,
+            "fails": 0,
+            "value": 1
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 70332,
+            "value": 0
+        },
+        "http_reqs{kind:read,phase:main}": {
+            "count": 56899,
+            "rate": 67.73686698247359,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "flow_completed": {
+            "count": 1207,
+            "rate": 1.436903960488684,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "http_reqs": {
+            "rate": 83.72852472998353,
+            "count": 70332
+        },
+        "server_errors": {
+            "passes": 0,
+            "fails": 70332,
+            "value": 0
+        },
+        "data_sent": {
+            "count": 22421439,
+            "rate": 26692.17439847178
+        },
+        "unexpected_errors{phase:main}": {
+            "passes": 0,
+            "fails": 69090,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "unexpected_errors": {
+            "passes": 0,
+            "fails": 70332,
+            "value": 0
+        },
+        "vus": {
+            "max": 23,
+            "value": 0,
+            "min": 0
+        },
+        "data_received": {
+            "rate": 524922.6691353923,
+            "count": 440935288
+        },
+        "http_reqs{kind:write,phase:main}": {
+            "count": 11808,
+            "rate": 14.057135016943148,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "iterations": {
+            "count": 57605,
+            "rate": 68.57734270418446
+        }
+    }
+}

@@ -4,6 +4,7 @@ import com.petcare.platform.model.TimestampedEntity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
@@ -18,6 +19,7 @@ import lombok.NoArgsConstructor;
 @Getter
 @Entity
 @Table(name = "staff_profiles")
+@EntityListeners(AccountCacheInvalidation.class)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class StaffProfile extends TimestampedEntity {
 

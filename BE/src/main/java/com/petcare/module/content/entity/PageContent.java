@@ -8,6 +8,7 @@ import com.petcare.platform.model.TimestampedEntity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
@@ -19,6 +20,7 @@ import lombok.Setter;
 /** Bảng {@code page_contents} (erd §10, REF): nội dung trang tĩnh; khóa là {@link PageKey#name()}. */
 @Getter
 @Entity
+@EntityListeners(ContentCacheInvalidation.class)
 @Table(name = "page_contents")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PageContent extends TimestampedEntity {

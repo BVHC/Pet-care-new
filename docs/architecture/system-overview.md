@@ -1,6 +1,7 @@
 # System Overview — trạng thái kỹ thuật thực tế
 
 > Mô tả **codebase hiện có**, không phải thiết kế mục tiêu. Nghiệp vụ: `docs/01`–`05` (tra qua `docs/INDEX.md`); quy ước code: `docs/convention/backend/`; quy tắc toàn hệ thống, công cụ platform: `CLAUDE.md`; thứ tự khóa: `docs/architecture/concurrency-locking.md`; bẫy FE: `docs/architecture/frontend-notes.md`. **Chi tiết hành vi, thứ tự khóa / lỗi và danh sách test nằm trong ADR của từng dòng** — file này chỉ là bản đồ.
+<<<<<<< HEAD
 > Cập nhật: 2026-12-04 (ADR-0169 AI v2 S6 đồng xuất hiện + I-15; ADR-0168 AI v2 S2 nhắc chăm sóc + I-14; ADR-0167 AI v2 S4 sự kiện + thống kê gợi ý; ADR-0166 AI v2 S9 phiên bản + lý do có cấu trúc; ADR-0165 AI v2 S3 dị ứng + bộ lọc an toàn; `dev`; vị trí `origin/*` kiểm bằng `git log`, không ghi cứng ở đây). Trạng thái task: `docs/time.md`.
 >
 > Nhật ký (mới nhất trước, giữ 5 dòng; cũ hơn: `git log` của file này):
@@ -8,17 +9,35 @@
 > - 2026-12-04 — AI v2 S2: nhắc chăm sóc đúng thời điểm (T98, ADR-0168, Proposed): thêm `I-14 VisitQueryApi.findPendingFollowUpDate` (FE-1 cài thay BE-1, chờ xác nhận; tự dò Visit `EXAM` mới hơn), `CareReminderService` tính ngoài cache (`VACCINE_OVERDUE`, `FOLLOW_UP_DUE`, `VACCINE_DUE_SOON`, `BIRTHDAY_SOON`), `RecommendationResponse.reminders`, FE `RecommendPage` + `ai.mock.ts`.
 > - 2026-12-04 — AI v2 S4: sự kiện phản hồi + thống kê (T97, ADR-0167, Proposed): V70 (`ai_reco_events` LOG + [CFG] `ai.reco.dismiss_days`, `ai.reco.event_retention_days`), `ai-v1` #15/#16, `RecoEventService`, `DISMISSED` ẩn theo thú sau `c_max` + khóa cache, job ST25 (`RecoEventCleanupJob`), FE `RecommendPage`/`AddToCartButton`/`RecoStatsTab` + `ai.mock.ts`; parity 252, ConfigKey 87, ERD 83.
 > - 2026-12-04 — AI v2 S9: phiên bản thuật toán + lý do có cấu trúc (T96, ADR-0166, Proposed): `RecommendationResponse` thêm `algorithmVersion` (`reco-v2.0`) và `weights` (`wA/wH/wP/wC`), `RecommendedItem` thêm `reasonCodes` qua `RecoReasonGenerator`, đưa phiên bản + trọng số vào khóa cache.
+=======
+> Cập nhật: 2026-12-02 (ADR-0165 bỏ cài đặt nhận thông báo; ADR-0164 doanh thu đơn online; ADR-0163 UC65 khớp FSM #14; ADR-0162 bỏ ST14; ADR-0160 giám sát chỉ đọc BE; ADR-0159 thanh toán online VNPay; `dev`; vị trí `origin/*` kiểm bằng `git log`, không ghi cứng ở đây). Trạng thái task: `docs/time.md`.
+>
+> Nhật ký (mới nhất trước, giữ 5 dòng; cũ hơn: `git log` của file này):
+> - 2026-12-06 — Cache Redis cho API công khai + tra phiên (ADR-0173, Proposed): `platform/cache` (`VersionedCache` có phiên bản theo nhóm, ký HMAC, fail-open), facade `Public{Catalog,Branch,Content}Cache`, JPA listener `*CacheInvalidation`, `SessionAuthenticationService` bỏ `@Transactional`; TTL 3 phút, làm mới sau commit; Redis 128 MB; nợ D093.
+> - 2026-12-05 — Performance test k6 (ADR-0172, Proposed): `BE/scripts/perf/` — stack `petcare-perf` (BE 8083, Prometheus 9092, Grafana 3002, dashboard `petcare-perf`), `seed_perf.py` (SQL theo lô), kịch bản S1 / S2 / S3 / S5 / S6, `run.ps1` chạy ma trận C1–C3 × VU × lần; không đổi code BE
+> - 2026-12-02 — Bỏ cài đặt nhận thông báo (ADR-0165, Accepted): UC88 chỉ còn xem thông báo; care-v1 bỏ #9–10, không đổi code BE (chưa từng cài), cột `accounts.notification_settings` giữ; D025 đóng; FE-1 ẩn `SettingsPage`
+>>>>>>> c8f3c643 (fix: đóng công nợ D25 cài đặt thông báo)
 > - 2026-11-30 — UC64 nhận hàng + doanh thu online (ADR-0164, Proposed; BE-1 viết cho BE-2): doanh thu ONLINE = tiền hàng lúc `PAID`, phí vận chuyển không vào doanh thu (D092, chấp nhận); `listMyOnlineOrders` kẹp `page` (D075); `SalesReportIT` có ca ONLINE. Không đổi SQL, hợp đồng, migration.
+<<<<<<< HEAD
 > - 2026-11-30 — Bỏ ST14 đối soát cổng (ADR-0162, Proposed; BE-1 viết cho BE-2): xóa `PaymentReconciliation{Job,Service,Dao,Controller}`, payment-v1 #4–#6, `PaymentGatewayClient.queryTransaction` / báo cáo ngày, `PaymentGatewayException`, `PAYMENT_API_URL`, `PAYMENT_RECONCILIATION_TIME_BUDGET`; V68 gỡ `payment_reconciliations`, `reconciliation_items` (ERD 81 bảng); FE chưa sửa (mã chết #4–#6, việc của FE-1). Tiền về lệch / muộn chỉ log, xử lý tay. E2E 30/11: ST11 đóng 2 giao dịch kẹt, ST10 hủy đơn #1, khách trả lại đơn #5 thành công.
 > - 2026-11-29 — ST11 / ST10 / ST14 thanh toán online (ADR-0161, Proposed; BE-1 viết cho BE-2; D089 trả một phần, D090 mới): `PaymentTransactionExpiryJob` (ST11: `PENDING` quá hạn + 10 phút → `EXPIRED`, `tryLockForPayment` SKIP LOCKED, không hỏi cổng từ 30/11); `PaymentOutcomeApplier` tách từ IPN; ST10 chờ giao dịch `PENDING`; ST14 VNPay hỏi từng giao dịch, so "đã thu tiền", giành ngày bằng tx ngắn; mã VNPay `0` = không có mã (bug UNIQUE). Không migration.
+=======
+> - 2026-11-30 — UC65 khớp 08 §B (ADR-0163, Proposed; BE-1 viết cho BE-2): FSM #14 bỏ cạnh #10 / #13 còn sót, thêm `OnlineOrderTransitionHandlerTest`; `listOnlineOrders` kẹp `page` (D075); đơn hết lượt giao lại đứng ở `DELIVERY_FAILED` (D091, chấp nhận). Không migration, hợp đồng không đổi.
+>>>>>>> 12267c4f (test(perf): thêm bộ test tải k6 100/200/500 VU trên stack petcare-perf (ADR-0172))
 
 ## 1. Tóm tắt
 
 | Phần | Trạng thái |
 |---|---|
+<<<<<<< HEAD
 | Đặc tả | v16 `docs/01`–`05`; tầng 3 + AI duyệt T54 (5/11) ở `docs/07`–`10`; hợp đồng giữa module `docs/06-module-contracts.md` (tầng 3: §6b); hợp đồng FE↔BE `docs/api/` (pha 1: 12 module, 234 endpoint sau #22/#23 của customer; pha 2: 12 module, 104 endpoint sau ADR-0156/0162/0167, đã cài `ai` #1–#16, `workforce` #1–#17, `shop` #1–#18, `fees` #1–#2; tổng 338 theo yaml; sinh từ `docs/api/generator/`) |
 | Backend | 18 thư mục `module/`: 12 module pha 1 + `payment`, `ai`, `fees`, `shop`, `workforce`, `inpatient`. `inpatient-v1` #1–#10 và `payment-v1` #1–#3 đã có controller (UC63, ADR-0159; #4–#6 ST14 bỏ ở ADR-0162) (`returns` bỏ ở ADR-0156, 27/11/2026); `OpenApiContractParityIT` ghim 252 operation (gồm `ai` #15/#16, `customer` #22/#23 và `identity` #40 đăng nhập Google). `workforce` đủ #1–#17, `fees` #1–#2, `shop` #1–#18. Bảng module ở `CLAUDE.md` *Current state*; chi tiết ở mục 3.2. |
 | Database | V1 = 55 bảng erd; V2 = 52 [CFG] (nay **87** khóa, `ConfigKey`); từng migration ở mục 4b, **số kế tiếp V71**. Số V chưa xác nhận chéo: ghi ở `docs/06` §6. ADMIN đầu tiên không seed: dev tạo bằng SQL, **gồm cả dòng `staff_profiles`** (thiếu thì `GET /api/me` trả 500): `INSERT INTO accounts (email, phone, password_hash, role, status) VALUES ('<email>', '<sđt>', '<bcrypt>', 'ADMIN', 'ACTIVE') RETURNING id;` rồi `INSERT INTO staff_profiles (account_id, full_name) VALUES (<id>, '<họ tên>');` (`branch_id` NULL — BR-QT-03) |
+=======
+| Đặc tả | v16 `docs/01`–`05`; tầng 3 + AI duyệt T54 (5/11) ở `docs/07`–`10`; hợp đồng giữa module `docs/06-module-contracts.md` (tầng 3: §6b); hợp đồng FE↔BE `docs/api/` (pha 1: 12 module, 230 endpoint; pha 2: 12 module, 115 endpoint, đã cài `ai` #1–#14, `workforce` #1–#17, `shop` #1–#18, `fees` #1–#2; tổng 347 theo yaml 24/11; sinh từ `docs/api/generator/`) |
+| Backend | 18 thư mục `module/`: 12 module pha 1 + `payment`, `ai`, `fees`, `shop`, `workforce`, `inpatient`. `inpatient-v1` #1–#10 và `payment-v1` #1–#3 đã có controller (UC63, ADR-0159; #4–#6 ST14 bỏ ở ADR-0162) (`returns` bỏ ở ADR-0156, 27/11/2026); `OpenApiContractParityIT` ghim 248 operation (gồm identity #40 đăng nhập Google). `workforce` đủ #1–#17, `fees` #1–#2, `shop` #1–#18. Bảng module ở `CLAUDE.md` *Current state*; chi tiết ở mục 3.2. |
+| Database | V1 = 55 bảng erd; V2 = 52 [CFG] (nay **85** khóa, `ConfigKey`); từng migration ở mục 4b, **số kế tiếp V69**. Số V chưa xác nhận chéo: ghi ở `docs/06` §6. ADMIN đầu tiên không seed: dev tạo bằng SQL, **gồm cả dòng `staff_profiles`** (thiếu thì `GET /api/me` trả 500): `INSERT INTO accounts (email, phone, password_hash, role, status) VALUES ('<email>', '<sđt>', '<bcrypt>', 'ADMIN', 'ACTIVE') RETURNING id;` rồi `INSERT INTO staff_profiles (account_id, full_name) VALUES (<id>, '<họ tên>');` (`branch_id` NULL — BR-QT-03) |
+>>>>>>> c8f3c643 (fix: đóng công nợ D25 cài đặt thông báo)
 | Frontend | Dựng theo đặc tả cũ. Auth, hồ sơ, catalog, branch, kho, Order / thu ngân, bàn làm việc nhân viên, báo cáo gọi BE thật hoặc mock theo hợp đồng. Refresh token đã nối (D055, `session.store.ts` / `axios.ts`; chưa chạy với BE thật). T57-fe đã dựng mock + màn hình tầng 3 cho 15 module (chạy trên mock; `ai` (T82), phí vận chuyển của `fees` (T80) và `shop` #1–#18 (T67, T68) đã gọi BE thật; T81a đã gỡ màn khiếu nại và phẫu thuật) — mục 6. Nợ FE còn mở (Nhân sự D062, nội trú D064, D051, D057): `CLAUDE.md` *FE debts* |
 | Test | 403 lớp `*Test`, 284 lớp `*IT` (đếm file, 23/11). Nền chạy và các test đỏ đã biết: `CLAUDE.md` *Tests baseline* |
 
@@ -29,7 +48,7 @@ Trình duyệt ──► FE (Vite :5173 khi dev | nginx :3000 trong Docker, /api
                  │ axios, Bearer token
                  ▼
                BE Spring Boot (petcare-api) ──► PostgreSQL 17 + pgvector (petcare)
-                                             ├─► Redis 7 (chỉ bộ đếm giới hạn tần suất, ADR-0100)
+                                             ├─► Redis 7 (bộ đếm giới hạn tần suất ADR-0100, cache API công khai + tra phiên ADR-0173)
                                              └─► SMTP (worker ST20; dev: Mailpit :1025, UI :8025)
 Prometheus (:9090, chỉ localhost) ──► backend:9091/actuator/prometheus (không exporter, ADR-0160)
 Grafana (:3001) ──► Prometheus          (1 dashboard "Hệ thống BE"; ADR-0155, 0160, monitoring/README.md)
@@ -60,6 +79,7 @@ Stack: Java 21, Spring Boot 3.5.15, Spring Security, Data JPA, Validation, AOP, 
 | Base entity | `platform/model/{TimestampedEntity, CreatedAtEntity}`, `JpaAuditingConfig` | ROOT / PART / REF → `TimestampedEntity`, LOG → `CreatedAtEntity`; không chứa `id`; `created_at` / `updated_at` từ `Clock` (ADR-0015) |
 | Mật khẩu | `platform/security/PasswordConfig` | BCrypt 10 (ADR-0009); `BCRYPT_MAX_BYTES = 72` kiểm trước khi băm (> 72 byte → BR-TK-03) |
 | Security | `platform/security/{SecurityConfig, JwtTokenService, JwtAuthenticationFilter, SecurityPrincipal, SessionAuthenticator, …}` | ADR-0003, 0005. Stateless, `@EnableMethodSecurity`; JWT HS256 (`JWT_SECRET` ≥ 32 byte) chỉ `sub`, `sid`, `jti`; mỗi request tra phiên DB. `PUBLIC_REQUESTS`: health, info, API docs, `/api/auth/register[/**]`, `/api/auth/login`, `/api/auth/refresh` (ADR-0091), `/api/auth/password/**`, `/api/public/**` — luôn ẩn danh |
+| Cache | `platform/cache/{VersionedCache, RedisVersionedCache, PassThroughVersionedCache, CacheVersions, CacheKeys, CacheProperties}` | ADR-0173. `getOrLoad` ngoài transaction, `bumpAfterCommit(nhóm)` ở mọi đường ghi (JPA listener `*CacheInvalidation` hoặc gọi tay ở câu ghi hàng loạt); `app.cache.enabled` tắt trong `test` |
 | Giới hạn tần suất | `platform/security/{RateLimitFilter, RateLimiter, RedisRateLimiter, RateLimitProperties}` | ADR-0100 (D011). Filter không phải bean, `SecurityConfig` gắn sau `CorsFilter`; đếm `POST` login / register / password theo IP (script Lua trên Redis); vượt ngưỡng → 429 + `Retry-After`; Redis lỗi → fail-open + breaker. `app.rate-limit.*`, tắt ở profile `test`. Nhóm AI (ADR-0110, BR-AI-09): filter đã khớp `POST /api/public/ai/chat` + `/api/me/ai/chat` với hai cửa sổ `ai` (10 / 60 s) rồi `ai-hour` (60 / 3600 s); endpoint chat đã có (T77b, T77c) |
 | Phạm vi chi nhánh | `platform/security/{BranchScope, AccessScope}` | ADR-0003, 0006. `CHAIN` / `BRANCH` / `OWNER`; `resolve(id)` cho danh sách, `check(id)` cho dòng đã đọc; OWNER luôn 403 (lọc theo chủ) |
 | Audit | `platform/audit/{AuditRecorder, AuditEntry, …}` | ADR-0001, 0098. `record()` `MANDATORY`; `recordIndependently()` `REQUIRES_NEW` chỉ cho thất bại, gọi sau rollback. Snapshot là JSON object, cấm khóa nhạy cảm; `audit_logs` chỉ-thêm ở tầng app (trigger đã gỡ ở V31) |
@@ -87,7 +107,7 @@ Thứ tự khóa từng vùng: `concurrency-locking.md`; quyết định chi ti�
 | identity · khóa / mở khóa | #28–30 | `AccountLockService`, `PendingWorkCollector` | 0035. Phát `AccountLockedEvent` / `AccountUnlockedEvent` |
 | identity · [CFG], mẫu, audit | #31–36 | `SystemConfigService` (cache, fail-fast), `SystemConfigEditService`, `NotificationTemplateAdminService`, `AuditLogQueryService` | 0004, 0036–0038, 0098. Reload sau commit; IT đổi [CFG] phải khôi phục V2. D018–D020 |
 | identity · API, jobs | — | `StaffDirectoryService`, `AccountContactService`; dọn phiên / refresh / OTP, ST02 | 0008, 0013, 0024, 0111, 0114. OTP dài `code().length()` (0096) |
-| care · outbox ST20, thông báo của tôi | care-v1 #5–8 | `NotificationService` (`MANDATORY`), `NotificationDispatchService`, `OutboxMailSender`, `PriorityEmailKickListener`, `MyNotificationService` | 0012, 0014, 0016, 0017, 0039, 0112, 0154. SMTP ngoài tx; `enqueue` không kiểm `required_vars`. #9–10 chưa (D025); D057 |
+| care · outbox ST20, thông báo của tôi | care-v1 #5–8 | `NotificationService` (`MANDATORY`), `NotificationDispatchService`, `OutboxMailSender`, `PriorityEmailKickListener`, `MyNotificationService` | 0012, 0014, 0016, 0017, 0039, 0112, 0154. SMTP ngoài tx; `enqueue` không kiểm `required_vars`. #9–10 bỏ (ADR-0165); D057 |
 | care · Care Task | care-v1 #1–4 | `CareTaskService` (`CareTaskApi`), `CareTaskDeskService`, `CarePetDeceasedListener`, `CarePetOwnerTransferredListener` | 0079, 0080, 0084, 0107. Quá hạn chống trùng `ON CONFLICT DO NOTHING`. D050 |
 | customer · hồ sơ, địa chỉ, tại quầy, thú, cân nặng, dị ứng | customer-v1 #1–23 | `MyCustomerProfileService`, `AddressBookService`, `CounterCustomerService`, `PetService`, `PetLifecycleService`, `PetWeightApiService`, `PetAllergyService` | 0028, 0041, 0068, 0104, 0165 (#22/#23 + `findAllergens` FE-1 cài thay BE-2). Phát `PetDeceasedEvent` / `PetOwnerTransferredEvent`; bên chèn dòng trỏ tới thú gọi `findPetForShare` |
 | catalog | catalog-v1 #1–22 | `catalog/{service,controller}`, `CatalogAccess`, `PublicCatalogService`, `CatalogQueryService` | 0071, 0073, 0106, 0151. Ghi chỉ SUPER_MANAGER; audit `PRICE_CHANGED`. D026 |
@@ -139,7 +159,6 @@ Còn thiếu hẳn (chưa khai báo ở T55, `docs/06` §6b #2, #5, #6, #9–11)
 | Hạng mục | Nguồn | Ghi chú |
 |---|---|---|
 | visit #21 hồ sơ sức khỏe thú (T28b) | BR-KH-07, ADR-0108 | D045 (khóa Order trước khi đọc) |
-| care #9–10 cài đặt nhận thông báo | UC88 | D025, chờ PO |
 | Tầng 3 BE-1: Nhân sự (T58–T59), nội trú (T69), feedback không trạng thái + ST24 (T70), trừ vật tư ST07 (T71) | `docs/09`, ADR-0113 | Nhân sự: `workforce-v1` 17 / 17 (ADR-0123, 0148–0150). Nội trú: N0–N8 xong, phần `boarding` / `catalog` chờ BE-2 duyệt (D079, D082, FE D064). Phẫu thuật bỏ (ADR-0125). ST07 chưa có Java |
 | Tầng 3 BE-2: phí / định mức vật tư, thương mại điện tử, thanh toán online, kho mở rộng (trả hàng – hoàn tiền bỏ ở ADR-0156), vòng đời chi nhánh, gộp khách, bình luận bài viết | `docs/08`, ADR-0116, 0117 | Schema đã có (V42–V48), interface ở mục 3.3. T62 phí / định mức, T63–T64 đơn online, T65 thanh toán, T74 kho mở rộng, T75 chi nhánh / khách / bài viết |
 | Phân hệ AI (chatbot RAG, gợi ý) | `docs/07`, ADR-0109, 0110 | Có V34–V35 (4 bảng, 18 khóa `ai.*`); đã cài ai-v1 #1–#14: nền T77a (UC93, FSM #13, ST22–23, `GeminiClient`), chat công khai #1 (T77b), chat cá nhân #2 và lịch tiêm tất định #3 (T77c), gợi ý #4 và hồ sơ gợi ý #12–13 (T78), nạp file #14 (T89); ADR-0129…0133 Accepted 12/11. Còn lại là AI v2 (T88–T93, ADR-0134…0136 Proposed; V52, V53 của AI) và Q2 (người rà soát KB demo) |

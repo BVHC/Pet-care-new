@@ -15,6 +15,8 @@ import com.petcare.module.identity.entity.RefreshToken;
 import com.petcare.module.identity.entity.Session;
 import com.petcare.module.identity.repository.RefreshTokenRepository;
 import com.petcare.module.identity.repository.SessionRepository;
+import com.petcare.platform.cache.CacheVersions;
+import com.petcare.platform.cache.VersionedCache;
 import com.petcare.platform.security.JwtTokenService;
 
 /**
@@ -47,14 +49,16 @@ public class SessionService {
     private final SystemConfigApi configs;
     private final JwtTokenService tokens;
     private final Clock clock;
+    private final VersionedCache cache;
 
     public SessionService(SessionRepository sessions, RefreshTokenRepository refreshTokens, SystemConfigApi configs,
-            JwtTokenService tokens, Clock clock) {
+            JwtTokenService tokens, Clock clock, VersionedCache cache) {
         this.sessions = sessions;
         this.refreshTokens = refreshTokens;
         this.configs = configs;
         this.tokens = tokens;
         this.clock = clock;
+        this.cache = cache;
     }
 
     /**
@@ -90,18 +94,29 @@ public class SessionService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void revoke(Long sessionId) {
         sessions.revokeById(sessionId, Instant.now(clock));
+        sessions.findAccountIdById(sessionId).ifPresent(this::invalidateCachedSessions);
     }
 
     /** Khóa, vô hiệu hóa, đặt lại mật khẩu: hủy mọi phiên (BR-TK-11, 13, BR-QT-09). */
     @Transactional(propagation = Propagation.MANDATORY)
     public void revokeAll(Long accountId) {
         sessions.revokeAllByAccount(accountId, Instant.now(clock));
+        invalidateCachedSessions(accountId);
     }
 
     /** Đổi mật khẩu: hủy mọi phiên khác, giữ phiên đang dùng (BR-TK-14). */
     @Transactional(propagation = Propagation.MANDATORY)
     public void revokeOthers(Long accountId, Long currentSessionId) {
         sessions.revokeAllByAccountExcept(accountId, currentSessionId, Instant.now(clock));
+        invalidateCachedSessions(accountId);
+    }
+
+    /**
+     * Câu UPDATE hàng loạt không qua entity listener, nên tự làm mới cache tra phiên của tài khoản sau commit
+     * (docs/adr/0173): request kế tiếp của phiên vừa hủy đọc lại DB và bị từ chối.
+     */
+    void invalidateCachedSessions(Long accountId) {
+        cache.bumpAfterCommit(CacheVersions.account(accountId));
     }
 
     private static String truncate(String value, int max) {

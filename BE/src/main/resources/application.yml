@@ -79,6 +79,14 @@ jwt:
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+  # Cache Redis cho API công khai + bước tra phiên (docs/adr/0173): TTL 3 phút, sửa dữ liệu thì làm mới sau commit (phiên
+  # bản theo nhóm), bản cache ký HMAC (Redis không mật khẩu, D056). Redis lỗi thì đọc DB. Không phải [CFG]. Mặc định tắt
+  # khi chạy ngoài Docker; profile docker bật. CACHE_HMAC_SECRET trống thì dẫn xuất từ JWT_SECRET.
+  cache:
+    enabled: ${CACHE_ENABLED:false}
+    ttl: ${CACHE_TTL:3m}
+    breaker-seconds: ${CACHE_BREAKER_SECONDS:30}
+    hmac-secret: ${CACHE_HMAC_SECRET:}
   # Giới hạn tần suất theo IP cho endpoint public của identity (docs/adr/0100, nợ D011): vượt ngưỡng → 429 + Retry-After
   # trước BCrypt và DB. Ngoài đặc tả nên không phải [CFG]; đổi bằng biến môi trường RATE_LIMIT_*. Redis lỗi thì cho
   # request đi qua rồi bỏ qua Redis breaker-seconds giây. Ngưỡng login rộng hơn vì lễ tân dùng chung một IP công cộng

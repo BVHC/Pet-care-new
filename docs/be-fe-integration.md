@@ -16,14 +16,18 @@
 
 ## 1. Tổng quan: BE có bao nhiêu endpoint
 
+<<<<<<< HEAD
 **232 / 234 endpoint GĐ1 đã có (4/12: thêm customer #22, #23; 5/11: thêm visit #21 và sales #11).** Còn thiếu 2, cùng ở care (#9–10, D025, chờ PO):
+=======
+**230 / 230 endpoint đã có (2/12/2026: care #9–10 cài đặt nhận thông báo đã bỏ khỏi hợp đồng, ADR-0165; 5/11: thêm visit #21 và sales #11).**
+>>>>>>> c8f3c643 (fix: đóng công nợ D25 cài đặt thông báo)
 
 | Module (hợp đồng) | Có / tổng | Thiếu | Ai · task | FE đã chạy thật |
 |---|---|---|---|---|
 | identity-v1 | 40 / 40 (24/11) | — (**#40 `POST /auth/google` (T94, ADR-0152, Proposed) đã cài thay BE-1 ngày 24/11, chờ BE-1 xác nhận; ghép FE: nút Google chuẩn, hộp thoại BR-TK-02, mock `/auth/google` khớp thứ tự lỗi BE; BE mới chạy qua `GoogleLoginIT` (verifier giả), chưa chạy với client ID thật, nút ẩn ở dev tới khi Hiến đặt `GOOGLE_CLIENT_ID` và `VITE_GOOGLE_CLIENT_ID` cùng giá trị; kiểm tay `docs/testcases/T94-google-login.md`**; #25–27 UC22 đã cài thay BE-1 ngày 2/11, ADR-0097 Proposed, chờ BE-1 xác nhận; mã nằm trong bản gộp `d097685`, BE 8082 khởi động trên mã đó lúc 13:45 ngày 3/11 (khởi động lại 4/11 10:15); chưa gọi thử #25–27 và `codeLength` trên BE thật) | BE-1 | đăng nhập, đăng ký OTP, quản trị NV / tài khoản / [CFG] / mẫu / audit: **L**. **#39 `POST /auth/refresh` (ADR-0091) đã có ở BE, FE chưa nối (D055): với BE thật access token sống 10 phút nên FE bị đăng xuất sau 10 phút**. **#40 đăng nhập Google: M** (mock FE + `GoogleLoginIT` ở BE), chưa **L** (chưa chạy giao diện với BE thật và client ID thật) |
 | appointment-v1 | 9 / 9 | — | BE-1 | khách đặt, đổi, hủy: **L**; lễ tân đặt hộ: **S** |
 | visit-v1 | 21 / 21 | — (#21 hồ sơ sức khỏe thú có từ 05/11, T28b, ADR-0108 Proposed) | BE-1 · T28b | tiếp nhận, hàng đợi, bệnh án, tiêm, kê đơn, hoàn tất: **L**; #21: tab "Sức khỏe" của khách gọi BE thật 200 (5/11 10:43): **L** |
-| care-v1 | 8 / 10 | #9–10 cài đặt nhận thông báo (D025, chờ PO) | BE-1 | thông báo: **P**; Care Task lễ tân: **L** |
+| care-v1 | 8 / 8 | — (#9–10 bỏ ở ADR-0165) | BE-1 | thông báo: **P**; Care Task lễ tân: **L** |
 | branch-v1 | 21 / 21 | — | BE-2 | **P** (xem), ca thu ngân dùng giờ mở cửa: **L** |
 | catalog-v1 | 22 / 22 | — (24/11: thêm trường `galleryUrls` ảnh phụ, không thêm endpoint: mục 9) | BE-2 | **P**, seed-dev tạo qua đúng API này |
 | customer-v1 | 23 / 23 (4/12) | — (**#22 `GET` / #23 `PUT /pets/{petId}/allergies` (T95, ADR-0165, V69) đã cài thay BE-2 ngày 4/12, chờ BE-2 xác nhận; mock + IT `PetAllergyIT` xong, chưa chạy trên BE/DB demo vì chưa áp V69**) | BE-2 | dùng trong luồng khám: **L**; trang khách: **P**; dị ứng #22/#23: **M** (`PetAllergyIT` + Vitest) |
@@ -35,7 +39,7 @@
 
 **Tác vụ hệ thống (giai đoạn 1: 12):** đã có ST01, ST02, ST03, ST04, ST05 (lịch hẹn + lưu trú), ST06 (trừ kho FEFO khi tiêm / thu tiền; phần giữ hàng đơn online là tầng 3), ST13, ST18, ST19, ST20; ST08 (cảnh báo tồn thấp / lô sắp hết hạn, T44 30/10) và ST15 (lưu trú quá hạn đón, T43 30/10).
 
-**Việc BE còn dở:** BE-1: T28b (#21) xong 5/11 (phiên chính thay BE-1 theo yêu cầu của Hiến; ADR-0108 chờ Mạnh duyệt), T40 (nối interface chéo, IN_PROGRESS), T41 (E2E BE, chưa bắt đầu), D025. **BE-2: T42 (29/10), T43 và T44 (30/10) đã `DONE`** (boarding #13–22, sales #9, report #1–7, ST08, ST15); còn T45 (test FSM + E2E bán lẻ, lưu trú, `NOT_STARTED`) và nút gọi sales #11 phía FE (đã có 5/11, chưa chạy luồng trên BE thật). Rủi ro lớn nhất của buổi demo 30/10 (T50) nay nằm ở phía FE: báo cáo (T44) đã gọi BE thật nhưng chưa đối chiếu chi tiết; nhận / trả thú, nhật ký (T42, T43): đã chạy thật FE ↔ BE (1/11 đợt 1 chỉ đọc; 2/11 đợt 2 các ca ghi nhận, trả, thu, giao thú, nhật ký thường và bất thường); thú mất (Mochi) `end-deceased` đã chạy thật 3/11 chiều (200; Order #17 `PENDING` chưa thu; chưa `mark-deceased`).
+**Việc BE còn dở:** BE-1: T28b (#21) xong 5/11 (phiên chính thay BE-1 theo yêu cầu của Hiến; ADR-0108 chờ Mạnh duyệt), T40 (nối interface chéo, IN_PROGRESS), T41 (E2E BE, chưa bắt đầu); D025 bỏ ở ADR-0165 (2/12). **BE-2: T42 (29/10), T43 và T44 (30/10) đã `DONE`** (boarding #13–22, sales #9, report #1–7, ST08, ST15); còn T45 (test FSM + E2E bán lẻ, lưu trú, `NOT_STARTED`) và nút gọi sales #11 phía FE (đã có 5/11, chưa chạy luồng trên BE thật). Rủi ro lớn nhất của buổi demo 30/10 (T50) nay nằm ở phía FE: báo cáo (T44) đã gọi BE thật nhưng chưa đối chiếu chi tiết; nhận / trả thú, nhật ký (T42, T43): đã chạy thật FE ↔ BE (1/11 đợt 1 chỉ đọc; 2/11 đợt 2 các ca ghi nhận, trả, thu, giao thú, nhật ký thường và bất thường); thú mất (Mochi) `end-deceased` đã chạy thật 3/11 chiều (200; Order #17 `PENDING` chưa thu; chưa `mark-deceased`).
 
 ## 2. Dữ liệu và database: có sẵn gì, tạo thế nào
 
@@ -207,7 +211,7 @@ Hạn và trạng thái lấy từ `docs/time.md` (28/10; T42–T44 cập nhật
 
 **🔴 Chưa ghép được (BE chưa có, FE chạy mock):**
 - ~~**Hồ sơ sức khỏe thú** (T28b, visit #21) → tab trong chi tiết thú.~~ **BE có từ 5/11** (ADR-0108); tab gọi BE thật 200 (kiểm 5/11 10:43).
-- **Cài đặt nhận thông báo** (care #9–10, D025, chờ PO).
+- ~~**Cài đặt nhận thông báo** (care #9–10, D025)~~ — bỏ ở ADR-0165 (2/12/2026).
 - **Chuyển dòng đơn sang mua ngoài khi thu tiền** (sales #11): BE có từ 05/11 (`POST /api/orders/{orderId}/lines/{lineId}/move-to-external-purchase`, lễ tân, không cần ca mở, trả `Order` đã bỏ dòng). Nút **đã có từ 5/11** (hai bước xác nhận; chưa chạy luồng trên BE thật) ở `ShortageNotice` của `CheckoutPanel`: chỉ dòng `DRUG` của Order khám và chỉ khi dòng đó thiếu **tính riêng Order đó** — thiếu chỉ do thu gộp thì BE trả 400 `BR-BH-04` kèm lời khuyên thu riêng từng Order. Sau khi chuyển, tải lại preview (tổng đổi, thu với tổng cũ bị 400 `BR-TG-02`).
 - **UC22** (identity #25–27: đổi email / liên kết tài khoản của khách): **BE đã cài thay BE-1 ngày 2/11** (ADR-0097 Proposed; IT xanh trong bản sao mvn) mã nằm trong bản gộp `d097685`, BE 8082 khởi động trên mã đó lúc 13:45 ngày 3/11 (khởi động lại 4/11 10:15); chưa gọi thử #25–27 trên BE thật (#26 đổi email tài khoản thật, #27 xóa hồ sơ online, không hoàn tác); mock FE đã khớp. Còn mở phía BE-2: đồng bộ `customers.email`.
 

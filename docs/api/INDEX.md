@@ -16,7 +16,7 @@
 | inventory | KO | BE-2 | 17 | [inventory-v1.md](./inventory-v1.md) | [openapi/inventory-v1.yaml](./openapi/inventory-v1.yaml) |
 | boarding | LT | BE-2 | 22 | [boarding-v1.md](./boarding-v1.md) | [openapi/boarding-v1.yaml](./openapi/boarding-v1.yaml) |
 | content | CK (trang), BV, DG | BE-2 | 21 | [content-v1.md](./content-v1.md) | [openapi/content-v1.yaml](./openapi/content-v1.yaml) |
-| care | TB | BE-1 | 10 | [care-v1.md](./care-v1.md) | [openapi/care-v1.yaml](./openapi/care-v1.yaml) |
+| care | TB | BE-1 | 8 | [care-v1.md](./care-v1.md) | [openapi/care-v1.yaml](./openapi/care-v1.yaml) |
 | report | BC | BE-2 | 7 | [report-v1.md](./report-v1.md) | [openapi/report-v1.yaml](./openapi/report-v1.yaml) |
 | workforce | NS (tầng 3, T51, duyệt T54; ADR-0123) | BE-1 | 17 | [workforce-v1.md](./workforce-v1.md) | [openapi/workforce-v1.yaml](./openapi/workforce-v1.yaml) |
 | ai | AI (tầng 3, T53, duyệt T54; đặc tả đầy đủ [07-ai-subsystem.md](../07-ai-subsystem.md)) | FE-1 (dẫn) · cả nhóm | 14 | [ai-v1.md](./ai-v1.md) | [openapi/ai-v1.yaml](./openapi/ai-v1.yaml) |
@@ -29,7 +29,11 @@
 | articlex | BV bài viết của bác sĩ, bình luận (UC80, 82; [08](../08-tang3-be2-spec.md) §F.3) | BE-2 | 14 | [articlex-v1.md](./articlex-v1.md) | [openapi/articlex-v1.yaml](./openapi/articlex-v1.yaml) |
 | inpatient | LT nội trú (UC55, 56; [09](../09-tang3-be1-spec.md) §C) | BE-1 | 10 | [inpatient-v1.md](./inpatient-v1.md) | [openapi/inpatient-v1.yaml](./openapi/inpatient-v1.yaml) |
 | materialuse | KB trừ vật tư tiêu hao (ST07; [09](../09-tang3-be1-spec.md) §E) | BE-1 | 3 | [materialuse-v1.md](./materialuse-v1.md) | [openapi/materialuse-v1.yaml](./openapi/materialuse-v1.yaml) |
+<<<<<<< HEAD
 | **Tổng** | | | **336** (234 GĐ1 + 102 tầng 3; 04/12/2026: thêm customer #22, #23 dị ứng thú cưng ở ADR-0165; 30/11/2026: bỏ payment #4–#6 đối soát cổng ST14 ở ADR-0162, 27/11/2026: bỏ `returns-v1` 9 endpoint và shop #19 `cancel-failed` ở ADR-0156). Trước đó **347** (232 GĐ1 + 115 tầng 3). Tầng 3 sau khi bỏ khám tại nhà, bỏ khiếu nại ở ADR-0122, thêm 2 endpoint workforce ở ADR-0123, bỏ phẫu thuật `surgery-v1` (8 endpoint) ở ADR-0125 là 113; mốc 14/11/2026 đếm lại theo yaml: identity 38 → 39 (refresh #39, ADR-0091), ai 13 → 14 (import #14, ADR-0134), workforce 16 → 17 (`GET /me/shift-registrations/{weekStart}`, ADR-0148); 24/11/2026: identity 39 → 40 (Google #40, ADR-0152). Duyệt T54 5/11/2026; tầng 3 chưa cài đặt trừ `ai` và `workforce` #1–3 (ca làm việc, T58 bước 2, 17/11) | | |
+=======
+| **Tổng** | | | **332** (230 GĐ1 + 102 tầng 3, đếm của generator 2/12/2026; 2/12: bỏ care #9–10, ADR-0165; 30/11: bỏ payment #4–6, ADR-0162). Trước đó **337** (232 GĐ1 + 105 tầng 3; 27/11/2026: bỏ `returns-v1` 9 endpoint và shop #19 `cancel-failed`, ADR-0156). Trước đó **347** (232 GĐ1 + 115 tầng 3). Tầng 3 sau khi bỏ khám tại nhà, bỏ khiếu nại ở ADR-0122, thêm 2 endpoint workforce ở ADR-0123, bỏ phẫu thuật `surgery-v1` (8 endpoint) ở ADR-0125 là 113; mốc 14/11/2026 đếm lại theo yaml: identity 38 → 39 (refresh #39, ADR-0091), ai 13 → 14 (import #14, ADR-0134), workforce 16 → 17 (`GET /me/shift-registrations/{weekStart}`, ADR-0148); 24/11/2026: identity 39 → 40 (Google #40, ADR-0152). Duyệt T54 5/11/2026; tầng 3 chưa cài đặt trừ `ai` và `workforce` #1–3 (ca làm việc, T58 bước 2, 17/11) | | |
+>>>>>>> c8f3c643 (fix: đóng công nợ D25 cài đặt thông báo)
 
 ## Tra nhanh theo use case
 

@@ -1,6 +1,6 @@
 # Care & Notification API v1 — Pet Care v16
 
-> **Module:** TB · **Owner:** BE-1. Danh sách việc gọi điện của lễ tân (Care Task), thông báo trong ứng dụng, cài đặt nhận thông báo.
+> **Module:** TB · **Owner:** BE-1. Danh sách việc gọi điện của lễ tân (Care Task), thông báo trong ứng dụng. Cài đặt nhận thông báo (#9–10 cũ) đã bỏ ở ADR-0165: nhắc là một phần dịch vụ, khách không tắt được.
 > **Nguồn chân lý:** 01 UC87, UC88; 02 BR-TB-01…06, BR-LT-10; 03 #10 Care Task; 04 §11; 05 §11 (care_tasks, notifications, notification_outbox, accounts.notification_settings).
 > **Contract máy đọc:** [`./openapi/care-v1.yaml`](./openapi/care-v1.yaml) — sinh cùng lúc với file này nên luôn khớp.
 
@@ -10,10 +10,11 @@
 - ST04 (nhắc tái chủng / tái khám), ST18 (sinh Care Task), ST19 (hủy Care Task khi thú mất), ST20 (gửi thông báo, thử lại) là tác vụ hệ thống; sinh / hủy Care Task tự động đi qua `CareTaskApi` (06-module-contracts).
 - Không có endpoint tạo Care Task thủ công: Care Task#1 chỉ do ST18 kích hoạt.
 - Mẫu thông báo do ADMIN sửa ở module identity (`/notification-templates`).
+- Không có cài đặt nhận thông báo (ADR-0165): mọi nhắc gửi theo kênh của BR-TB-02; cột `accounts.notification_settings` còn trong schema nhưng không dùng.
 
 ---
 
-## A. Danh sách endpoint (10)
+## A. Danh sách endpoint (8)
 
 | # | Endpoint | Thao tác | Use case | Rule |
 |---|---|---|---|---|
@@ -25,8 +26,6 @@
 | 6 | `GET /me/notifications/unread-count` | Số thông báo chưa đọc | UC88 | — |
 | 7 | `POST /me/notifications/{notificationId}/read` | Đánh dấu đã đọc | UC88 | — |
 | 8 | `POST /me/notifications/read-all` | Đánh dấu tất cả đã đọc | UC88 | — |
-| 9 | `GET /me/notification-settings` | Cài đặt nhận thông báo | UC88 | BR-TB-02 |
-| 10 | `PUT /me/notification-settings` | Sửa cài đặt nhận thông báo | UC88 | BR-TB-02 |
 
 ---
 
@@ -42,8 +41,6 @@
 | Số thông báo chưa đọc | A02–A08 | Người đang đăng nhập | — | — | A3. |
 | Đánh dấu đã đọc | A02–A08 | Chủ thông báo | — | Có | Gọi lại vẫn 204 và giữ `readAt` của lần đọc đầu (docs/adr/0039). |
 | Đánh dấu tất cả đã đọc | A02–A08 | Người đang đăng nhập | — | Có | Đánh dấu mọi thông báo chưa đọc tại thời điểm gọi; thông báo đến sau vẫn chưa đọc. Thông báo đã đọc giữ `readAt` cũ (docs/adr/0039). |
-| Cài đặt nhận thông báo | A02 | Chỉ CUSTOMER | — | — | — |
-| Sửa cài đặt nhận thông báo | A02 | Chỉ CUSTOMER | — | — | A1, A2; nội dung chờ Q1. |
 
 ---
 
@@ -61,8 +58,6 @@
 - **`GET /me/notifications/unread-count`** — Số thông báo chưa đọc. Response `200` `UnreadCount`. Lỗi: `400` BR-TK-17 · `401`.
 - **`POST /me/notifications/{notificationId}/read`** — Đánh dấu đã đọc. Response `204` rỗng. Lỗi: `400` `notificationId` sai kiểu (`MALFORMED_REQUEST`); BR-TK-17 · `401` · `404` Không tìm thấy thông báo #<id> — cả khi thông báo là của người khác.
 - **`POST /me/notifications/read-all`** — Đánh dấu tất cả đã đọc. Response `204` rỗng. Lỗi: `400` BR-TK-17 · `401`.
-- **`GET /me/notification-settings`** — Cài đặt nhận thông báo. Response `200` `NotificationSettings`. Lỗi: `401` · `403`.
-- **`PUT /me/notification-settings`** — Sửa cài đặt nhận thông báo. Request `NotificationSettings`. Response `200` `NotificationSettings`. Lỗi: `400` · `401` · `403`.
 
 ### Schema
 
@@ -74,15 +69,13 @@ Trường có `?` là không bắt buộc / có thể null. Kiểu `email`, `dat
 - **`CancelCareTaskRequest`** — {`reason`: string}
 - **`Notification`** — {`notificationId`: int64, `type`: string, `title`: string, `body`: string, `linkUrl?`: string, `readAt?`: date-time, `createdAt`: date-time}
 - **`UnreadCount`** — {`count`: int32}
-- **`ChannelToggle`** — {`email`: boolean, `inApp`: boolean}
-- **`NotificationSettings`** — {`appointmentReminder`: ChannelToggle, `vaccineReminder`: ChannelToggle, `followUpReminder`: ChannelToggle} — Đề xuất, xem A1 / Q1
 
 ---
 
 ## D. Bảo mật & độ tin cậy
 
 1. Care Task chỉ lễ tân của chi nhánh được giao xem và thực hiện (BR-TB-05); vai trò khác không thấy chức năng.
-2. Mỗi người chỉ đọc / đánh dấu đã đọc thông báo của chính mình. Cài đặt nhận thông báo chỉ dành cho CUSTOMER (UC88).
+2. Mỗi người chỉ đọc / đánh dấu đã đọc thông báo của chính mình (UC88).
 3. SĐT cần gọi: Care Task PICKUP_OVERDUE dùng SĐT khẩn ghi lúc nhận thú, loại khác dùng SĐT hồ sơ khách (BR-TB-05).
 
 ---
@@ -91,13 +84,13 @@ Trường có `?` là không bắt buộc / có thể null. Kiểu `email`, `dat
 
 | ID | Giả định | Lý do |
 |---|---|---|
-| A1 | Cài đặt nhận thông báo là bật / tắt từng loại nhắc (lịch hẹn, tái chủng, tái khám) theo từng kênh; email bảo mật (OTP, mật khẩu, đổi email) luôn gửi | 05 `accounts.notification_settings` JSONB [ERD], docs không quy định nội dung |
-| A2 | Tắt nhắc qua cài đặt không làm sinh Care Task thay thế | BR-TB-02 chỉ sinh Care Task cho hồ sơ không có email |
+| A1 | Đã bỏ (ADR-0165). Trước đây: cài đặt nhận thông báo là bật / tắt từng loại nhắc (lịch hẹn, tái chủng, tái khám) theo từng kênh; email bảo mật (OTP, mật khẩu, đổi email) luôn gửi | 05 `accounts.notification_settings` JSONB [ERD], docs không quy định nội dung |
+| A2 | Đã bỏ (ADR-0165). Trước đây: tắt nhắc qua cài đặt không làm sinh Care Task thay thế | BR-TB-02 chỉ sinh Care Task cho hồ sơ không có email |
 | A3 | Có endpoint đếm thông báo chưa đọc cho huy hiệu trên giao diện | Nhu cầu hiển thị; chỉ đọc, không đổi nghiệp vụ |
 
 | ID | Câu hỏi | Trạng thái | Gốc |
 |---|---|---|---|
-| Q1 | Cài đặt nhận thông báo (UC88) gồm những gì? Contract đang đề xuất bật / tắt 3 loại nhắc theo 2 kênh (A1). | TBD (PO) | 05 `notification_settings` [ERD] |
+| Q1 | Cài đặt nhận thông báo (UC88) gồm những gì? Contract từng đề xuất bật / tắt 3 loại nhắc theo 2 kênh (A1). | Đã chốt 2026-12-02: bỏ phần cài đặt, UC88 chỉ còn xem thông báo (ADR-0165) | 05 `notification_settings` [ERD] |
 
 ---
 

@@ -3,28 +3,29 @@ from lib import Module
 m = Module(
     key="care", title="Care & Notification API v1", codes="TB", owner="BE-1",
     sources="01 UC87, UC88; 02 BR-TB-01…06, BR-LT-10; 03 #10 Care Task; 04 §11; 05 §11 (care_tasks, notifications, notification_outbox, accounts.notification_settings)",
-    intro="Danh sách việc gọi điện của lễ tân (Care Task), thông báo trong ứng dụng, cài đặt nhận thông báo.",
+    intro="Danh sách việc gọi điện của lễ tân (Care Task), thông báo trong ứng dụng. Cài đặt nhận thông báo (#9–10 cũ) đã bỏ ở ADR-0165: nhắc là một phần dịch vụ, khách không tắt được.",
     frozen=[
         "ST04 (nhắc tái chủng / tái khám), ST18 (sinh Care Task), ST19 (hủy Care Task khi thú mất), ST20 (gửi thông báo, thử lại) là tác vụ hệ thống; sinh / hủy Care Task tự động đi qua `CareTaskApi` (06-module-contracts).",
         "Không có endpoint tạo Care Task thủ công: Care Task#1 chỉ do ST18 kích hoạt.",
         "Mẫu thông báo do ADMIN sửa ở module identity (`/notification-templates`).",
+        "Không có cài đặt nhận thông báo (ADR-0165): mọi nhắc gửi theo kênh của BR-TB-02; cột `accounts.notification_settings` còn trong schema nhưng không dùng.",
     ],
     tags={
         "Care tasks": "Việc gọi điện chăm sóc khách (UC87)",
-        "Notifications": "Thông báo trong ứng dụng và cài đặt (UC88)",
+        "Notifications": "Thông báo trong ứng dụng (UC88)",
     },
     security=[
         "Care Task chỉ lễ tân của chi nhánh được giao xem và thực hiện (BR-TB-05); vai trò khác không thấy chức năng.",
-        "Mỗi người chỉ đọc / đánh dấu đã đọc thông báo của chính mình. Cài đặt nhận thông báo chỉ dành cho CUSTOMER (UC88).",
+        "Mỗi người chỉ đọc / đánh dấu đã đọc thông báo của chính mình (UC88).",
         "SĐT cần gọi: Care Task PICKUP_OVERDUE dùng SĐT khẩn ghi lúc nhận thú, loại khác dùng SĐT hồ sơ khách (BR-TB-05).",
     ],
     assumptions=[
-        ("A1", "Cài đặt nhận thông báo là bật / tắt từng loại nhắc (lịch hẹn, tái chủng, tái khám) theo từng kênh; email bảo mật (OTP, mật khẩu, đổi email) luôn gửi", "05 `accounts.notification_settings` JSONB [ERD], docs không quy định nội dung"),
-        ("A2", "Tắt nhắc qua cài đặt không làm sinh Care Task thay thế", "BR-TB-02 chỉ sinh Care Task cho hồ sơ không có email"),
+        ("A1", "Đã bỏ (ADR-0165). Trước đây: cài đặt nhận thông báo là bật / tắt từng loại nhắc (lịch hẹn, tái chủng, tái khám) theo từng kênh; email bảo mật (OTP, mật khẩu, đổi email) luôn gửi", "05 `accounts.notification_settings` JSONB [ERD], docs không quy định nội dung"),
+        ("A2", "Đã bỏ (ADR-0165). Trước đây: tắt nhắc qua cài đặt không làm sinh Care Task thay thế", "BR-TB-02 chỉ sinh Care Task cho hồ sơ không có email"),
         ("A3", "Có endpoint đếm thông báo chưa đọc cho huy hiệu trên giao diện", "Nhu cầu hiển thị; chỉ đọc, không đổi nghiệp vụ"),
     ],
     questions=[
-        ("Q1", "Cài đặt nhận thông báo (UC88) gồm những gì? Contract đang đề xuất bật / tắt 3 loại nhắc theo 2 kênh (A1).", "TBD (PO)", "05 `notification_settings` [ERD]"),
+        ("Q1", "Cài đặt nhận thông báo (UC88) gồm những gì? Contract từng đề xuất bật / tắt 3 loại nhắc theo 2 kênh (A1).", "Đã chốt 2026-12-02: bỏ phần cài đặt, UC88 chỉ còn xem thông báo (ADR-0165)", "05 `notification_settings` [ERD]"),
     ],
 )
 
@@ -52,11 +53,6 @@ m.schema("Notification", {
     "createdAt": "datetime",
 })
 m.schema("UnreadCount", {"count": "int"})
-m.schema("ChannelToggle", {"email": "bool", "inApp": "bool"})
-m.schema("NotificationSettings", {
-    "appointmentReminder": "ref:ChannelToggle", "vaccineReminder": "ref:ChannelToggle",
-    "followUpReminder": "ref:ChannelToggle",
-}, desc="Đề xuất, xem A1 / Q1")
 
 LT = "Lễ tân chi nhánh được giao"
 m.op("get", "/care-tasks", "listCareTasks", "Danh sách việc gọi điện của chi nhánh", "Care tasks", "UC87",
@@ -100,8 +96,3 @@ m.op("post", "/me/notifications/read-all", "markAllNotificationsRead", "Đánh d
      "UC88", "—", "A02–A08", "Người đang đăng nhập", status=204, errors=(400, 401), err_desc={400: "BR-TK-17"},
      idem="Có", notes="Đánh dấu mọi thông báo chưa đọc tại thời điểm gọi; thông báo đến sau vẫn chưa đọc. Thông báo "
                       "đã đọc giữ `readAt` cũ (docs/adr/0039).")
-m.op("get", "/me/notification-settings", "getMyNotificationSettings", "Cài đặt nhận thông báo", "Notifications",
-     "UC88", "BR-TB-02", "A02", "Chỉ CUSTOMER", resp="NotificationSettings", errors=(401, 403))
-m.op("put", "/me/notification-settings", "updateMyNotificationSettings", "Sửa cài đặt nhận thông báo",
-     "Notifications", "UC88", "BR-TB-02", "A02", "Chỉ CUSTOMER", body="NotificationSettings",
-     resp="NotificationSettings", errors=(400, 401, 403), notes="A1, A2; nội dung chờ Q1.")

@@ -193,7 +193,7 @@
 | Mã | Use case | Actor |
 |---|---|---|
 | UC87 | Thực hiện Care Task (thực hiện, hủy) | A06 |
-| UC88 | Xem thông báo & cài đặt nhận thông báo | A02–A08 (cài đặt: A02) |
+| UC88 | Xem thông báo *(2/12/2026: bỏ phần cài đặt nhận thông báo, ADR-0165 — nhắc là một phần dịch vụ, khách không tắt được)* | A02–A08 |
 
 ## 18. Báo cáo
 
