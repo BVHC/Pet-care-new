@@ -13,11 +13,17 @@
 > Cập nhật: 2026-12-02 (ADR-0165 bỏ cài đặt nhận thông báo; ADR-0164 doanh thu đơn online; ADR-0163 UC65 khớp FSM #14; ADR-0162 bỏ ST14; ADR-0160 giám sát chỉ đọc BE; ADR-0159 thanh toán online VNPay; `dev`; vị trí `origin/*` kiểm bằng `git log`, không ghi cứng ở đây). Trạng thái task: `docs/time.md`.
 >
 > Nhật ký (mới nhất trước, giữ 5 dòng; cũ hơn: `git log` của file này):
+> - 2026-12-06 — Cache Redis cho API công khai + tra phiên (ADR-0173, Proposed): `platform/cache` (`VersionedCache` có phiên bản theo nhóm, ký HMAC, fail-open), facade `Public{Catalog,Branch,Content}Cache`, JPA listener `*CacheInvalidation`, `SessionAuthenticationService` bỏ `@Transactional`; TTL 3 phút, làm mới sau commit; Redis 128 MB; nợ D093.
+> - 2026-12-05 — Performance test k6 (ADR-0172, Proposed): `BE/scripts/perf/` — stack `petcare-perf` (BE 8083, Prometheus 9092, Grafana 3002, dashboard `petcare-perf`), `seed_perf.py` (SQL theo lô), kịch bản S1 / S2 / S3 / S5 / S6, `run.ps1` chạy ma trận C1–C3 × VU × lần; không đổi code BE
 > - 2026-12-02 — Bỏ cài đặt nhận thông báo (ADR-0165, Accepted): UC88 chỉ còn xem thông báo; care-v1 bỏ #9–10, không đổi code BE (chưa từng cài), cột `accounts.notification_settings` giữ; D025 đóng; FE-1 ẩn `SettingsPage`
 >>>>>>> c8f3c643 (fix: đóng công nợ D25 cài đặt thông báo)
 > - 2026-11-30 — UC64 nhận hàng + doanh thu online (ADR-0164, Proposed; BE-1 viết cho BE-2): doanh thu ONLINE = tiền hàng lúc `PAID`, phí vận chuyển không vào doanh thu (D092, chấp nhận); `listMyOnlineOrders` kẹp `page` (D075); `SalesReportIT` có ca ONLINE. Không đổi SQL, hợp đồng, migration.
+<<<<<<< HEAD
 > - 2026-11-30 — Bỏ ST14 đối soát cổng (ADR-0162, Proposed; BE-1 viết cho BE-2): xóa `PaymentReconciliation{Job,Service,Dao,Controller}`, payment-v1 #4–#6, `PaymentGatewayClient.queryTransaction` / báo cáo ngày, `PaymentGatewayException`, `PAYMENT_API_URL`, `PAYMENT_RECONCILIATION_TIME_BUDGET`; V68 gỡ `payment_reconciliations`, `reconciliation_items` (ERD 81 bảng); FE chưa sửa (mã chết #4–#6, việc của FE-1). Tiền về lệch / muộn chỉ log, xử lý tay. E2E 30/11: ST11 đóng 2 giao dịch kẹt, ST10 hủy đơn #1, khách trả lại đơn #5 thành công.
 > - 2026-11-29 — ST11 / ST10 / ST14 thanh toán online (ADR-0161, Proposed; BE-1 viết cho BE-2; D089 trả một phần, D090 mới): `PaymentTransactionExpiryJob` (ST11: `PENDING` quá hạn + 10 phút → `EXPIRED`, `tryLockForPayment` SKIP LOCKED, không hỏi cổng từ 30/11); `PaymentOutcomeApplier` tách từ IPN; ST10 chờ giao dịch `PENDING`; ST14 VNPay hỏi từng giao dịch, so "đã thu tiền", giành ngày bằng tx ngắn; mã VNPay `0` = không có mã (bug UNIQUE). Không migration.
+=======
+> - 2026-11-30 — UC65 khớp 08 §B (ADR-0163, Proposed; BE-1 viết cho BE-2): FSM #14 bỏ cạnh #10 / #13 còn sót, thêm `OnlineOrderTransitionHandlerTest`; `listOnlineOrders` kẹp `page` (D075); đơn hết lượt giao lại đứng ở `DELIVERY_FAILED` (D091, chấp nhận). Không migration, hợp đồng không đổi.
+>>>>>>> 12267c4f (test(perf): thêm bộ test tải k6 100/200/500 VU trên stack petcare-perf (ADR-0172))
 
 ## 1. Tóm tắt
 
@@ -42,7 +48,7 @@ Trình duyệt ──► FE (Vite :5173 khi dev | nginx :3000 trong Docker, /api
                  │ axios, Bearer token
                  ▼
                BE Spring Boot (petcare-api) ──► PostgreSQL 17 + pgvector (petcare)
-                                             ├─► Redis 7 (chỉ bộ đếm giới hạn tần suất, ADR-0100)
+                                             ├─► Redis 7 (bộ đếm giới hạn tần suất ADR-0100, cache API công khai + tra phiên ADR-0173)
                                              └─► SMTP (worker ST20; dev: Mailpit :1025, UI :8025)
 Prometheus (:9090, chỉ localhost) ──► backend:9091/actuator/prometheus (không exporter, ADR-0160)
 Grafana (:3001) ──► Prometheus          (1 dashboard "Hệ thống BE"; ADR-0155, 0160, monitoring/README.md)
@@ -73,6 +79,7 @@ Stack: Java 21, Spring Boot 3.5.15, Spring Security, Data JPA, Validation, AOP, 
 | Base entity | `platform/model/{TimestampedEntity, CreatedAtEntity}`, `JpaAuditingConfig` | ROOT / PART / REF → `TimestampedEntity`, LOG → `CreatedAtEntity`; không chứa `id`; `created_at` / `updated_at` từ `Clock` (ADR-0015) |
 | Mật khẩu | `platform/security/PasswordConfig` | BCrypt 10 (ADR-0009); `BCRYPT_MAX_BYTES = 72` kiểm trước khi băm (> 72 byte → BR-TK-03) |
 | Security | `platform/security/{SecurityConfig, JwtTokenService, JwtAuthenticationFilter, SecurityPrincipal, SessionAuthenticator, …}` | ADR-0003, 0005. Stateless, `@EnableMethodSecurity`; JWT HS256 (`JWT_SECRET` ≥ 32 byte) chỉ `sub`, `sid`, `jti`; mỗi request tra phiên DB. `PUBLIC_REQUESTS`: health, info, API docs, `/api/auth/register[/**]`, `/api/auth/login`, `/api/auth/refresh` (ADR-0091), `/api/auth/password/**`, `/api/public/**` — luôn ẩn danh |
+| Cache | `platform/cache/{VersionedCache, RedisVersionedCache, PassThroughVersionedCache, CacheVersions, CacheKeys, CacheProperties}` | ADR-0173. `getOrLoad` ngoài transaction, `bumpAfterCommit(nhóm)` ở mọi đường ghi (JPA listener `*CacheInvalidation` hoặc gọi tay ở câu ghi hàng loạt); `app.cache.enabled` tắt trong `test` |
 | Giới hạn tần suất | `platform/security/{RateLimitFilter, RateLimiter, RedisRateLimiter, RateLimitProperties}` | ADR-0100 (D011). Filter không phải bean, `SecurityConfig` gắn sau `CorsFilter`; đếm `POST` login / register / password theo IP (script Lua trên Redis); vượt ngưỡng → 429 + `Retry-After`; Redis lỗi → fail-open + breaker. `app.rate-limit.*`, tắt ở profile `test`. Nhóm AI (ADR-0110, BR-AI-09): filter đã khớp `POST /api/public/ai/chat` + `/api/me/ai/chat` với hai cửa sổ `ai` (10 / 60 s) rồi `ai-hour` (60 / 3600 s); endpoint chat đã có (T77b, T77c) |
 | Phạm vi chi nhánh | `platform/security/{BranchScope, AccessScope}` | ADR-0003, 0006. `CHAIN` / `BRANCH` / `OWNER`; `resolve(id)` cho danh sách, `check(id)` cho dòng đã đọc; OWNER luôn 403 (lọc theo chủ) |
 | Audit | `platform/audit/{AuditRecorder, AuditEntry, …}` | ADR-0001, 0098. `record()` `MANDATORY`; `recordIndependently()` `REQUIRES_NEW` chỉ cho thất bại, gọi sau rollback. Snapshot là JSON object, cấm khóa nhạy cảm; `audit_logs` chỉ-thêm ở tầng app (trigger đã gỡ ở V31) |

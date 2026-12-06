@@ -38,6 +38,7 @@ import com.petcare.module.identity.repository.SessionAuthView;
 import com.petcare.module.identity.repository.SessionRepository;
 import com.petcare.platform.audit.AuditEntry;
 import com.petcare.platform.audit.AuditRecorder;
+import com.petcare.platform.cache.PassThroughVersionedCache;
 import com.petcare.platform.config.TimeConfig;
 import com.petcare.platform.exception.ErrorCode;
 import com.petcare.platform.security.JwtProperties;
@@ -65,7 +66,8 @@ class RefreshTokenServiceTest {
     private final Clock clock = Clock.fixed(NOW, TimeConfig.BUSINESS_ZONE);
     private final JwtTokenService tokens = new JwtTokenService(
             new JwtProperties("unit-test-secret-key-for-hs256-signing-0123456789"), clock);
-    private final SessionService sessionService = new SessionService(sessions, refreshTokens, configs, tokens, clock);
+    private final SessionService sessionService = new SessionService(sessions, refreshTokens, configs, tokens, clock,
+            new PassThroughVersionedCache());
     private final RefreshTokenService service = new RefreshTokenService(refreshTokens, sessions, sessionService,
             tokens, audit, clock);
 

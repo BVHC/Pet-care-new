@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.petcare.module.inventory.entity.LockedLot;
 import com.petcare.module.inventory.entity.MovementType;
 import com.petcare.module.inventory.repository.StockLotDao;
+import com.petcare.platform.cache.PassThroughVersionedCache;
 import com.petcare.platform.exception.BusinessRuleViolationException;
 
 /** BR-KO-01: tồn không âm, không tràn; mỗi lần đổi số dư có đúng một movement với số dư sau. */
@@ -33,7 +34,8 @@ class StockLedgerTest {
     private static final Instant NOW = Instant.parse("2026-10-16T03:00:00Z");
 
     private final StockLotDao lots = mock(StockLotDao.class);
-    private final StockLedger ledger = new StockLedger(lots, Clock.fixed(NOW, ZoneOffset.UTC));
+    private final StockLedger ledger = new StockLedger(lots, Clock.fixed(NOW, ZoneOffset.UTC),
+            new PassThroughVersionedCache());
 
     private static LockedLot lot(int quantity) {
         return new LockedLot(5L, 2L, 1L, 9L, "L1", LocalDate.of(2027, 1, 1), quantity, false);

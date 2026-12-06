@@ -1,0 +1,18 @@
+# Hai thư mục: dashboard vận hành của repo (monitoring/grafana/dashboards) và dashboard đo tải (BE/scripts/perf/grafana/dashboards).
+apiVersion: 1
+
+providers:
+  - name: petcare
+    folder: Pet Care
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
+  - name: petcare-perf
+    folder: Pet Care Perf
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/perf-dashboards

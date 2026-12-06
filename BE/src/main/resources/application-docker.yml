@@ -24,9 +24,16 @@ jwt:
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  # Cache Redis (docs/adr/0173): bật trong Docker, CACHE_ENABLED=false để đo / gỡ lỗi không cache.
+  cache:
+    enabled: ${CACHE_ENABLED:true}
 
 server:
   port: 8080
+  # Metric tomcat_threads_busy_threads cho bài đo (ADR-0172 / 0173): Tomcat chỉ đăng ký MBean khi bật cờ này.
+  tomcat:
+    mbeanregistry:
+      enabled: true
 
 management:
   # Cổng riêng chỉ mở trong mạng docker (không publish ra host); Prometheus đọc /actuator/prometheus ở đây (docs/adr/0155).

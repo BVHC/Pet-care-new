@@ -5,6 +5,7 @@ import com.petcare.platform.model.TimestampedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -18,6 +19,7 @@ import lombok.Setter;
  */
 @Getter
 @Entity
+@EntityListeners(BranchCacheInvalidation.class)
 @Table(name = "branch_services")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class BranchServiceSetting extends TimestampedEntity {

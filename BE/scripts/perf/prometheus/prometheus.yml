@@ -1,0 +1,18 @@
+# Prometheus của stack perf (ADR-0166). Khác monitoring/prometheus/prometheus.yml: scrape 5 s (lần chạy chỉ 10–15 phút)
+# và nhận remote-write của k6 (cờ --web.enable-remote-write-receiver trong docker-compose.perf.yml).
+global:
+  scrape_interval: 5s
+  scrape_timeout: 4s
+  evaluation_interval: 5s
+  external_labels:
+    environment: perf
+
+scrape_configs:
+  - job_name: petcare-api
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["backend:9091"]
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

@@ -49,14 +49,15 @@ services:
   redis:
     image: redis:7-alpine
     container_name: petcare-redis
-    # Redis chỉ giữ bộ đếm rate limit (ADR-0100), key nào cũng có TTL. Khi đầy thì volatile-ttl bỏ key sắp hết hạn trước.
-    # Trần 48 MB bên trong, 64 MB cho cả container (chừa chỗ cho fork lúc BGSAVE).
-    command: ["redis-server", "--maxmemory", "48mb", "--maxmemory-policy", "volatile-ttl"]
+    # Redis giữ bộ đếm rate limit (ADR-0100) và cache API công khai / tra phiên (ADR-0173). Key bộ đếm và bản cache có
+    # TTL; key số phiên bản cache (pc:v:*) không TTL nên volatile-ttl không bao giờ bỏ chúng. Trần 128 MB bên trong,
+    # 160 MB cho cả container (chừa chỗ cho fork lúc BGSAVE).
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-ttl"]
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
-    mem_limit: 64m
+    mem_limit: 160m
     cpus: 0.25
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -166,8 +167,16 @@ services:
       RATE_LIMIT_AI_WINDOW_SECONDS: ${RATE_LIMIT_AI_WINDOW_SECONDS:-60}
       RATE_LIMIT_AI_HOUR_MAX: ${RATE_LIMIT_AI_HOUR_MAX:-60}
       RATE_LIMIT_AI_HOUR_WINDOW_SECONDS: ${RATE_LIMIT_AI_HOUR_WINDOW_SECONDS:-3600}
+<<<<<<< HEAD
       # Nhà cung cấp AI (docs/adr/0109, 0130; BR-AI-25): khóa chỉ qua biến môi trường, để trống thì chatbot trả UNAVAILABLE.
       AI_PROVIDER: ${AI_PROVIDER:-gemini}
+=======
+      # Cache Redis cho API công khai + tra phiên (docs/adr/0173); mặc định trùng application-docker.yml.
+      CACHE_ENABLED: ${CACHE_ENABLED:-true}
+      CACHE_TTL: ${CACHE_TTL:-3m}
+      CACHE_HMAC_SECRET: ${CACHE_HMAC_SECRET:-}
+      # Nhà cung cấp AI (docs/adr/0109, 0130; BR-AI-25): khóa Gemini chỉ qua biến môi trường, để trống thì chatbot trả UNAVAILABLE.
+>>>>>>> 12267c4f (test(perf): thêm bộ test tải k6 100/200/500 VU trên stack petcare-perf (ADR-0172))
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_LLM_MODEL: ${OPENAI_LLM_MODEL:-gpt-6-luna}

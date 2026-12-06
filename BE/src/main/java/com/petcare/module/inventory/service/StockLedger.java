@@ -10,6 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.petcare.module.inventory.entity.LockedLot;
 import com.petcare.module.inventory.entity.MovementType;
 import com.petcare.module.inventory.repository.StockLotDao;
+import com.petcare.platform.cache.CacheVersions;
+import com.petcare.platform.cache.VersionedCache;
 import com.petcare.platform.exception.BusinessRuleViolationException;
 
 /**
@@ -23,10 +25,12 @@ public class StockLedger {
 
     private final StockLotDao lots;
     private final Clock clock;
+    private final VersionedCache cache;
 
-    public StockLedger(StockLotDao lots, Clock clock) {
+    public StockLedger(StockLotDao lots, Clock clock, VersionedCache cache) {
         this.lots = lots;
         this.clock = clock;
+        this.cache = cache;
     }
 
     /**
@@ -52,6 +56,8 @@ public class StockLedger {
         Instant now = Instant.now(clock);
         lots.updateQuantity(lot.id(), balance, now);
         lots.insertMovement(lot.id(), type, delta, balance, sourceType, sourceId, actorId, now);
+        // "chi nhánh còn hàng" của API sản phẩm công khai đọc số dư lô: làm mới cache sau commit (docs/adr/0173)
+        cache.bumpAfterCommit(CacheVersions.STOCK);
         return lot.withQuantity(balance);
     }
 

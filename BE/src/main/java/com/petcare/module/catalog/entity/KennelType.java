@@ -7,6 +7,7 @@ import com.petcare.platform.model.TimestampedEntity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
@@ -19,6 +20,7 @@ import lombok.Setter;
 /** Bảng {@code kennel_types} (erd §4, PART 1-1 của {@code services} nhóm BOARDING, BR-SP-04); PK là {@code service_id}. */
 @Getter
 @Entity
+@EntityListeners(CatalogCacheInvalidation.class)
 @Table(name = "kennel_types")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class KennelType extends TimestampedEntity {

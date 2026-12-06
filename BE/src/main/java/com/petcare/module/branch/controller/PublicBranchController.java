@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.petcare.module.branch.dto.PublicBranchResponse;
-import com.petcare.module.branch.service.PublicBranchService;
+import com.petcare.module.branch.service.PublicBranchCache;
 import com.petcare.platform.config.ApiErrorDoc;
 import com.petcare.platform.model.ApiResponse;
 
@@ -26,9 +26,9 @@ import jakarta.validation.constraints.Positive;
 @RequestMapping("/api/public/branches")
 public class PublicBranchController {
 
-    private final PublicBranchService publicBranches;
+    private final PublicBranchCache publicBranches;
 
-    public PublicBranchController(PublicBranchService publicBranches) {
+    public PublicBranchController(PublicBranchCache publicBranches) {
         this.publicBranches = publicBranches;
     }
 

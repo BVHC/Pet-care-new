@@ -17,6 +17,7 @@ import com.petcare.module.identity.api.Role;
 import com.petcare.module.identity.entity.AccountStatus;
 import com.petcare.module.identity.repository.SessionAuthView;
 import com.petcare.module.identity.repository.SessionRepository;
+import com.petcare.platform.cache.PassThroughVersionedCache;
 import com.petcare.platform.config.TimeConfig;
 import com.petcare.platform.security.SecurityPrincipal;
 import com.petcare.platform.security.TokenClaims;
@@ -34,7 +35,7 @@ class SessionAuthenticationServiceTest {
 
     private final SessionRepository sessions = mock(SessionRepository.class);
     private final SessionAuthenticationService service = new SessionAuthenticationService(sessions,
-            Clock.fixed(NOW, TimeConfig.BUSINESS_ZONE));
+            Clock.fixed(NOW, TimeConfig.BUSINESS_ZONE), new PassThroughVersionedCache());
 
     private static final TokenClaims CLAIMS = new TokenClaims(ACCOUNT, SESSION, JTI);
 

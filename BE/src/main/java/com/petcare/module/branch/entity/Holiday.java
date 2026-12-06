@@ -6,6 +6,7 @@ import com.petcare.platform.model.TimestampedEntity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -17,6 +18,7 @@ import lombok.NoArgsConstructor;
 /** Bảng {@code holidays} (erd §2, PART của Branch): ngày nghỉ cả ngày của một chi nhánh (BR-CN-03). */
 @Getter
 @Entity
+@EntityListeners(BranchCacheInvalidation.class)
 @Table(name = "holidays")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Holiday extends TimestampedEntity {

@@ -15,6 +15,7 @@ import com.petcare.platform.model.TimestampedEntity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
@@ -36,6 +37,7 @@ import lombok.NoArgsConstructor;
 @Getter
 @Entity
 @Table(name = "accounts")
+@EntityListeners(AccountCacheInvalidation.class)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Account extends TimestampedEntity {
 

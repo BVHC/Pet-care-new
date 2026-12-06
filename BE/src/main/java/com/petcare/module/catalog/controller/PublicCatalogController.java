@@ -12,7 +12,7 @@ import com.petcare.module.catalog.api.ServiceGroup;
 import com.petcare.module.catalog.dto.ProductCategoryResponse;
 import com.petcare.module.catalog.dto.PublicProductResponse;
 import com.petcare.module.catalog.dto.PublicServiceResponse;
-import com.petcare.module.catalog.service.PublicCatalogService;
+import com.petcare.module.catalog.service.PublicCatalogCache;
 import com.petcare.platform.config.ApiErrorDoc;
 import com.petcare.platform.model.ApiResponse;
 import com.petcare.platform.model.PageResponse;
@@ -32,9 +32,9 @@ import jakarta.validation.constraints.Size;
 @RequestMapping("/api/public")
 public class PublicCatalogController {
 
-    private final PublicCatalogService publicCatalog;
+    private final PublicCatalogCache publicCatalog;
 
-    public PublicCatalogController(PublicCatalogService publicCatalog) {
+    public PublicCatalogController(PublicCatalogCache publicCatalog) {
         this.publicCatalog = publicCatalog;
     }
 

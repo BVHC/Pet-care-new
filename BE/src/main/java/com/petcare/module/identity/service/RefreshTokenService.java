@@ -85,6 +85,8 @@ public class RefreshTokenService {
         if (sessions.rotateAccess(session.sessionId(), JtiHasher.hash(jti), accessExpiresAt, now) != 1) {
             throw new InvalidRefreshTokenException();   // phiên vừa bị hủy / hết hạn giữa đọc và ghi; chưa ghi gì khác
         }
+        // token_hash đổi: bản cache tra phiên phải bỏ, nếu không token mới bị 401 và token cũ còn dùng được (ADR-0173)
+        sessionService.invalidateCachedSessions(session.accountId());
         if (refreshTokens.markUsed(current.getId(), now) != 1) {
             throw new IllegalStateException("Refresh token " + current.getId() + " changed under its own row lock");
         }
@@ -97,6 +99,7 @@ public class RefreshTokenService {
 
     private void revokeReusedSession(SessionAuthView session, Instant now) {
         sessions.revokeById(session.sessionId(), now);
+        sessionService.invalidateCachedSessions(session.accountId());
         audit.record(AuditEntry.of(IdentityAuditActions.REFRESH_TOKEN_REUSED)
                 .entity("sessions", session.sessionId())
                 .actor(session.accountId(), session.email())

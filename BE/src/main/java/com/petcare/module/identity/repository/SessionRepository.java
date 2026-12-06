@@ -35,6 +35,10 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
             """)
     Optional<SessionAuthView> findAuthView(@Param("sessionId") Long sessionId);
 
+    /** Tài khoản của phiên, để làm mới cache tra phiên sau khi hủy một phiên (docs/adr/0173). */
+    @Query("SELECT s.accountId FROM Session s WHERE s.id = :sessionId")
+    Optional<Long> findAccountIdById(@Param("sessionId") Long sessionId);
+
     @Modifying(flushAutomatically = true)
     @Query("""
             UPDATE Session s SET s.revokedAt = :now, s.updatedAt = :now

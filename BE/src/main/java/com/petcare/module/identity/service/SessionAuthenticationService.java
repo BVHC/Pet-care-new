@@ -2,14 +2,17 @@ package com.petcare.module.identity.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.petcare.module.identity.entity.AccountStatus;
 import com.petcare.module.identity.repository.SessionAuthView;
 import com.petcare.module.identity.repository.SessionRepository;
+import com.petcare.platform.cache.CacheVersions;
+import com.petcare.platform.cache.VersionedCache;
 import com.petcare.platform.security.SecurityPrincipal;
 import com.petcare.platform.security.SessionAuthenticator;
 import com.petcare.platform.security.TokenClaims;
@@ -22,22 +25,34 @@ import com.petcare.platform.security.TokenClaims;
  * <p>
  * Chỉ đọc: trạng thái online của nhân viên không còn được ghi ở mỗi request mà suy ra từ hạn access token của phiên
  * (BR-TN-06, docs/adr/0091, trả D024), nên request poll tự động không làm ai "online".
+ * <p>
+ * Dòng JOIN được cache (docs/adr/0173), phiên bản theo tài khoản ({@link CacheVersions#account}): mọi lần sửa tài khoản,
+ * hồ sơ nhân viên hay dòng {@code sessions} tăng phiên bản sau commit nên khóa, thu hồi, refresh vẫn có hiệu lực ngay.
+ * Các điều kiện hợp lệ (kể cả hạn phiên theo {@link Clock}) luôn kiểm lại trên bản cache. Không mở transaction: trúng
+ * cache thì không lấy kết nối DB; trượt thì một câu đọc.
  */
 @Service
 public class SessionAuthenticationService implements SessionAuthenticator {
 
     private final SessionRepository sessions;
     private final Clock clock;
+    private final VersionedCache cache;
 
-    public SessionAuthenticationService(SessionRepository sessions, Clock clock) {
+    static final String REGION = "auth";
+    private static final TypeReference<SessionAuthView> VIEW = new TypeReference<>() {
+    };
+
+    public SessionAuthenticationService(SessionRepository sessions, Clock clock, VersionedCache cache) {
         this.sessions = sessions;
         this.clock = clock;
+        this.cache = cache;
     }
 
     @Override
-    @Transactional(readOnly = true)
     public Optional<SecurityPrincipal> authenticate(TokenClaims claims) {
-        SessionAuthView view = sessions.findAuthView(claims.sessionId()).orElse(null);
+        SessionAuthView view = cache.getOrLoad(REGION, Long.toString(claims.sessionId()),
+                List.of(CacheVersions.account(claims.accountId())), VIEW,
+                () -> sessions.findAuthView(claims.sessionId()).orElse(null));
         Instant now = Instant.now(clock);
         if (view == null || !isValid(view, claims, now)) {
             return Optional.empty();

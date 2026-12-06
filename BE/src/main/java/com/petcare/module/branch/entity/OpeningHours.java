@@ -10,6 +10,7 @@ import com.petcare.platform.model.TimestampedEntity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -25,6 +26,7 @@ import lombok.NoArgsConstructor;
  */
 @Getter
 @Entity
+@EntityListeners(BranchCacheInvalidation.class)
 @Table(name = "opening_hours")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class OpeningHours extends TimestampedEntity {
