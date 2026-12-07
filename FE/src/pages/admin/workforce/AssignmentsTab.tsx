@@ -5,6 +5,7 @@ import { Pager } from '@/components/admin/Pager';
 import { QueryError, RowsSkeleton, StatePanel } from '@/components/staff/ui';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/modal-templates';
 import { cn } from '@/lib/utils';
 import { toApiError } from '@/shared/api/api-error';
@@ -20,7 +21,6 @@ import { ASSIGNMENT_SOURCE_LABELS, ASSIGNMENT_STATUS_LABELS, ASSIGNMENT_STATUS_T
 
 const PAGE_SIZE = 100;
 const weekStartOf = (iso: string) => addDays(iso, 1 - isoDayOfWeek(iso));
-const dateInput = 'h-10 rounded-lg border border-(--color-border-default) bg-white px-3 text-sm';
 
 type Acting = { kind: 'cancel' | 'absent'; a: ShiftAssignment };
 type ReasonArgs = { id: number; body: ReasonRequest };
@@ -36,6 +36,7 @@ export function AssignmentsTab() {
   const [staffId, setStaffId] = useState('');
   const [status, setStatus] = useState<ShiftAssignmentStatus | ''>('');
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const [assigning, setAssigning] = useState(false);
   const [acting, setActing] = useState<Acting | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -43,7 +44,7 @@ export function AssignmentsTab() {
   const staffList = useStaff({ size: 100, status: 'ACTIVE' });
   const staff = (staffList.data?.content ?? []).filter((s) => !s.isLocked);
   const range = from && to;
-  const list = useShiftAssignments({ from, to, staffId: staffId ? Number(staffId) : undefined, status: status || undefined, page, size: PAGE_SIZE }, Boolean(range));
+  const list = useShiftAssignments({ from, to, staffId: staffId ? Number(staffId) : undefined, status: status || undefined, page, size }, Boolean(range));
   const cancel = useWorkforceMutation(({ id, body }: ReasonArgs) => workforceApi.cancelShiftAssignment(id, body));
   const absent = useWorkforceMutation(({ id, body }: ReasonArgs) => workforceApi.recordShiftAbsence(id, body));
   const data = list.data;
@@ -125,7 +126,17 @@ export function AssignmentsTab() {
             })}
           </tbody>
         </table>
-        <Pager data={data} unit="phân ca" onPage={(p) => { setPage(p); setNotice(null); }} />
+        <Pager
+          data={data}
+          unit="phân ca"
+          size={size}
+          onPage={(p) => { setPage(p); setNotice(null); }}
+          onSizeChange={(s) => {
+            setSize(s);
+            setPage(0);
+            setNotice(null);
+          }}
+        />
       </>
     );
   }
@@ -145,11 +156,11 @@ export function AssignmentsTab() {
           </Button>
           <label className="flex items-center gap-2 text-sm text-(--text-secondary)">
             Từ ngày
-            <input type="date" className={dateInput} value={from} max={to || undefined} onChange={(e) => reset(setFrom)(e.target.value)} />
+            <Input type="date" className="w-44" value={from} max={to || undefined} onChange={(e) => reset(setFrom)(e.target.value)} />
           </label>
           <label className="flex items-center gap-2 text-sm text-(--text-secondary)">
             Đến ngày
-            <input type="date" className={dateInput} value={to} min={from || undefined} onChange={(e) => reset(setTo)(e.target.value)} />
+            <Input type="date" className="w-44" value={to} min={from || undefined} onChange={(e) => reset(setTo)(e.target.value)} />
           </label>
           <select aria-label="Lọc nhân viên" className={cn(selectClass, 'w-48')} value={staffId} onChange={(e) => reset(setStaffId)(e.target.value)}>
             <option value="">Mọi nhân viên</option>

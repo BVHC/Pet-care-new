@@ -7,6 +7,7 @@ import { Edit } from 'lucide-react';
 import { toast } from 'sonner';
 import { FormModal } from '../../components/ui/modal-templates';
 import { Field, FormError, NoticeBar, selectClass, type Notice } from '../../components/admin/form-ui';
+import { Pager, useClientPagination } from '../../components/admin/Pager';
 import { useSystemConfigs, useUpdateSystemConfig } from '../../shared/hooks/useAdminIdentity';
 import { plainMessage, toApiError } from '../../shared/api/api-error';
 import { useAccount } from '../../shared/stores/session.store';
@@ -26,6 +27,8 @@ export function AdminSystemConfigsPage() {
   const [editing, setEditing] = useState<SystemConfig | null>(null);
   const [draft, setDraft] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
+  const list = data ?? [];
+  const pager = useClientPagination(list);
 
   if (account?.role !== 'ADMIN') {
     return (
@@ -35,8 +38,6 @@ export function AdminSystemConfigsPage() {
       </div>
     );
   }
-
-  const list = data ?? [];
 
   // Mở thao tác mới thì bỏ lỗi của lần lưu trước (FormError theo mutation, thanh lỗi cấp trang theo notice).
   const open = (c: SystemConfig) => {
@@ -72,7 +73,7 @@ export function AdminSystemConfigsPage() {
       <NoticeBar notice={notice} />
 
       <Card className="card">
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
@@ -87,7 +88,7 @@ export function AdminSystemConfigsPage() {
             <tbody>
               {isPending && <tr><td colSpan={6} className="text-center text-(--text-tertiary) py-8">Đang tải…</td></tr>}
               {!isPending && list.length === 0 && <tr><td colSpan={6} className="text-center text-(--text-tertiary) py-8">Chưa có tham số.</td></tr>}
-              {list.map((c) => (
+              {pager.rows.map((c) => (
                 <tr key={c.key}>
                   <td className="font-mono text-xs text-(--text-primary)">{c.key}</td>
                   <td className="font-mono text-(--text-secondary)">{c.value}{c.unit ? ` ${c.unit}` : ''}</td>
@@ -103,6 +104,7 @@ export function AdminSystemConfigsPage() {
               ))}
             </tbody>
           </table>
+          <Pager data={pager.pageData} unit="tham số" size={pager.size} onPage={pager.onPage} onSizeChange={pager.onSizeChange} />
         </CardContent>
       </Card>
 

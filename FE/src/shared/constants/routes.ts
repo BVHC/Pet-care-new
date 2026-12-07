@@ -12,6 +12,7 @@ export const ROUTES = {
   productDetail: '/shop/:productId',
   cart: '/cart',
   checkout: '/checkout',
+  checkoutResult: '/checkout/result',
   booking: '/booking',
   hotel: '/hotel',
   recommend: '/recommend',

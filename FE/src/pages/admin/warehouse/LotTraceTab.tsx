@@ -27,9 +27,10 @@ export function LotTraceTab() {
   const [productId, setProductId] = useState('');
   const [submitted, setSubmitted] = useState<LotSearchQuery>({});
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const [traceId, setTraceId] = useState<number | null>(null);
   const [error, setError] = useState('');
-  const lots = useStockLotSearch({ ...submitted, page, size: PAGE_SIZE });
+  const lots = useStockLotSearch({ ...submitted, page, size });
   const trace = useLotTrace(traceId);
   const products = (items.data?.content ?? []).filter((it) => !vet || it.productType !== 'GOODS');
   const searched = Boolean(submitted.lotNumber) || submitted.productId != null;
@@ -89,7 +90,7 @@ export function LotTraceTab() {
         <p className="text-sm text-(--text-secondary)">Nhập số lô hoặc chọn sản phẩm rồi bấm "Tìm lô". Lô đã hết hàng vẫn tìm được.</p>
       ) : (
         <Card className="card">
-          <CardContent className="overflow-hidden p-0">
+          <CardContent className="overflow-x-auto p-0">
             {!data && lots.isError ? (
               <QueryError error={lots.error} onRetry={() => lots.refetch()} what="danh sách lô" />
             ) : (
@@ -124,7 +125,18 @@ export function LotTraceTab() {
                 </tbody>
               </table>
             )}
-            {data && <Pager data={data} noun="lô" onPage={setPage} />}
+            {data && (
+              <Pager
+                data={data}
+                noun="lô"
+                size={size}
+                onPage={setPage}
+                onSizeChange={(s) => {
+                  setSize(s);
+                  setPage(0);
+                }}
+              />
+            )}
           </CardContent>
         </Card>
       )}

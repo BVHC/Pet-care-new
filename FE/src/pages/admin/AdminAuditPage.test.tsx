@@ -240,6 +240,41 @@ describe('AdminAuditPage (T22 - UC11)', () => {
       await screen.findByText('Trang 1/2 · 60 dòng');
       expect(auditCalls(seen).at(-1)?.params).toMatchObject({ entityType: 'accounts', page: 0 });
     });
+
+    it('đổi số dòng mỗi trang và mở modal xem chi tiết thay đổi đầy đủ', async () => {
+      const s = load();
+      const base = Date.now();
+      s.audit = Array.from({ length: 25 }, (_, i) => ({
+        id: 500 - i,
+        createdAt: new Date(base - i * 1000).toISOString(),
+        actorAccountId: 1,
+        actorEmail: 'admin@petcare.vn',
+        action: 'SYSTEM_CONFIG_UPDATED',
+        entityType: 'system_configs',
+        entityId: null,
+        beforeData: { value: `old-${i}`, note: 'rất dài '.repeat(8) },
+        afterData: { value: `new-${i}`, extraField: 'đầy đủ chi tiết không bị cắt' },
+        reason: 'Cập nhật kiểm thử',
+        ipAddress: '127.0.0.1',
+      }));
+      save(s);
+
+      const user = userEvent.setup();
+      const seen = recordRequests();
+      renderPage();
+      await screen.findByText('Trang 1/1 · 25 dòng');
+      expect(bodyRows()).toBe(25);
+
+      await user.selectOptions(screen.getByLabelText('Số dòng mỗi trang'), '10');
+      await screen.findByText('Trang 1/3 · 25 dòng');
+      expect(auditCalls(seen).at(-1)?.params).toMatchObject({ page: 0, size: 10 });
+      expect(bodyRows()).toBe(10);
+
+      await user.click(screen.getByRole('button', { name: 'Xem chi tiết thay đổi #500' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText('Chi tiết thay đổi #500')).toBeInTheDocument();
+      expect(within(dialog).getByText('đầy đủ chi tiết không bị cắt')).toBeInTheDocument();
+    });
   });
 
   describe('Non-admin view (chuoi@petcare.vn)', () => {

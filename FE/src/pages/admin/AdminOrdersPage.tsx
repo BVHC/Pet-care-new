@@ -24,9 +24,10 @@ export function AdminOrdersPage() {
   const canAct = useAccount()?.role === 'RECEPTIONIST';
   const [status, setStatus] = useState<OnlineOrderStatus | ''>('');
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const [selected, setSelected] = useState<number | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const list = useOnlineOrders({ status: status || undefined, page, size: PAGE_SIZE });
+  const list = useOnlineOrders({ status: status || undefined, page, size });
   const data = list.data;
   // Đang chờ dữ liệu của bộ lọc mới thì bảng còn là của bộ lọc cũ.
   const stale = list.isPlaceholderData;
@@ -91,7 +92,16 @@ export function AdminOrdersPage() {
             ))}
           </tbody>
         </table>
-        <Pager data={data} noun="đơn" onPage={goTo} />
+        <Pager
+          data={data}
+          noun="đơn"
+          size={size}
+          onPage={goTo}
+          onSizeChange={(s) => {
+            setSize(s);
+            goTo(0);
+          }}
+        />
       </>
     );
   }

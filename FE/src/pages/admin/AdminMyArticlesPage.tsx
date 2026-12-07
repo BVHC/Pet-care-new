@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
 import { StatusBadge } from '../../components/ui/modal-templates';
 import { NoticeBar, selectClass, type Notice } from '../../components/admin/form-ui';
+import { Pager } from '../../components/admin/Pager';
 import { cn } from '../../lib/utils';
 import { plainMessage, toApiError } from '../../shared/api/api-error';
 import { articlexApi } from '../../shared/api/articlex.api';
@@ -24,7 +25,8 @@ const EDITABLE: ArticleReviewStatus[] = ['DRAFT', 'REJECTED'];
 export function AdminMyArticlesPage() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(0);
-  const list = useMyArticles({ status: (status || undefined) as ArticleReviewStatus | undefined, page, size: PAGE_SIZE });
+  const [size, setSize] = useState(PAGE_SIZE);
+  const list = useMyArticles({ status: (status || undefined) as ArticleReviewStatus | undefined, page, size });
   // VET không đọc được /article-categories của content-v1 (chỉ SUPER_MANAGER): dùng danh sách chuyên mục công khai (chỉ chuyên mục đang hiện).
   const categories = usePublicArticleCategories();
   const [editing, setEditing] = useState<number | 'new' | null>(null);
@@ -137,18 +139,17 @@ export function AdminMyArticlesPage() {
               )}
             </tbody>
           </table>
-          {data && data.totalPages > 1 && (
-            <div className="flex items-center justify-end gap-3 border-t border-(--border-color) px-4 py-3 text-sm text-(--text-secondary)">
-              <span>
-                Trang {data.page + 1}/{data.totalPages} · {data.totalElements} bài
-              </span>
-              <Button size="sm" variant="outline" disabled={data.page === 0} onClick={() => setPage(data.page - 1)}>
-                Trước
-              </Button>
-              <Button size="sm" variant="outline" disabled={data.page + 1 >= data.totalPages} onClick={() => setPage(data.page + 1)}>
-                Sau
-              </Button>
-            </div>
+          {data && (
+            <Pager
+              data={data}
+              unit="bài"
+              size={size}
+              onPage={setPage}
+              onSizeChange={(s) => {
+                setSize(s);
+                setPage(0);
+              }}
+            />
           )}
         </CardContent>
       </Card>

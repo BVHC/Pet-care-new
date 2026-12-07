@@ -4,7 +4,7 @@
  * đúng lúc gửi, BE từ chối bằng chính câu BR-LH-09 và trang giữ câu đó trên thông báo hạn chế.
  */
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { RestrictionNotice } from '@/components/appointments/RestrictionNotice';
 import { CommonPageHero } from '@/shared/components/layout/CommonPageHero';
 import { useMyBookingRestriction } from '@/shared/hooks/useAppointments';
@@ -14,6 +14,7 @@ import { BookingForm } from './boarding/BookingForm';
 import base from './BookingPage.module.css';
 
 export function BoardingNewPage() {
+  const [, setSearchParams] = useSearchParams();
   const restriction = useMyBookingRestriction();
   const [done, setDone] = useState<{ result: BookingResult; branchName: string } | null>(null);
   const [formKey, setFormKey] = useState(0);
@@ -35,6 +36,7 @@ export function BoardingNewPage() {
             result={done.result}
             branchName={done.branchName}
             onAnother={() => {
+              setSearchParams({}, { replace: true });
               setDone(null);
               setFormKey((k) => k + 1);
             }}

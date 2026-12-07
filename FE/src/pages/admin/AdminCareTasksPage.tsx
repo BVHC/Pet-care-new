@@ -8,9 +8,11 @@ import { differenceInCalendarDays, parseISO } from 'date-fns';
 import { CircleCheck, Inbox, Phone, PhoneCall, X } from 'lucide-react';
 import { formatShortDate, formatVnDateTime, todayVn } from '@/components/appointments/format';
 import { NoticeBar, selectClass, type Notice } from '@/components/admin/form-ui';
+import { Pager } from '@/components/admin/Pager';
 import { QueryError, RowsSkeleton, StatePanel } from '@/components/staff/ui';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/modal-templates';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
@@ -50,6 +52,7 @@ export function AdminCareTasksPage() {
   const [dueFrom, setDueFrom] = useState('');
   const [dueTo, setDueTo] = useState('');
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const [acting, setActing] = useState<Acting | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const list = useCareTasks({
@@ -58,7 +61,7 @@ export function AdminCareTasksPage() {
     dueFrom: dueFrom || undefined,
     dueTo: dueTo || undefined,
     page,
-    size: PAGE_SIZE,
+    size,
   });
   const data = list.data;
   // Đang chờ dữ liệu của bộ lọc mới thì bảng còn là của bộ lọc cũ: không cho bấm vào hàng cũ.
@@ -182,19 +185,16 @@ export function AdminCareTasksPage() {
             })}
           </tbody>
         </table>
-        {data.totalPages > 1 && (
-          <div className="flex items-center justify-end gap-3 border-t border-(--border-color) px-4 py-3 text-sm text-(--text-secondary)">
-            <span>
-              Trang {data.page + 1}/{data.totalPages} · {data.totalElements} việc
-            </span>
-            <Button size="sm" variant="outline" disabled={data.page === 0} onClick={() => goTo(data.page - 1)}>
-              Trước
-            </Button>
-            <Button size="sm" variant="outline" disabled={data.page + 1 >= data.totalPages} onClick={() => goTo(data.page + 1)}>
-              Sau
-            </Button>
-          </div>
-        )}
+        <Pager
+          data={data}
+          unit="việc"
+          size={size}
+          onPage={goTo}
+          onSizeChange={(s) => {
+            setSize(s);
+            goTo(0);
+          }}
+        />
       </>
     );
   }
@@ -232,9 +232,9 @@ export function AdminCareTasksPage() {
           </select>
           <label className="flex items-center gap-2 text-sm text-(--text-secondary)">
             Hạn từ
-            <input
+            <Input
               type="date"
-              className={cn(selectClass, 'w-40')}
+              className="w-44"
               value={dueFrom}
               max={dueTo || undefined}
               onChange={(e) => reset(setDueFrom)(e.target.value)}
@@ -242,9 +242,9 @@ export function AdminCareTasksPage() {
           </label>
           <label className="flex items-center gap-2 text-sm text-(--text-secondary)">
             Hạn đến
-            <input
+            <Input
               type="date"
-              className={cn(selectClass, 'w-40')}
+              className="w-44"
               value={dueTo}
               min={dueFrom || undefined}
               onChange={(e) => reset(setDueTo)(e.target.value)}

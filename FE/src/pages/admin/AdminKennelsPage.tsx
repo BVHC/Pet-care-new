@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { FormError, NoticeBar, selectClass } from '@/components/admin/form-ui';
+import { Pager, useClientPagination } from '@/components/admin/Pager';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { ConfirmModal } from '@/components/ui/modal-templates';
@@ -54,6 +55,7 @@ export function AdminKennelsPage() {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [error, setError] = useState('');
   const [maintenance, setMaintenance] = useState<MaintenanceOutcome | null>(null);
+  const pager = useClientPagination(list.data ?? []);
 
   const canCreate = types.length > 0;
   const capacityOf = (typeId: number) => capacity.find((r) => r.kennelTypeId === typeId)?.capacity ?? 0;
@@ -186,15 +188,18 @@ export function AdminKennelsPage() {
               <CardContent className="py-8 text-center text-(--text-tertiary)">Đang tải…</CardContent>
             </Card>
           ) : list.data && list.data.length > 0 ? (
-            <KennelTable
-              kennels={list.data}
-              stays={stays}
-              busy={busy}
-              onEdit={(k) => setDialog({ kind: 'form', mode: { kind: 'edit', kennel: k } })}
-              onStartMaintenance={(k) => setDialog({ kind: 'maintenance', kennel: k })}
-              onEndMaintenance={(k) => void doEndMaintenance(k)}
-              onDelete={(k) => setDialog({ kind: 'delete', kennel: k })}
-            />
+            <>
+              <KennelTable
+                kennels={pager.rows}
+                stays={stays}
+                busy={busy}
+                onEdit={(k) => setDialog({ kind: 'form', mode: { kind: 'edit', kennel: k } })}
+                onStartMaintenance={(k) => setDialog({ kind: 'maintenance', kennel: k })}
+                onEndMaintenance={(k) => void doEndMaintenance(k)}
+                onDelete={(k) => setDialog({ kind: 'delete', kennel: k })}
+              />
+              <Pager data={pager.pageData} unit="chuồng" size={pager.size} onPage={pager.onPage} onSizeChange={pager.onSizeChange} />
+            </>
           ) : (
             <Card>
               <CardContent className="space-y-3 py-10 text-center">

@@ -179,6 +179,7 @@ export function App() {
             {/* Tầng 3 (T57): mua hàng online UC61–64, thanh toán UC63 — giỏ và đơn nằm trên BE, nên cần đăng nhập */}
             <Route path="/cart" element={<CartPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/checkout/result" element={<PaymentPage />} />
             <Route path="/order/:id" element={<OrderConfirmationPage />} />
             <Route path="/orders" element={<OrderHistoryPage />} />
             <Route path="/payment" element={<PaymentPage />} />

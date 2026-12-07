@@ -3,7 +3,7 @@
  * giá đêm và các chi nhánh đang bật; chi nhánh từ branch-v1 #20. Không có số liệu cứng và không gọi `boarding-availability` (cần đăng nhập):
  * xem chỗ trống từng đêm ở bước đặt chỗ. Khách chưa đăng nhập bấm "Đặt chỗ lưu trú" sẽ được đưa tới đăng nhập rồi quay lại.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bed, Bell, CalendarRange, CalendarX, ClipboardList, Clock, MapPin, Phone, RefreshCw, Stethoscope, Syringe } from 'lucide-react';
 import { SPECIES_LABEL } from '@/domains/pets/types';
@@ -53,6 +53,7 @@ export function HotelPage() {
   const kennelTypes = usePublicKennelTypes();
   const branches = usePublicBranches();
   const [pickedId, setPickedId] = useState<number | null>(null);
+  const calcRef = useRef<HTMLDivElement>(null);
 
   const types = kennelTypes.data ?? [];
   const offered = branchIdsWithBoarding(types);
@@ -95,7 +96,7 @@ export function HotelPage() {
             </div>
 
             <Link
-              to="/boarding-bookings/new"
+              to={pickedId != null ? `/boarding-bookings/new?kennelTypeId=${pickedId}` : '/boarding-bookings/new'}
               className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-6 py-3 text-[13.5px] font-bold whitespace-nowrap text-accent transition-colors hover:bg-white/90"
             >
               <Bed size={16} aria-hidden />
@@ -106,7 +107,7 @@ export function HotelPage() {
       </section>
 
       {/* ====== Máy tính tiền ====== */}
-      <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
+      <div ref={calcRef} className="mx-auto max-w-[1280px] px-5 sm:px-8">
         <StayCalculator types={types} selectedId={selectedId} onSelect={setPickedId} loading={kennelTypes.isPending} />
       </div>
 
@@ -140,7 +141,11 @@ export function HotelPage() {
                   kennel={kennel}
                   branchNames={namesOf(kennel)}
                   active={selectedId === kennel.serviceId}
-                  onToggle={() => setPickedId(selectedId === kennel.serviceId && types.length > 1 ? null : kennel.serviceId)}
+                  onToggle={() => {
+                    const nextId = selectedId === kennel.serviceId && types.length > 1 ? null : kennel.serviceId;
+                    setPickedId(nextId);
+                    if (nextId !== null) calcRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+                  }}
                 />
               ))}
             </div>

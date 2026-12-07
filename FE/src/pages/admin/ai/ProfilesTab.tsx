@@ -43,7 +43,8 @@ export function ProfilesTab() {
   const [itemType, setItemType] = useState('');
   const [missingOnly, setMissingOnly] = useState(false);
   const [page, setPage] = useState(0);
-  const list = useItemProfiles({ itemType: (itemType || undefined) as ItemType | undefined, missingOnly: missingOnly || undefined, q: search || undefined, page, size: PAGE_SIZE });
+  const [size, setSize] = useState(PAGE_SIZE);
+  const list = useItemProfiles({ itemType: (itemType || undefined) as ItemType | undefined, missingOnly: missingOnly || undefined, q: search || undefined, page, size });
   const [editing, setEditing] = useState<ItemProfileRow | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const data = list.data;
@@ -143,7 +144,18 @@ export function ProfilesTab() {
               )}
             </tbody>
           </table>
-          {data && <Pager data={data} unit="mục" onPage={setPage} />}
+          {data && (
+            <Pager
+              data={data}
+              unit="mục"
+              size={size}
+              onPage={setPage}
+              onSizeChange={(s) => {
+                setSize(s);
+                setPage(0);
+              }}
+            />
+          )}
         </CardContent>
       </Card>
 

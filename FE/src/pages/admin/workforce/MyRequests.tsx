@@ -20,7 +20,8 @@ const PAGE_SIZE = 20;
 export function MyRequests({ onNotice }: { onNotice: (n: Notice) => void }) {
   const [status, setStatus] = useState<ShiftRequestStatus | ''>('');
   const [page, setPage] = useState(0);
-  const list = useMyShiftRequests({ status: status || undefined, page, size: PAGE_SIZE });
+  const [size, setSize] = useState(PAGE_SIZE);
+  const list = useMyShiftRequests({ status: status || undefined, page, size });
   const withdraw = useWorkforceMutation(workforceApi.withdrawShiftRequest);
   const data = list.data;
   const stale = list.isPlaceholderData;
@@ -77,7 +78,16 @@ export function MyRequests({ onNotice }: { onNotice: (n: Notice) => void }) {
             ))}
           </tbody>
         </table>
-        <Pager data={data} unit="yêu cầu" onPage={setPage} />
+        <Pager
+          data={data}
+          unit="yêu cầu"
+          size={size}
+          onPage={setPage}
+          onSizeChange={(s) => {
+            setSize(s);
+            setPage(0);
+          }}
+        />
       </>
     );
   }

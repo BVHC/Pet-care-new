@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Field } from '@/components/admin/form-ui';
 import { ClinicalDialog, inputClass, textareaClass } from '@/components/clinical/ClinicalDialog';
+import { Input } from '@/components/ui/input';
 import { nowVnLocal, vnLocalToIso } from '@/components/clinical/vn-datetime';
 import { plainMessage, toApiError } from '@/shared/api/api-error';
 import { useMedicalRecord } from '@/shared/hooks/useExam';
@@ -99,7 +100,7 @@ export function CreateOrderDialog({ admission, onClose, onDone }: DoneProps & { 
         {(id) => <textarea id={id} rows={3} maxLength={INPATIENT_LIMITS.content} className={textareaClass} value={content} onChange={(e) => setContent(e.target.value)} />}
       </Field>
       <Field label="Giờ thực hiện">
-        {(id) => <input id={id} type="datetime-local" className={inputClass} value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />}
+        {(id) => <Input id={id} type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />}
       </Field>
     </ClinicalDialog>
   );

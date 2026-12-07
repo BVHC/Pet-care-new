@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { CalendarX } from 'lucide-react';
 import { type Notice } from '@/components/admin/form-ui';
+import { Pager, useClientPagination } from '@/components/admin/Pager';
 import { QueryError, RowsSkeleton, StatePanel } from '@/components/staff/ui';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/modal-templates';
 import { toApiError } from '@/shared/api/api-error';
 import { useMyShiftAssignments, useShiftDefinitions } from '@/shared/hooks/useWorkforce';
@@ -12,8 +14,6 @@ import { addDays } from '@/shared/utils/branch-schedule';
 import { vnDate } from '@/shared/utils/vn-time';
 import { ASSIGNMENT_SOURCE_LABELS, ASSIGNMENT_STATUS_LABELS, ASSIGNMENT_STATUS_TONE, dayLabel, shiftTime } from './labels';
 import { ShiftRequestDialog, type ShiftOption } from './ShiftRequestDialog';
-
-const dateInput = 'h-10 rounded-lg border border-(--color-border-default) bg-white px-3 text-sm';
 
 /** Ca đích của đổi ca: ca đang dùng của chi nhánh (#1: BE cho A06–A08 gọi, chỉ trả ca đang dùng) trừ ca hiện tại. */
 function otherShifts(definitions: ShiftDefinition[], current: ShiftAssignment): ShiftOption[] {
@@ -31,6 +31,7 @@ export function MyAssignments({ onNotice }: { onNotice: (n: Notice) => void }) {
   const list = useMyShiftAssignments({ from, to }, Boolean(from && to));
   const definitions = useShiftDefinitions({ activeOnly: true });
   const rows = list.data ?? [];
+  const pager = useClientPagination(rows);
 
   let body;
   if (!from || !to) body = <StatePanel icon={CalendarX} title="Chọn khoảng ngày" body="Nhập cả ngày bắt đầu và ngày kết thúc (tối đa 62 ngày)." />;
@@ -39,47 +40,50 @@ export function MyAssignments({ onNotice }: { onNotice: (n: Notice) => void }) {
   else if (rows.length === 0) body = <StatePanel icon={CalendarX} title="Chưa có ca nào trong khoảng này" body="Quản lý chi nhánh sẽ phân ca cho bạn; đổi khoảng ngày để xem tuần khác." />;
   else {
     body = (
-      <table className="table min-w-[640px]" aria-label="Lịch làm việc của tôi">
-        <thead>
-          <tr>
-            <th>Ngày</th>
-            <th>Ca</th>
-            <th>Trạng thái</th>
-            <th className="text-right!">Thao tác</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((a) => (
-            <tr key={a.shiftAssignmentId}>
-              <td className="whitespace-nowrap align-top">
-                <time dateTime={a.workDate}>{dayLabel(a.workDate)}</time>
-              </td>
-              <td className="align-top">
-                <span className="block font-medium text-(--text-primary)">{a.shiftName}</span>
-                <span className="text-xs tabular-nums text-(--text-secondary)">
-                  {shiftTime(a)} · {ASSIGNMENT_SOURCE_LABELS[a.source]}
-                </span>
-              </td>
-              <td className="align-top">
-                <span className="flex flex-wrap items-center gap-1.5">
-                  <StatusBadge status={ASSIGNMENT_STATUS_LABELS[a.status]} variant={ASSIGNMENT_STATUS_TONE[a.status]} />
-                  {a.pendingRequestId != null && <StatusBadge status="Đã gửi yêu cầu, chờ duyệt" variant="warning" />}
-                </span>
-                {a.reason && <span className="mt-1 block text-xs text-(--text-secondary)">Lý do: {a.reason}</span>}
-              </td>
-              <td className="align-top">
-                {a.status === 'SCHEDULED' && a.pendingRequestId == null && a.workDate >= today && (
-                  <div className="flex justify-end">
-                    <Button size="sm" variant="outline" onClick={() => setRequesting(a)} aria-label={`Xin nghỉ hoặc đổi ca: ${a.shiftName}, ${a.workDate}`}>
-                      Xin nghỉ / đổi ca
-                    </Button>
-                  </div>
-                )}
-              </td>
+      <>
+        <table className="table min-w-[640px]" aria-label="Lịch làm việc của tôi">
+          <thead>
+            <tr>
+              <th>Ngày</th>
+              <th>Ca</th>
+              <th>Trạng thái</th>
+              <th className="text-right!">Thao tác</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {pager.rows.map((a) => (
+              <tr key={a.shiftAssignmentId}>
+                <td className="whitespace-nowrap align-top">
+                  <time dateTime={a.workDate}>{dayLabel(a.workDate)}</time>
+                </td>
+                <td className="align-top">
+                  <span className="block font-medium text-(--text-primary)">{a.shiftName}</span>
+                  <span className="text-xs tabular-nums text-(--text-secondary)">
+                    {shiftTime(a)} · {ASSIGNMENT_SOURCE_LABELS[a.source]}
+                  </span>
+                </td>
+                <td className="align-top">
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <StatusBadge status={ASSIGNMENT_STATUS_LABELS[a.status]} variant={ASSIGNMENT_STATUS_TONE[a.status]} />
+                    {a.pendingRequestId != null && <StatusBadge status="Đã gửi yêu cầu, chờ duyệt" variant="warning" />}
+                  </span>
+                  {a.reason && <span className="mt-1 block text-xs text-(--text-secondary)">Lý do: {a.reason}</span>}
+                </td>
+                <td className="align-top">
+                  {a.status === 'SCHEDULED' && a.pendingRequestId == null && a.workDate >= today && (
+                    <div className="flex justify-end">
+                      <Button size="sm" variant="outline" onClick={() => setRequesting(a)} aria-label={`Xin nghỉ hoặc đổi ca: ${a.shiftName}, ${a.workDate}`}>
+                        Xin nghỉ / đổi ca
+                      </Button>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <Pager data={pager.pageData} unit="phân ca" pinned={false} size={pager.size} onPage={pager.onPage} onSizeChange={pager.onSizeChange} />
+      </>
     );
   }
 
@@ -92,11 +96,11 @@ export function MyAssignments({ onNotice }: { onNotice: (n: Notice) => void }) {
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm text-(--text-secondary)">
             Từ ngày
-            <input type="date" className={dateInput} value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+            <Input type="date" className="w-44" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
           </label>
           <label className="flex items-center gap-2 text-sm text-(--text-secondary)">
             Đến ngày
-            <input type="date" className={dateInput} value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+            <Input type="date" className="w-44" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
           </label>
         </div>
       </div>

@@ -505,7 +505,8 @@ describe('AdminCareTasksPage (UC87 — lễ tân)', () => {
 
       expect(await screen.findByText('20 việc đang chờ')).toBeInTheDocument();
       expect(await dataRows()).toHaveLength(20);
-      expect(screen.queryByText(/^Trang \d+\/\d+/)).not.toBeInTheDocument();
+      expect(screen.getByText('Trang 1/1 · 20 việc')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Sau' })).not.toBeInTheDocument();
     });
 
     it('đổi bộ lọc thì xin lại từ trang đầu, không xin trang 2 của bộ lọc mới', async () => {

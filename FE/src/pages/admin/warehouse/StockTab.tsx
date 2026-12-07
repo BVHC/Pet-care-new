@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Layers, Search, SlidersHorizontal } from 'lucide-react';
 import { Checkbox, EmptyRow, Field, FormError, NoticeBar, selectClass, type Notice } from '../../../components/admin/form-ui';
+import { Pager } from '../../../components/admin/Pager';
 import { Button } from '../../../components/ui/button';
 import { Card, CardContent } from '../../../components/ui/card';
 import { Input } from '../../../components/ui/input';
@@ -26,13 +27,14 @@ export function StockTab({ canEdit }: { canEdit: boolean }) {
   const [belowMin, setBelowMin] = useState(false);
   const [expiring, setExpiring] = useState(false);
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const items = useInventoryItems({
     q: search || undefined,
     productType: (productType || undefined) as ProductType | undefined,
     belowMin: belowMin || undefined,
     expiringWithinDays: expiring ? EXPIRY_WARNING_DAYS_DEFAULT : undefined,
     page,
-    size: PAGE_SIZE,
+    size,
   });
   const [lotsOf, setLotsOf] = useState<InventoryItem | null>(null);
   const [minOf, setMinOf] = useState<InventoryItem | null>(null);
@@ -73,7 +75,7 @@ export function StockTab({ canEdit }: { canEdit: boolean }) {
       <NoticeBar notice={notice} />
 
       <Card className="card">
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
@@ -136,18 +138,17 @@ export function StockTab({ canEdit }: { canEdit: boolean }) {
               )}
             </tbody>
           </table>
-          {data && data.totalPages > 1 && (
-            <div className="flex items-center justify-end gap-3 border-t border-(--border-color) px-4 py-3 text-sm text-(--text-secondary)">
-              <span>
-                Trang {data.page + 1}/{data.totalPages} · {data.totalElements} sản phẩm
-              </span>
-              <Button size="sm" variant="outline" disabled={data.page === 0} onClick={() => setPage(data.page - 1)}>
-                Trước
-              </Button>
-              <Button size="sm" variant="outline" disabled={data.page + 1 >= data.totalPages} onClick={() => setPage(data.page + 1)}>
-                Sau
-              </Button>
-            </div>
+          {data && (
+            <Pager
+              data={data}
+              unit="sản phẩm"
+              size={size}
+              onPage={setPage}
+              onSizeChange={(s) => {
+                setSize(s);
+                setPage(0);
+              }}
+            />
           )}
         </CardContent>
       </Card>

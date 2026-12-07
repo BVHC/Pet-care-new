@@ -12,6 +12,7 @@ import { useDebounce } from '../../../shared/hooks/useDebounce';
 import { ARTICLE_STATUS_LABELS, type ArticleStatus, type ArticleSummary } from '../../../shared/types/content';
 import { formatPublishedDate } from '../../../shared/utils/public-format';
 import { NoticeBar, selectClass, type Notice } from '../../../components/admin/form-ui';
+import { Pager } from '../../../components/admin/Pager';
 import { ArticleEditor } from './ArticleEditor';
 import { DeleteButton } from './DeleteButton';
 import { formatDateTimeVn } from './format';
@@ -28,12 +29,13 @@ export function ArticlesTab() {
   const [status, setStatus] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const list = useArticleList({
     status: (status || undefined) as ArticleStatus | undefined,
     categoryId: categoryId ? Number(categoryId) : undefined,
     q: search || undefined,
     page,
-    size: PAGE_SIZE,
+    size,
   });
   const categories = useArticleCategories();
   const [editing, setEditing] = useState<number | 'new' | null>(null);
@@ -214,18 +216,17 @@ export function ArticlesTab() {
               )}
             </tbody>
           </table>
-          {data && data.totalPages > 1 && (
-            <div className="flex items-center justify-end gap-3 border-t border-(--border-color) px-4 py-3 text-sm text-(--text-secondary)">
-              <span>
-                Trang {data.page + 1}/{data.totalPages} · {data.totalElements} bài viết
-              </span>
-              <Button size="sm" variant="outline" disabled={data.page === 0} onClick={() => setPage(data.page - 1)}>
-                Trước
-              </Button>
-              <Button size="sm" variant="outline" disabled={data.page + 1 >= data.totalPages} onClick={() => setPage(data.page + 1)}>
-                Sau
-              </Button>
-            </div>
+          {data && (
+            <Pager
+              data={data}
+              unit="bài viết"
+              size={size}
+              onPage={setPage}
+              onSizeChange={(s) => {
+                setSize(s);
+                setPage(0);
+              }}
+            />
           )}
         </CardContent>
       </Card>

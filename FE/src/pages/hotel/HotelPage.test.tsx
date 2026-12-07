@@ -222,4 +222,19 @@ describe('HotelPage: máy tính tiền lưu trú (giờ Việt Nam)', () => {
     await screen.findByText('Hiện chưa có chi nhánh nào mở dịch vụ lưu trú.');
     await waitFor(() => expect(within(calculator()).getByRole('combobox', { name: 'Loại chuồng' })).toBeDisabled());
   });
+
+  it('truyền loại chuồng và ngày hợp lệ sang /boarding-bookings/new; bỏ qua ngày lỗi', async () => {
+    await raw.put('/api/branches/1/services/6', { enabled: true }, await staff('manager@store1.vn'));
+    const user = renderPage();
+    const catCard = await kennelCard('Chuồng mèo');
+    await user.click(within(catCard).getByRole('button', { name: /Chọn loại này/ }));
+    await pickDate(user, 'Ngày nhận', '24/10/2026');
+    await pickDate(user, 'Ngày trả', '26/10/2026');
+    const cta = () => within(calculator()).getByRole('link', { name: 'Đặt chỗ lưu trú' });
+    expect(cta()).toHaveAttribute('href', '/boarding-bookings/new?kennelTypeId=6&checkIn=2026-10-24&checkOut=2026-10-26');
+
+    await user.click(within(calculator()).getByRole('button', { name: 'Ngày nhận' }));
+    await user.click(screen.getByRole('button', { name: 'Hôm nay' }));
+    expect(cta()).toHaveAttribute('href', '/boarding-bookings/new?kennelTypeId=6');
+  });
 });

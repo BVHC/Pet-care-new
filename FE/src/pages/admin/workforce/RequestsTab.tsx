@@ -25,9 +25,10 @@ const PAGE_SIZE = 20;
 export function RequestsTab() {
   const [status, setStatus] = useState<ShiftRequestStatus>('PENDING');
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const [rejecting, setRejecting] = useState<ShiftRequest | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const list = useShiftRequests({ status, page, size: PAGE_SIZE });
+  const list = useShiftRequests({ status, page, size });
   const approve = useWorkforceMutation(workforceApi.approveShiftRequest);
   const reject = useWorkforceMutation(({ id, body }: { id: number; body: RejectShiftRequestRequest }) => workforceApi.rejectShiftRequest(id, body));
   const data = list.data;
@@ -92,7 +93,17 @@ export function RequestsTab() {
             ))}
           </tbody>
         </table>
-        <Pager data={data} unit="yêu cầu" onPage={(p) => { setPage(p); setNotice(null); }} />
+        <Pager
+          data={data}
+          unit="yêu cầu"
+          size={size}
+          onPage={(p) => { setPage(p); setNotice(null); }}
+          onSizeChange={(s) => {
+            setSize(s);
+            setPage(0);
+            setNotice(null);
+          }}
+        />
       </>
     );
   }

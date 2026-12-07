@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { Eye, Plus, RefreshCw, X } from 'lucide-react';
 import { Checkbox, EmptyRow, FormError, selectClass } from '@/components/admin/form-ui';
+import { Pager } from '@/components/admin/Pager';
 import { BookOnBehalfDialog } from '@/components/appointments/BookOnBehalfDialog';
 import { CancelAppointmentDialog, RescheduleDialog } from '@/components/appointments/ChangeAppointmentDialogs';
 import { CustomerRestrictionPanel } from '@/components/appointments/CustomerRestrictionPanel';
@@ -42,12 +43,13 @@ export function AdminAppointmentsPage() {
   const [status, setStatus] = useState<AppointmentStatus | ''>('');
   const [checkInOnly, setCheckInOnly] = useState(false);
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const list = useAppointmentList({
     date: date || undefined,
     status: status || undefined,
     checkInReady: checkInOnly || undefined,
     page,
-    size: PAGE_SIZE,
+    size,
   });
   const [openId, setOpenId] = useState<number | null>(null);
   const [rescheduling, setRescheduling] = useState<Appointment | null>(null);
@@ -164,18 +166,17 @@ export function AdminAppointmentsPage() {
               )}
             </tbody>
           </table>
-          {data && data.totalPages > 1 && (
-            <div className="flex items-center justify-end gap-3 border-t border-(--border-color) px-4 py-3 text-sm text-(--text-secondary)">
-              <span>
-                Trang {data.page + 1}/{data.totalPages} · {data.totalElements} lịch
-              </span>
-              <Button size="sm" variant="outline" disabled={data.page === 0} onClick={() => setPage(data.page - 1)}>
-                Trước
-              </Button>
-              <Button size="sm" variant="outline" disabled={data.page + 1 >= data.totalPages} onClick={() => setPage(data.page + 1)}>
-                Sau
-              </Button>
-            </div>
+          {data && (
+            <Pager
+              data={data}
+              unit="lịch"
+              size={size}
+              onPage={setPage}
+              onSizeChange={(s) => {
+                setSize(s);
+                setPage(0);
+              }}
+            />
           )}
         </CardContent>
       </Card>

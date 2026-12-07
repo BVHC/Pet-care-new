@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Card, CardContent } from '../../../components/ui/card';
 import { NoticeBar, type Notice } from '../../../components/admin/form-ui';
+import { Pager } from '../../../components/admin/Pager';
 import { plainMessage, toApiError } from '../../../shared/api/api-error';
 import { useArticleCategories, useArticleList } from '../../../shared/hooks/useArticles';
 import { CommentModeration } from './CommentModeration';
@@ -14,7 +15,8 @@ const PAGE_SIZE = 20;
 /** UC81 mở rộng: hàng chờ duyệt = `GET /articles?status=PENDING_REVIEW` của content-v1 (articlex-v1 không có endpoint riêng), kèm bỏ ẩn bình luận. */
 export function ReviewTab() {
   const [page, setPage] = useState(0);
-  const list = useArticleList({ status: 'PENDING_REVIEW', page, size: PAGE_SIZE });
+  const [size, setSize] = useState(PAGE_SIZE);
+  const list = useArticleList({ status: 'PENDING_REVIEW', page, size });
   const categories = useArticleCategories();
   const [reviewing, setReviewing] = useState<number | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -58,18 +60,17 @@ export function ReviewTab() {
               )}
             </tbody>
           </table>
-          {data && data.totalPages > 1 && (
-            <div className="flex items-center justify-end gap-3 border-t border-(--border-color) px-4 py-3 text-sm text-(--text-secondary)">
-              <span>
-                Trang {data.page + 1}/{data.totalPages} · {data.totalElements} bài
-              </span>
-              <Button size="sm" variant="outline" disabled={data.page === 0} onClick={() => setPage(data.page - 1)}>
-                Trước
-              </Button>
-              <Button size="sm" variant="outline" disabled={data.page + 1 >= data.totalPages} onClick={() => setPage(data.page + 1)}>
-                Sau
-              </Button>
-            </div>
+          {data && (
+            <Pager
+              data={data}
+              unit="bài"
+              size={size}
+              onPage={setPage}
+              onSizeChange={(s) => {
+                setSize(s);
+                setPage(0);
+              }}
+            />
           )}
         </CardContent>
       </Card>

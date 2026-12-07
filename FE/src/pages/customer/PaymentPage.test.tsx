@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { Route } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loginAs, renderRoutes } from '@/components/customer/shop/testing';
+import { rememberMockTransaction } from '@/components/customer/shop/usePayOrder';
 import { ApiError } from '@/shared/api/api-error';
 import { apiClient } from '@/shared/api/axios';
 import { gatewaySignature } from '@/shared/api/mock/payment.mock';
@@ -13,16 +14,20 @@ import { PaymentPage } from './PaymentPage';
 // Giao dịch PENDING tạo bằng `paymentApi.pay(8)`.
 
 beforeAll(() => installMockApi(apiClient));
-beforeEach(() => loginAs());
+beforeEach(async () => {
+  sessionStorage.clear();
+  await loginAs();
+});
 afterEach(() => vi.restoreAllMocks());
 
-function renderResult(query: string) {
+function renderResult(query: string, path = '/payment') {
   return renderRoutes(
     <>
       <Route path="/payment" element={<PaymentPage />} />
+      <Route path="/checkout/result" element={<PaymentPage />} />
       <Route path="/order/:id" element={<p>Chi tiết đơn</p>} />
     </>,
-    `/payment${query}`,
+    `${path}${query}`,
   );
 }
 
@@ -90,5 +95,23 @@ describe('PaymentPage (UC63): kết quả thanh toán', () => {
     expect(screen.getByRole('status', { name: 'Đang kiểm tra giao dịch' })).toBeInTheDocument();
     await user.click(await screen.findByRole('link', { name: 'Về đơn hàng' }));
     await waitFor(() => expect(screen.getByText('Chi tiết đơn')).toBeInTheDocument());
+  });
+
+  it('/checkout/result với vnp_TxnRef khớp sessionStorage: hỏi BE chứ không tin vnp_ResponseCode trên URL', async () => {
+    const session = await paymentApi.pay(8);
+    rememberMockTransaction(session.code, session.transactionId);
+    const get = vi.spyOn(paymentApi, 'getMyTransaction');
+    renderResult(`?vnp_TxnRef=${session.code}&vnp_ResponseCode=00`, '/checkout/result');
+    expect(await screen.findByRole('heading', { name: 'Đang chờ thanh toán' })).toBeInTheDocument();
+    expect(get).toHaveBeenCalledWith(session.transactionId);
+  });
+
+  it('/checkout/result với vnp_TxnRef không có trong sessionStorage: không gọi API, dẫn về đơn hàng của tôi', () => {
+    const get = vi.spyOn(paymentApi, 'getMyTransaction');
+    renderResult('?vnp_TxnRef=TT261299999&vnp_ResponseCode=00', '/checkout/result');
+    expect(screen.getByRole('heading', { name: 'Đã quay về từ cổng thanh toán' })).toBeInTheDocument();
+    expect(screen.getByText(/giao dịch TT261299999/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Về đơn hàng của tôi' })).toHaveAttribute('href', '/orders');
+    expect(get).not.toHaveBeenCalled();
   });
 });

@@ -121,7 +121,7 @@ export function QuotaTab({ branch }: { branch: Branch }) {
       </Card>
 
       <Card className="card">
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
           <h3 className="px-5 pt-4 font-semibold text-(--text-primary)">Quota riêng 30 ngày tới</h3>
           <table className="table">
             <thead>

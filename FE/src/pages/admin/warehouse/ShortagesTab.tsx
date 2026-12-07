@@ -20,9 +20,10 @@ const PAGE_SIZE = 20;
 export function ShortagesTab() {
   const [resolved, setResolved] = useState(false);
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const [acting, setActing] = useState<MaterialUsage | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const shortages = useMaterialShortages({ resolved, page, size: PAGE_SIZE });
+  const shortages = useMaterialShortages({ resolved, page, size });
   const data = shortages.data;
 
   return (
@@ -48,7 +49,7 @@ export function ShortagesTab() {
       <NoticeBar notice={notice} />
 
       <Card className="card">
-        <CardContent className="overflow-hidden p-0">
+        <CardContent className="overflow-x-auto p-0">
           {!data && shortages.isError ? (
             <QueryError error={shortages.error} onRetry={() => shortages.refetch()} what="thiếu hụt vật tư" />
           ) : (
@@ -96,7 +97,18 @@ export function ShortagesTab() {
               </tbody>
             </table>
           )}
-          {data && <Pager data={data} noun="dòng" onPage={setPage} />}
+          {data && (
+            <Pager
+              data={data}
+              noun="dòng"
+              size={size}
+              onPage={setPage}
+              onSizeChange={(s) => {
+                setSize(s);
+                setPage(0);
+              }}
+            />
+          )}
         </CardContent>
       </Card>
 

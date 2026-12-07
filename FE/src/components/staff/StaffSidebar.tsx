@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
-  Bell, ConciergeBell, Keyboard, LayoutDashboard, LogOut, Moon, PanelLeft, PanelLeftClose, Scissors,
+  Bell, ConciergeBell, Keyboard, LayoutDashboard, LogOut, MapPin, Moon, PanelLeft, PanelLeftClose, Scissors,
   Stethoscope, Sun, UserRound, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -11,7 +11,9 @@ import {
   WORKSPACE_LABELS, WORKSPACE_PATHS, getAccessibleWorkspaces, homePathFor, type Workspace,
 } from '../../shared/constants/workspaces';
 import { notificationCenterPath, useUnreadCount } from '../../shared/hooks/useNotifications';
+import { useBranch } from '../../shared/hooks/useBranch';
 import { usePendingSalesOrders } from '../../shared/hooks/usePendingSalesOrders';
+import { useStaffBranchId } from '../../shared/hooks/useStaffBranch';
 import { useArrivals, useVisitQueue } from '../../shared/hooks/useVisits';
 import { useSession } from '../../shared/stores/session.store';
 import { ROLE_LABELS, type Role, type SessionUser } from '../../shared/types/auth';
@@ -229,6 +231,17 @@ function ClinicToday({ role }: { role: Role }) {
   );
 }
 
+function StaffBranchLine({ branchId }: { branchId: number }) {
+  const branch = useBranch(branchId);
+  const label = branch.data?.name ?? `Chi nhánh #${branchId}`;
+  return (
+    <p className="mt-1 flex items-center gap-1 text-xs font-medium text-(--ws-ink-2)" title={label}>
+      <MapPin className="h-3.5 w-3.5 shrink-0 text-(--ws-ink-3)" aria-hidden />
+      <span className="truncate">{label}</span>
+    </p>
+  );
+}
+
 function SidebarFooter({
   user,
   collapsed,
@@ -246,6 +259,7 @@ function SidebarFooter({
 }) {
   const navigate = useNavigate();
   const logout = useSession((s) => s.logout);
+  const branchId = useStaffBranchId();
   const themeLabel = dark ? 'Chế độ sáng' : 'Chế độ tối';
 
   return (
@@ -254,6 +268,14 @@ function SidebarFooter({
         <>
           <p className="truncate text-sm font-semibold">{user.name}</p>
           <p className="truncate text-xs text-(--ws-ink-3)">{ROLE_LABELS[user.role]}</p>
+          {branchId != null ? (
+            <StaffBranchLine branchId={branchId} />
+          ) : (user.role === 'ADMIN' || user.role === 'SUPER_MANAGER') && (
+            <p className="mt-1 flex items-center gap-1 text-xs font-medium text-(--ws-ink-2)">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-(--ws-ink-3)" aria-hidden />
+              <span className="truncate">Toàn chuỗi</span>
+            </p>
+          )}
         </>
       )}
       <div className={cn('flex items-center gap-1', collapsed && 'flex-col', !collapsed && 'mt-2')}>

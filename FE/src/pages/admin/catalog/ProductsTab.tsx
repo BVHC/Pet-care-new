@@ -20,6 +20,7 @@ import {
   type VaccineType,
 } from '../../../shared/types/catalog';
 import { ActiveBadge, Checkbox, EmptyRow, Field, FormError, NoticeBar, selectClass, type Notice } from '../../../components/admin/form-ui';
+import { Pager } from '../../../components/admin/Pager';
 import { ImageUploadButton } from '../../../components/admin/ImageUploadButton';
 
 const PAGE_SIZE = 20;
@@ -36,13 +37,14 @@ export function ProductsTab() {
   const [productType, setProductType] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const products = useProducts({
     q: search || undefined,
     categoryId: categoryId ? Number(categoryId) : undefined,
     productType: (productType || undefined) as ProductType | undefined,
     isActive: status ? status === 'active' : undefined,
     page,
-    size: PAGE_SIZE,
+    size,
   });
   const categories = useCategories();
   const vaccineTypes = useVaccineTypes();
@@ -112,7 +114,7 @@ export function ProductsTab() {
       <NoticeBar notice={notice} />
 
       <Card className="card">
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
@@ -168,18 +170,17 @@ export function ProductsTab() {
               )}
             </tbody>
           </table>
-          {data && data.totalPages > 1 && (
-            <div className="flex items-center justify-end gap-3 border-t border-(--border-color) px-4 py-3 text-sm text-(--text-secondary)">
-              <span>
-                Trang {data.page + 1}/{data.totalPages} · {data.totalElements} sản phẩm
-              </span>
-              <Button size="sm" variant="outline" disabled={data.page === 0} onClick={() => setPage(data.page - 1)}>
-                Trước
-              </Button>
-              <Button size="sm" variant="outline" disabled={data.page + 1 >= data.totalPages} onClick={() => setPage(data.page + 1)}>
-                Sau
-              </Button>
-            </div>
+          {data && (
+            <Pager
+              data={data}
+              unit="sản phẩm"
+              size={size}
+              onPage={setPage}
+              onSizeChange={(s) => {
+                setSize(s);
+                setPage(0);
+              }}
+            />
           )}
         </CardContent>
       </Card>

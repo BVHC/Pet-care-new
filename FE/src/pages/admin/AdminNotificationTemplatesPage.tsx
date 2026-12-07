@@ -7,6 +7,7 @@ import { Edit, RotateCcw, Mail, Bell } from 'lucide-react';
 import { toast } from 'sonner';
 import { FormModal } from '../../components/ui/modal-templates';
 import { Field, FormError, NoticeBar, type Notice } from '../../components/admin/form-ui';
+import { Pager, useClientPagination } from '../../components/admin/Pager';
 import { useNotificationTemplates, useRestoreTemplateDefault, useUpdateTemplate } from '../../shared/hooks/useAdminIdentity';
 import { plainMessage, toApiError } from '../../shared/api/api-error';
 import { useAccount } from '../../shared/stores/session.store';
@@ -22,6 +23,8 @@ export function AdminNotificationTemplatesPage() {
   const [body, setBody] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
   const [formError, setFormError] = useState('');
+  const list = data ?? [];
+  const pager = useClientPagination(list);
 
   if (account?.role !== 'ADMIN') {
     return (
@@ -31,8 +34,6 @@ export function AdminNotificationTemplatesPage() {
       </div>
     );
   }
-
-  const list = data ?? [];
 
   // Mở thao tác mới thì bỏ lỗi của lần lưu trước (FormError theo mutation, thanh lỗi cấp trang theo notice).
   const open = (t: NotificationTemplate) => {
@@ -87,7 +88,7 @@ export function AdminNotificationTemplatesPage() {
       <NoticeBar notice={notice} />
 
       <Card className="card">
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
@@ -102,7 +103,7 @@ export function AdminNotificationTemplatesPage() {
             <tbody>
               {isPending && <tr><td colSpan={6} className="text-center text-(--text-tertiary) py-8">Đang tải…</td></tr>}
               {!isPending && list.length === 0 && <tr><td colSpan={6} className="text-center text-(--text-tertiary) py-8">Chưa có mẫu.</td></tr>}
-              {list.map((t) => (
+              {pager.rows.map((t) => (
                 <tr key={t.code}>
                   <td className="font-mono text-xs">{t.code}</td>
                   <td>
@@ -133,6 +134,7 @@ export function AdminNotificationTemplatesPage() {
               ))}
             </tbody>
           </table>
+          <Pager data={pager.pageData} unit="mẫu" size={pager.size} onPage={pager.onPage} onSizeChange={pager.onSizeChange} />
         </CardContent>
       </Card>
 

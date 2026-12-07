@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
 import { StatusBadge } from '../../components/ui/modal-templates';
 import { EmptyRow, NoticeBar, selectClass, type Notice } from '../../components/admin/form-ui';
+import { Pager, useClientPagination } from '../../components/admin/Pager';
 import { cn } from '../../lib/utils';
 import { useBranches } from '../../shared/hooks/useBranch';
 import { useAccount } from '../../shared/stores/session.store';
@@ -24,13 +25,13 @@ export function AdminBranchesPage() {
   const [editing, setEditing] = useState<Branch | 'new' | null>(null);
   const [activating, setActivating] = useState<Branch | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const canManage = account?.role === 'SUPER_MANAGER';
+  const rows = (branches.data ?? []).filter((b) => !status || b.status === status);
+  const pager = useClientPagination(rows);
 
   if (account?.role === 'BRANCH_MANAGER' && branches.data?.length === 1) {
     return <Navigate to={`/admin/branches/${branches.data[0].branchId}`} replace />;
   }
-
-  const canManage = account?.role === 'SUPER_MANAGER';
-  const rows = (branches.data ?? []).filter((b) => !status || b.status === status);
 
   return (
     <div className="space-y-6">
@@ -67,7 +68,7 @@ export function AdminBranchesPage() {
       <NoticeBar notice={notice} />
 
       <Card className="card">
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
@@ -81,7 +82,7 @@ export function AdminBranchesPage() {
             </thead>
             <tbody>
               {rows.length ? (
-                rows.map((b) => (
+                pager.rows.map((b) => (
                   <tr key={b.branchId}>
                     <td className="font-medium text-(--text-primary)">{b.name}</td>
                     <td className="text-(--text-secondary)">{b.address}</td>
@@ -114,6 +115,7 @@ export function AdminBranchesPage() {
               )}
             </tbody>
           </table>
+          <Pager data={pager.pageData} unit="chi nhánh" size={pager.size} onPage={pager.onPage} onSizeChange={pager.onSizeChange} />
         </CardContent>
       </Card>
 

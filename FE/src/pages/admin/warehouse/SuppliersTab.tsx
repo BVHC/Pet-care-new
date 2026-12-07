@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Edit, Plus, Search, Trash2 } from 'lucide-react';
 import { EmptyRow, Field, FormError, NoticeBar, selectClass, type Notice } from '../../../components/admin/form-ui';
+import { Pager, useClientPagination } from '../../../components/admin/Pager';
 import { Button } from '../../../components/ui/button';
 import { Card, CardContent } from '../../../components/ui/card';
 import { Input } from '../../../components/ui/input';
@@ -25,6 +26,7 @@ export function SuppliersTab() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const toggle = useInventoryMutation((s: Supplier) => inventoryApi.updateSupplier(s.supplierId, { isActive: !s.isActive }));
   const remove = useInventoryMutation((s: Supplier) => inventoryApi.deleteSupplier(s.supplierId));
+  const pager = useClientPagination(suppliers.data ?? []);
 
   const run = async (action: () => Promise<unknown>, success: string) => {
     try {
@@ -58,7 +60,7 @@ export function SuppliersTab() {
       <NoticeBar notice={notice} />
 
       <Card className="card">
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
@@ -71,7 +73,7 @@ export function SuppliersTab() {
             </thead>
             <tbody>
               {suppliers.data?.length ? (
-                suppliers.data.map((s) => (
+                pager.rows.map((s) => (
                   <tr key={s.supplierId}>
                     <td className="font-medium text-(--text-primary)">{s.name}</td>
                     <td className="tabular-nums">{s.phone}</td>
@@ -103,6 +105,7 @@ export function SuppliersTab() {
               )}
             </tbody>
           </table>
+          <Pager data={pager.pageData} unit="nhà cung cấp" size={pager.size} onPage={pager.onPage} onSizeChange={pager.onSizeChange} />
         </CardContent>
       </Card>
 

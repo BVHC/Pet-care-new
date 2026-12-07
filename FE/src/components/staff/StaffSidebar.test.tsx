@@ -159,4 +159,19 @@ describe('staff sidebar', () => {
     await waitFor(async () => expect(within(await count('Đang chờ')).getByText('3')).toBeInTheDocument());
     await waitFor(async () => expect(within(await count('Chờ tiếp nhận')).getByText('1')).toBeInTheDocument());
   });
+
+  it('shows the staff member branch name in the sidebar footer', async () => {
+    await startDesk('reception@store1.vn');
+    renderSidebar('RECEPTIONIST');
+
+    expect(await screen.findByText('PetCare Cầu Giấy')).toBeInTheDocument();
+    useSession.getState().clear();
+  });
+
+  it('shows Toàn chuỗi in the sidebar footer for chain-wide roles', () => {
+    useSession.getState().clear();
+    renderSidebar('SUPER_MANAGER', { path: '/admin/dashboard' });
+
+    expect(screen.getByText('Toàn chuỗi')).toBeInTheDocument();
+  });
 });

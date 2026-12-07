@@ -28,13 +28,29 @@ function renderPage() {
   );
 }
 
+async function renderAll(user: ReturnType<typeof userEvent.setup> = userEvent.setup()) {
+  renderPage();
+  await user.selectOptions(await screen.findByLabelText('Số dòng mỗi trang'), '100');
+  return user;
+}
+
 // identity-v1 #34: `subject` bắt buộc với mọi kênh. Mock đã siết theo BE nên bản cũ (gửi subject: null cho IN_APP) bị 400.
 describe('AdminNotificationTemplatesPage (T22 - UC10)', () => {
   beforeEach(() => signIn('admin@petcare.vn'));
 
-  it('mẫu IN_APP cũng có ô Tiêu đề và lưu được với tiêu đề không null', async () => {
+  it('mặc định phân trang 20/trang, chọn 100 phần tử/trang thì hiện đủ cả 59 mẫu', async () => {
     const user = userEvent.setup();
     renderPage();
+    expect(await screen.findByText('Trang 1/3 · 59 mẫu')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Sửa / })).toHaveLength(20);
+
+    await user.selectOptions(screen.getByLabelText('Số dòng mỗi trang'), '100');
+    expect(await screen.findByText('Trang 1/1 · 59 mẫu')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Sửa / })).toHaveLength(59);
+  });
+
+  it('mẫu IN_APP cũng có ô Tiêu đề và lưu được với tiêu đề không null', async () => {
+    const user = await renderAll();
     await user.click(await screen.findByRole('button', { name: 'Sửa LAST_BRANCH_MANAGER_LOCKED_APP' }));
 
     const dialog = await screen.findByRole('dialog');
@@ -51,15 +67,14 @@ describe('AdminNotificationTemplatesPage (T22 - UC10)', () => {
   });
 
   it('liệt kê đủ 59 mẫu (kể cả 29 mẫu tầng 3; V66 gỡ 6 mẫu RETURN_* / REFUND_*); mã bịa BRANCH_MANAGER_LOCKED_APP của bản mock cũ không còn', async () => {
-    renderPage();
+    await renderAll();
     await screen.findByRole('button', { name: 'Sửa OTP_REGISTER' });
     expect(screen.getAllByRole('button', { name: /^Sửa / })).toHaveLength(59);
     expect(screen.queryByRole('button', { name: 'Sửa BRANCH_MANAGER_LOCKED_APP' })).not.toBeInTheDocument();
   });
 
   it('nội dung dùng biến lạ: hộp thoại ở lại, hiện đúng câu BR-QT-14 của BE; sửa hợp lệ rồi khôi phục mặc định', async () => {
-    const user = userEvent.setup();
-    renderPage();
+    const user = await renderAll();
     await user.click(await screen.findByRole('button', { name: 'Sửa OTP_REGISTER' }));
     const dialog = await screen.findByRole('dialog');
     const body = within(dialog).getByLabelText('Nội dung *');
@@ -79,8 +94,7 @@ describe('AdminNotificationTemplatesPage (T22 - UC10)', () => {
   });
 
   it('tiêu đề chỉ toàn khoảng trắng: báo lỗi, không gọi API, hộp thoại ở lại', async () => {
-    const user = userEvent.setup();
-    renderPage();
+    const user = await renderAll();
     await user.click(await screen.findByRole('button', { name: 'Sửa LAST_BRANCH_MANAGER_LOCKED_APP' }));
 
     const dialog = await screen.findByRole('dialog');
@@ -123,8 +137,7 @@ describe('AdminNotificationTemplatesPage (T22 - UC10)', () => {
     };
 
     it('lỗi lưu của lần trước không còn khi mở lại hộp thoại sửa (cùng mẫu lẫn mẫu khác)', async () => {
-      const user = userEvent.setup();
-      renderPage();
+      const user = await renderAll();
       await failAndCancel(user, 'OTP_REGISTER');
 
       let dialog = await openEdit(user, 'OTP_REGISTER');
@@ -136,8 +149,7 @@ describe('AdminNotificationTemplatesPage (T22 - UC10)', () => {
     });
 
     it('thanh lỗi cấp trang của lần lưu hỏng biến mất khi mở thao tác mới', async () => {
-      const user = userEvent.setup();
-      renderPage();
+      const user = await renderAll();
       await failAndCancel(user, 'OTP_REGISTER');
 
       await openEdit(user, 'LAST_BRANCH_MANAGER_LOCKED_APP');
@@ -147,8 +159,7 @@ describe('AdminNotificationTemplatesPage (T22 - UC10)', () => {
 
     // Thử lại ngay trong cùng hộp thoại (không mở lại) nên chỉ lần lưu thành công mới có thể xóa thanh lỗi.
     it('thanh lỗi cấp trang biến mất khi lưu lại thành công trong cùng hộp thoại', async () => {
-      const user = userEvent.setup();
-      renderPage();
+      const user = await renderAll();
       const dialog = await openEdit(user, 'OTP_REGISTER');
       await save(user, dialog, 'Mã {ma_otp} và {fullName}');
       expect(await within(dialog).findByText(UNKNOWN_VAR)).toBeInTheDocument();
@@ -162,8 +173,7 @@ describe('AdminNotificationTemplatesPage (T22 - UC10)', () => {
 
     // Khôi phục mặc định không có hộp thoại: thành công của nó là chỗ duy nhất xóa được thanh lỗi của lần lưu hỏng trước.
     it('thanh lỗi cấp trang biến mất khi khôi phục mặc định thành công', async () => {
-      const user = userEvent.setup();
-      renderPage();
+      const user = await renderAll();
       const first = await openEdit(user, 'OTP_REGISTER');
       await save(user, first, VALID_BODY); // thành công: mẫu thành "Đã sửa", hiện nút khôi phục
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -178,7 +188,7 @@ describe('AdminNotificationTemplatesPage (T22 - UC10)', () => {
 
   // Chạy với BE thật (T49): hộp thoại sửa chưa mở thì `editing` null, mô tả không được ghi "Biến được phép: undefined".
   it('chưa mở hộp thoại sửa thì không rò chữ "undefined" ra trang', async () => {
-    renderPage();
+    await renderAll();
     await screen.findByRole('button', { name: 'Sửa LAST_BRANCH_MANAGER_LOCKED_APP' });
     expect(document.body).not.toHaveTextContent('undefined');
   });

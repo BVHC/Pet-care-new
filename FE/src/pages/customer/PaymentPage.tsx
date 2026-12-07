@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { CircleAlert, CircleCheck, CircleX, Hourglass, ReceiptText, RotateCw } from 'lucide-react'
 import { EmptyPanel, ErrorPanel, LoadingBlock } from '@/components/customer/shop/panels'
 import { BTN_OUTLINE, BTN_PRIMARY, CARD, formatDateTime, vnd } from '@/components/customer/shop/styles'
+import { recallMockTransaction } from '@/components/customer/shop/usePayOrder'
 import { toApiError } from '@/shared/api/api-error'
 import { CommonPageHero } from '@/shared/components/layout/CommonPageHero'
 import { useMyPaymentTransaction } from '@/shared/hooks/usePayment'
@@ -69,17 +70,28 @@ function Result({ txn, refreshing, onRefresh }: { txn: PaymentTransaction; refre
 export function PaymentPage() {
   const [params] = useSearchParams()
   const raw = params.get('transactionId') ?? ''
-  const transactionId = /^[1-9]\d{0,9}$/.test(raw) ? Number(raw) : null
+  const vnpTxnRef = params.get('vnp_TxnRef')?.trim() ?? ''
+  const transactionId = raw !== ''
+    ? (/^[1-9]\d{0,9}$/.test(raw) ? Number(raw) : null)
+    : vnpTxnRef !== '' ? recallMockTransaction(vnpTxnRef) : null
   const txn = useMyPaymentTransaction(transactionId)
+  const vnpMissingSession = transactionId === null && raw === '' && vnpTxnRef !== ''
   const notFound = transactionId === null || (txn.isError && toApiError(txn.error).statusCode === 404)
+
+  const emptyTitle = vnpMissingSession ? 'Đã quay về từ cổng thanh toán' : raw === '' ? 'Chưa chọn giao dịch' : 'Không tìm thấy giao dịch'
+  const emptyBody = vnpMissingSession
+    ? `Mở "Đơn hàng của tôi" để xem trạng thái thanh toán mới nhất của giao dịch ${vnpTxnRef}.`
+    : raw === ''
+      ? 'Trang này hiện kết quả sau khi bạn thanh toán một đơn hàng. Hãy mở đơn trong "Đơn hàng của tôi".'
+      : 'Giao dịch này không tồn tại hoặc không thuộc về bạn.'
 
   return (
     <div className="bg-(--color-surface-page) pb-24">
       <CommonPageHero breadcrumbs={[{ label: 'Đơn hàng', href: '/orders' }, { label: 'Thanh toán' }]} title="Kết quả thanh toán" />
       <div className="mx-auto max-w-[1280px] px-8 pt-8">
         {notFound ? (
-          <EmptyPanel icon={<ReceiptText size={26} aria-hidden />} title={raw === '' ? 'Chưa chọn giao dịch' : 'Không tìm thấy giao dịch'} action={{ to: '/orders', label: 'Về đơn hàng của tôi' }}>
-            {raw === '' ? 'Trang này hiện kết quả sau khi bạn thanh toán một đơn hàng. Hãy mở đơn trong "Đơn hàng của tôi".' : 'Giao dịch này không tồn tại hoặc không thuộc về bạn.'}
+          <EmptyPanel icon={<ReceiptText size={26} aria-hidden />} title={emptyTitle} action={{ to: '/orders', label: 'Về đơn hàng của tôi' }}>
+            {emptyBody}
           </EmptyPanel>
         ) : txn.isError ? (
           <ErrorPanel title="Không tải được kết quả thanh toán" error={txn.error} onRetry={() => void txn.refetch()} retrying={txn.isFetching} />

@@ -49,16 +49,33 @@ const cancel = async (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElem
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 };
 
+async function renderAll(user: ReturnType<typeof userEvent.setup> = userEvent.setup()) {
+  renderPage();
+  await user.selectOptions(await screen.findByLabelText('Số dòng mỗi trang'), '100');
+  return user;
+}
+
 describe('AdminSystemConfigsPage (T22 - UC10)', () => {
   describe('ADMIN view (admin@petcare.vn)', () => {
     beforeEach(() => signIn('admin@petcare.vn'));
 
-    it('renders system configurations table', async () => {
+    it('mặc định phân trang 20/trang, chọn 100 phần tử/trang thì hiện đủ cả 90 tham số', async () => {
+      const user = userEvent.setup();
       renderPage();
+      expect(await screen.findByText('Trang 1/5 · 90 tham số')).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /^Sửa / })).toHaveLength(20);
+
+      await user.selectOptions(screen.getByLabelText('Số dòng mỗi trang'), '100');
+      expect(await screen.findByText('Trang 1/1 · 90 tham số')).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /^Sửa / })).toHaveLength(90);
+    });
+
+    it('renders system configurations table', async () => {
+      await renderAll();
       expect(await screen.findByText('vet.bio_max_length')).toBeInTheDocument();
       expect(await screen.findByText('address.max_per_customer')).toBeInTheDocument(); // khóa thật của BE (V2); khóa cũ customer.address_book_max không tồn tại
       expect(screen.queryByText('customer.address_book_max')).not.toBeInTheDocument();
-      expect(screen.getAllByRole('button', { name: /^Sửa / })).toHaveLength(85); // 85 tham số [CFG] của BE sau V66 (ADR-0156 gỡ 2 khóa trả hàng / hoàn tiền) và V67 (ADR-0157 thêm 1 công tắc) (V2 + V27 + V35 + V40 + V44…V48 + V51 + V52 + V53 + V56 + V57 + V59 + V61 + V67; V51 xóa 6 complaint.*, thêm feedback.retention_days); xem identity-admin.mock.test.ts
+      expect(screen.getAllByRole('button', { name: /^Sửa / })).toHaveLength(90); // 90 tham số [CFG] hiện tại (sau V69-V72)
 
       const bioRow = await rowOf('vet.bio_max_length');
       expect(within(bioRow).getByText('500 ký tự')).toBeInTheDocument(); // ô giá trị; mô tả cũng có "VARCHAR(500)" nên không dò /500/
@@ -66,7 +83,7 @@ describe('AdminSystemConfigsPage (T22 - UC10)', () => {
     });
 
     it('hiện tham số kiểu thời gian (boarding.checkout_time, TIME) với khoảng 06:00 → 22:00', async () => {
-      renderPage();
+      await renderAll();
       const row = await rowOf('boarding.checkout_time');
       expect(within(row).getByText('12:00 giờ')).toBeInTheDocument();
       expect(within(row).getByText('Thời gian')).toBeInTheDocument();
@@ -74,8 +91,7 @@ describe('AdminSystemConfigsPage (T22 - UC10)', () => {
     });
 
     it('giá trị ngoài khoảng của dòng (otp.ttl_minutes 1–15): hộp thoại ở lại, báo đúng câu BR-QT-13 của BE', async () => {
-      const user = userEvent.setup();
-      renderPage();
+      const user = await renderAll();
       const row = await rowOf('otp.ttl_minutes');
       await user.click(within(row).getByRole('button', { name: /Sửa otp\.ttl_minutes/i }));
       const modal = screen.getByRole('dialog');
@@ -90,8 +106,7 @@ describe('AdminSystemConfigsPage (T22 - UC10)', () => {
     });
 
     it('edits a configuration parameter value', async () => {
-      const user = userEvent.setup();
-      renderPage();
+      const user = await renderAll();
 
       const bioRow = await rowOf('vet.bio_max_length');
       const editBtn = within(bioRow).getByRole('button', { name: /Sửa vet\.bio_max_length/i });
@@ -113,8 +128,7 @@ describe('AdminSystemConfigsPage (T22 - UC10)', () => {
 
     // Đo trên BE thật 1/11: lỗi lưu BR-QT-13 còn nguyên khi mở lại hộp thoại (mutation không reset), dù chưa bấm Lưu lần nào nữa.
     it('lỗi lưu của lần trước không còn khi mở lại hộp thoại sửa (cùng khóa lẫn khóa khác)', async () => {
-      const user = userEvent.setup();
-      renderPage();
+      const user = await renderAll();
       let dialog = await openEdit(user, 'otp.ttl_minutes');
       await save(user, dialog, '16');
       expect(await within(dialog).findByText(OUT_OF_RANGE)).toBeInTheDocument(); // lần thất bại có thật
@@ -129,8 +143,7 @@ describe('AdminSystemConfigsPage (T22 - UC10)', () => {
     });
 
     it('thanh lỗi cấp trang của lần lưu hỏng biến mất khi mở thao tác mới', async () => {
-      const user = userEvent.setup();
-      renderPage();
+      const user = await renderAll();
       const dialog = await openEdit(user, 'otp.ttl_minutes');
       await save(user, dialog, '16');
       expect(await within(dialog).findByText(OUT_OF_RANGE)).toBeInTheDocument();
@@ -144,8 +157,7 @@ describe('AdminSystemConfigsPage (T22 - UC10)', () => {
 
     // Thử lại ngay trong cùng hộp thoại (không mở lại) nên chỉ lần lưu thành công mới có thể xóa thanh lỗi.
     it('thanh lỗi cấp trang biến mất khi lưu lại thành công trong cùng hộp thoại', async () => {
-      const user = userEvent.setup();
-      renderPage();
+      const user = await renderAll();
       const dialog = await openEdit(user, 'otp.ttl_minutes');
       await save(user, dialog, '16');
       expect(await within(dialog).findByText(OUT_OF_RANGE)).toBeInTheDocument();

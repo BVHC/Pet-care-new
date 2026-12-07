@@ -1,10 +1,9 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { addDays } from '@/shared/utils/branch-schedule';
 import { vnDate } from '@/shared/utils/vn-time';
 import { weekRange, weekStartOf } from './registration';
-
-const dateInput = 'h-10 rounded-lg border border-(--color-border-default) bg-white px-3 text-sm';
 
 /** Chọn tuần (thứ Hai → Chủ nhật): Tuần trước / Tuần này / Tuần sau, hoặc một ngày bất kỳ được quy về thứ Hai của tuần đó. */
 export function WeekPicker({ weekStart, onChange }: { weekStart: string; onChange: (weekStart: string) => void }) {
@@ -19,10 +18,10 @@ export function WeekPicker({ weekStart, onChange }: { weekStart: string; onChang
       <Button size="sm" variant="outline" onClick={() => onChange(addDays(weekStart, 7))}>
         Tuần sau <ChevronRight className="h-4 w-4" aria-hidden />
       </Button>
-      <input
+      <Input
         type="date"
         aria-label="Chọn ngày trong tuần"
-        className={dateInput}
+        className="w-44"
         value={weekStart}
         onChange={(e) => e.target.value && onChange(weekStartOf(e.target.value))}
       />

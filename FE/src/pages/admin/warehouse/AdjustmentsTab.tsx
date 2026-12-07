@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { EmptyRow, NoticeBar, type Notice } from '../../../components/admin/form-ui';
+import { Pager } from '../../../components/admin/Pager';
 import { Button } from '../../../components/ui/button';
 import { Card, CardContent } from '../../../components/ui/card';
 import { Input } from '../../../components/ui/input';
@@ -17,7 +18,8 @@ export function AdjustmentsTab() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(0);
-  const adjustments = useAdjustments({ from: from || undefined, to: to || undefined, page, size: PAGE_SIZE });
+  const [size, setSize] = useState(PAGE_SIZE);
+  const adjustments = useAdjustments({ from: from || undefined, to: to || undefined, page, size });
   const [creating, setCreating] = useState(false);
   const [viewing, setViewing] = useState<StockAdjustment | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -58,7 +60,7 @@ export function AdjustmentsTab() {
       <NoticeBar notice={notice} />
 
       <Card className="card">
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
@@ -91,18 +93,17 @@ export function AdjustmentsTab() {
               )}
             </tbody>
           </table>
-          {data && data.totalPages > 1 && (
-            <div className="flex items-center justify-end gap-3 border-t border-(--border-color) px-4 py-3 text-sm text-(--text-secondary)">
-              <span>
-                Trang {data.page + 1}/{data.totalPages} · {data.totalElements} phiếu
-              </span>
-              <Button size="sm" variant="outline" disabled={data.page === 0} onClick={() => setPage(data.page - 1)}>
-                Trước
-              </Button>
-              <Button size="sm" variant="outline" disabled={data.page + 1 >= data.totalPages} onClick={() => setPage(data.page + 1)}>
-                Sau
-              </Button>
-            </div>
+          {data && (
+            <Pager
+              data={data}
+              unit="phiếu"
+              size={size}
+              onPage={setPage}
+              onSizeChange={(s) => {
+                setSize(s);
+                setPage(0);
+              }}
+            />
           )}
         </CardContent>
       </Card>

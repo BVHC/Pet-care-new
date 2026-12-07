@@ -10,6 +10,7 @@ import { plainMessage, toApiError } from '../../../shared/api/api-error';
 import { useCatalogMutation, useProtocols, useVaccineTypes } from '../../../shared/hooks/useCatalog';
 import { SPECIES_LABELS, type Species, type VaccinationProtocol, type VaccineType } from '../../../shared/types/catalog';
 import { ActiveBadge, Checkbox, EmptyRow, Field, FormError, NoticeBar, selectClass, type Notice } from '../../../components/admin/form-ui';
+import { Pager, useClientPagination } from '../../../components/admin/Pager';
 
 const SPECIES = Object.keys(SPECIES_LABELS) as Species[];
 
@@ -25,6 +26,7 @@ export function ProtocolsTab() {
   const [editing, setEditing] = useState<VaccinationProtocol | 'new' | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const toggle = useCatalogMutation((p: VaccinationProtocol) => catalogApi.updateProtocol(p.protocolId, { isActive: !p.isActive }));
+  const pager = useClientPagination(protocols.data ?? []);
 
   const typeName = (id: number) => vaccineTypes.data?.find((v) => v.vaccineTypeId === id)?.name ?? `#${id}`;
 
@@ -68,7 +70,7 @@ export function ProtocolsTab() {
       <NoticeBar notice={notice} />
 
       <Card className="card">
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
@@ -84,7 +86,7 @@ export function ProtocolsTab() {
             </thead>
             <tbody>
               {protocols.data?.length ? (
-                protocols.data.map((p) => (
+                pager.rows.map((p) => (
                   <tr key={p.protocolId}>
                     <td className="text-(--text-secondary)">{SPECIES_LABELS[p.species]}</td>
                     <td className="font-medium text-(--text-primary)">{typeName(p.vaccineTypeId)}</td>
@@ -118,6 +120,7 @@ export function ProtocolsTab() {
               )}
             </tbody>
           </table>
+          <Pager data={pager.pageData} unit="phác đồ" size={pager.size} onPage={pager.onPage} onSizeChange={pager.onSizeChange} />
         </CardContent>
       </Card>
 

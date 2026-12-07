@@ -5,7 +5,7 @@
  * Hết chỗ đêm nào thì khóa nút và nêu đêm đó; lỗi BE hiện nguyên câu rồi làm mới lưới đêm. Cảnh báo tiêm phòng nằm ở màn xác nhận (không chặn).
  */
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { BedDouble, CalendarX, Cat, Clock, Dog, MapPin, PawPrint, RefreshCw, Syringe } from 'lucide-react';
 import { formatShortDate, todayVn } from '@/components/appointments/format';
@@ -29,6 +29,13 @@ import styles from './Boarding.module.css';
 const PET_ICON = { DOG: Dog, CAT: Cat, OTHER: PawPrint } as const;
 const speciesName = (s: Species) => SPECIES_LABEL[s].toLowerCase();
 const weightText = (pet: Pick<PetResponse, 'currentWeightKg'>) => (pet.currentWeightKg != null ? formatWeight(pet.currentWeightKg) : 'chưa cân');
+
+const parsePositiveInt = (raw: string | null): number | null => {
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+const parseIsoDate = (raw: string | null): string | null => (raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null);
 
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
@@ -58,14 +65,15 @@ export interface BookingFormProps {
 }
 
 export function BookingForm({ onBooked, onRestricted }: BookingFormProps) {
+  const [searchParams] = useSearchParams();
   const pets = useMyPets();
   const branches = usePublicBranches();
   const kennelTypes = usePublicKennelTypes();
   const [petId, setPetId] = useState<number | null>(null);
   const [pickedBranchId, setPickedBranchId] = useState<number | null>(null);
-  const [pickedKennelId, setPickedKennelId] = useState<number | null>(null);
-  const [checkIn, setCheckIn] = useState<string | null>(null);
-  const [checkOut, setCheckOut] = useState<string | null>(null);
+  const [pickedKennelId, setPickedKennelId] = useState<number | null>(() => parsePositiveInt(searchParams.get('kennelTypeId')));
+  const [checkIn, setCheckIn] = useState<string | null>(() => parseIsoDate(searchParams.get('checkIn')));
+  const [checkOut, setCheckOut] = useState<string | null>(() => parseIsoDate(searchParams.get('checkOut')));
   const [error, setError] = useState('');
   const book = useBoardingMutation(boardingApi.book);
   const refreshBoarding = useRefreshBoarding();

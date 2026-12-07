@@ -322,6 +322,7 @@ body {
 }
 
 .table th {
+  position: relative;
   padding: 12px 16px;
   text-align: left;
   font-size: 12px;
@@ -330,6 +331,45 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   border-bottom: 1px solid var(--border-color);
+}
+
+.table-col-resizer {
+  position: absolute;
+  top: 22%;
+  right: 0;
+  bottom: 22%;
+  width: 9px;
+  cursor: col-resize;
+  user-select: none;
+  touch-action: none;
+  z-index: 2;
+}
+
+.table-col-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 1px;
+  background: var(--border-color);
+  transition: width 0.12s ease, background-color 0.12s ease;
+}
+
+.table th:last-child .table-col-resizer::after {
+  background: transparent;
+}
+
+.table-col-resizer:hover::after,
+.table-col-resizer[data-resizing='true']::after {
+  width: 2px;
+  background: var(--color-primary);
+}
+
+.table[data-resized='true'] th,
+.table[data-resized='true'] td {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .table td {
@@ -355,15 +395,27 @@ body {
 /* FORMS                 */
 /* Clean/Solid            */
 /* ===================== */
-.input {
-  width: 100%;
-  padding: 10px 14px;
-  font-size: 14px;
-  color: var(--text-primary);
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  transition: all 0.15s ease;
+@layer components {
+  .input {
+    width: 100%;
+    padding: 10px 14px;
+    font-size: 14px;
+    color: var(--text-primary);
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    transition: all 0.15s ease;
+  }
+
+  .input:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  }
+
+  .input::placeholder {
+    color: var(--text-tertiary);
+  }
 }
 
 /* Force padding overrides when Tailwind utility classes are specified */
@@ -378,16 +430,6 @@ body {
 /* Allow clicking through search/prefix icons inside relative input wrappers */
 .relative > svg.absolute {
   pointer-events: none;
-}
-
-.input:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-
-.input::placeholder {
-  color: var(--text-tertiary);
 }
 
 .label {

@@ -9,6 +9,7 @@ import { plainMessage, toApiError } from '../../../shared/api/api-error';
 import { useCatalogMutation, useCategories } from '../../../shared/hooks/useCatalog';
 import type { ProductCategory } from '../../../shared/types/catalog';
 import { ActiveBadge, EmptyRow, Field, FormError, NoticeBar, type Notice } from '../../../components/admin/form-ui';
+import { Pager, useClientPagination } from '../../../components/admin/Pager';
 
 /** UC28 — danh mục sản phẩm: tạo, đổi tên, ẩn / hiện (không xóa, catalog-v1 A2). */
 export function CategoriesTab() {
@@ -16,6 +17,7 @@ export function CategoriesTab() {
   const [editing, setEditing] = useState<ProductCategory | 'new' | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const toggle = useCatalogMutation((c: ProductCategory) => catalogApi.updateCategory(c.categoryId, { isActive: !c.isActive }));
+  const pager = useClientPagination(categories.data ?? []);
 
   const onToggle = async (c: ProductCategory) => {
     try {
@@ -36,7 +38,7 @@ export function CategoriesTab() {
       </div>
       <NoticeBar notice={notice} />
       <Card className="card">
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
@@ -47,7 +49,7 @@ export function CategoriesTab() {
             </thead>
             <tbody>
               {categories.data?.length ? (
-                categories.data.map((c) => (
+                pager.rows.map((c) => (
                   <tr key={c.categoryId}>
                     <td className="font-medium text-(--text-primary)">{c.name}</td>
                     <td>
@@ -76,6 +78,7 @@ export function CategoriesTab() {
               )}
             </tbody>
           </table>
+          <Pager data={pager.pageData} unit="danh mục" size={pager.size} onPage={pager.onPage} onSizeChange={pager.onSizeChange} />
         </CardContent>
       </Card>
 

@@ -10,6 +10,7 @@ import { plainMessage, toApiError } from '../../../shared/api/api-error';
 import { useCatalogMutation, useVaccineTypes } from '../../../shared/hooks/useCatalog';
 import { SPECIES_LABELS, type Species, type VaccineType } from '../../../shared/types/catalog';
 import { ActiveBadge, EmptyRow, Field, FormError, NoticeBar, selectClass, type Notice } from '../../../components/admin/form-ui';
+import { Pager, useClientPagination } from '../../../components/admin/Pager';
 
 const SPECIES = Object.keys(SPECIES_LABELS) as Species[];
 
@@ -22,6 +23,7 @@ export function VaccineTypesTab() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const toggle = useCatalogMutation((v: VaccineType) => catalogApi.updateVaccineType(v.vaccineTypeId, { isActive: !v.isActive }));
   const remove = useCatalogMutation((v: VaccineType) => catalogApi.deleteVaccineType(v.vaccineTypeId));
+  const pager = useClientPagination(types.data ?? []);
 
   const run = async (action: () => Promise<unknown>, success: string) => {
     try {
@@ -60,7 +62,7 @@ export function VaccineTypesTab() {
       <NoticeBar notice={notice} />
 
       <Card className="card">
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
@@ -72,7 +74,7 @@ export function VaccineTypesTab() {
             </thead>
             <tbody>
               {types.data?.length ? (
-                types.data.map((v) => (
+                pager.rows.map((v) => (
                   <tr key={v.vaccineTypeId}>
                     <td className="font-medium text-(--text-primary)">{v.name}</td>
                     <td className="text-(--text-secondary)">{SPECIES_LABELS[v.species]}</td>
@@ -112,6 +114,7 @@ export function VaccineTypesTab() {
               )}
             </tbody>
           </table>
+          <Pager data={pager.pageData} unit="loại vaccine" size={pager.size} onPage={pager.onPage} onSizeChange={pager.onSizeChange} />
         </CardContent>
       </Card>
 

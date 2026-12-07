@@ -27,10 +27,11 @@ export function AdminInpatientPage() {
   const perms = inpatientPermissions(role);
   const [status, setStatus] = useState<AdmissionStatus>('ADMITTED');
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [admitting, setAdmitting] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const list = useAdmissions({ status, page, size: PAGE_SIZE });
+  const list = useAdmissions({ status, page, size });
   const rows = list.data?.content ?? [];
   const selected = rows.find((r) => r.admissionId === selectedId) ?? null;
 
@@ -105,8 +106,14 @@ export function AdminInpatientPage() {
                 <Pager
                   data={list.data}
                   unit="ca"
+                  size={size}
                   onPage={(p) => {
                     setPage(p);
+                    setSelectedId(null);
+                  }}
+                  onSizeChange={(s) => {
+                    setSize(s);
+                    setPage(0);
                     setSelectedId(null);
                   }}
                 />

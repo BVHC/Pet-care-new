@@ -32,6 +32,13 @@ export function StayCalculator({ types, selectedId, onSelect, loading }: StayCal
   const nights = checkIn && checkOut && !dateError ? nightsBetween(checkIn, checkOut) : 0;
   const type = types.find((t) => t.serviceId === selectedId) ?? null;
 
+  const params = new URLSearchParams();
+  if (selectedId != null && (types.length > 1 || checkIn || checkOut)) params.set('kennelTypeId', String(selectedId));
+  if (checkIn && !dateError) params.set('checkIn', checkIn);
+  if (checkOut && !dateError) params.set('checkOut', checkOut);
+  const qs = params.toString();
+  const bookingHref = qs ? `/boarding-bookings/new?${qs}` : '/boarding-bookings/new';
+
   return (
     <section aria-label="Tính tiền lưu trú" className={styles.calc}>
       <div className={styles.calcFields}>
@@ -98,7 +105,7 @@ export function StayCalculator({ types, selectedId, onSelect, loading }: StayCal
             <p>{types.length === 0 && !loading ? 'Chưa có loại chuồng để tính tiền.' : 'Chọn loại chuồng và ngày để xem tiền tạm tính.'}</p>
           )}
         </div>
-        <Link to="/boarding-bookings/new" className={styles.cta}>
+        <Link to={bookingHref} className={styles.cta}>
           <BedDouble size={16} aria-hidden /> Đặt chỗ lưu trú
         </Link>
       </div>

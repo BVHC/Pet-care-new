@@ -18,6 +18,7 @@ import {
   type Species,
 } from '../../../shared/types/catalog';
 import { ActiveBadge, Checkbox, EmptyRow, Field, FormError, NoticeBar, selectClass, type Notice } from '../../../components/admin/form-ui';
+import { Pager, useClientPagination } from '../../../components/admin/Pager';
 
 const GROUPS = Object.keys(SERVICE_GROUP_LABELS) as ServiceGroup[];
 const SPECIES = Object.keys(SPECIES_LABELS) as Species[];
@@ -32,6 +33,7 @@ export function ServicesTab() {
   const [editing, setEditing] = useState<Service | 'new' | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const toggle = useCatalogMutation((s: Service) => catalogApi.updateService(s.serviceId, { isActive: !s.isActive }));
+  const pager = useClientPagination(services.data ?? []);
 
   const onToggle = async (s: Service) => {
     try {
@@ -64,7 +66,7 @@ export function ServicesTab() {
       <NoticeBar notice={notice} />
 
       <Card className="card">
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
@@ -78,7 +80,7 @@ export function ServicesTab() {
             </thead>
             <tbody>
               {services.data?.length ? (
-                services.data.map((s) => (
+                pager.rows.map((s) => (
                   <tr key={s.serviceId}>
                     <td className="font-medium text-(--text-primary)">{s.name}</td>
                     <td className="text-(--text-secondary)">
@@ -115,6 +117,7 @@ export function ServicesTab() {
               )}
             </tbody>
           </table>
+          <Pager data={pager.pageData} unit="dịch vụ" size={pager.size} onPage={pager.onPage} onSizeChange={pager.onSizeChange} />
         </CardContent>
       </Card>
 

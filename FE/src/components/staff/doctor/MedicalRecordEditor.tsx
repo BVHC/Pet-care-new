@@ -19,6 +19,7 @@ import { addDays } from '../../../shared/utils/branch-schedule';
 import { formatClock } from '../../../shared/utils/clinic-format';
 import { vnDate } from '../../../shared/utils/vn-time';
 import { QueryError, RowsSkeleton, WsButton } from '../ui';
+import { Input } from '../../ui/input';
 import { AddendaSection } from './AddendaSection';
 import { fieldClass } from './field-class';
 import { PrescriptionSection } from './PrescriptionSection';
@@ -141,7 +142,7 @@ function Editor({ visit, userId, perms, summary, onCompleted, record }: Props & 
             <label htmlFor={id('followUpDate')} className="text-(--ws-ink-2)">
               Hẹn tái khám
             </label>
-            <input
+            <Input
               id={id('followUpDate')}
               type="date"
               readOnly={!editable}
@@ -149,7 +150,7 @@ function Editor({ visit, userId, perms, summary, onCompleted, record }: Props & 
               min={addDays(examDate, 1)}
               max={addDays(examDate, FOLLOW_UP_MAX_DAYS)}
               onChange={(e) => set({ followUpDate: e.target.value })}
-              className={`${fieldClass} ws-num h-9 w-auto py-1`}
+              className="ws-num h-9 w-44"
             />
           </div>
           <div className="flex flex-col gap-1.5">

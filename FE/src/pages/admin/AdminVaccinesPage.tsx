@@ -5,6 +5,7 @@ import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { Search, Plus, Boxes, AlertTriangle, Eye } from 'lucide-react';
 import { DetailModal, FormModal, InfoRow } from '../../components/ui/modal-templates';
+import { Pager, useClientPagination } from '../../components/admin/Pager';
 
 type VaccineStatus = 'IN_STOCK' | 'LOW_STOCK' | 'EXPIRING' | 'EXPIRED' | 'OUT_OF_STOCK';
 
@@ -36,6 +37,7 @@ export function AdminVaccinesPage() {
   const [addBatchOpen, setAddBatchOpen] = useState(false);
 
   const filteredVaccines = vaccines.filter(v => v.name.toLowerCase().includes(searchQuery.toLowerCase()) || v.batch.toLowerCase().includes(searchQuery.toLowerCase()));
+  const pager = useClientPagination(filteredVaccines);
   const lowStockCount = vaccines.filter(v => v.status === 'LOW_STOCK' || v.status === 'OUT_OF_STOCK').length;
   const expiringCount = vaccines.filter(v => v.status === 'EXPIRING' || v.status === 'EXPIRED').length;
 
@@ -56,11 +58,11 @@ export function AdminVaccinesPage() {
       <Card className="card"><CardContent className="p-4 flex items-center justify-between"><div className="relative max-w-md"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-(--text-tertiary)" /><Input placeholder="Tìm vaccine..." className="pl-10 input" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} /></div><Button onClick={() => setAddBatchOpen(true)}><Plus className="mr-2 h-4 w-4" />Nhập vaccine</Button></CardContent></Card>
 
       <Card className="card">
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
           <table className="table">
             <thead><tr><th>Vaccine</th><th>Lô</th><th>Tồn kho</th><th>Giá nhập</th><th>Hạn dùng</th><th>Nhiệt độ</th><th>Trạng thái</th><th></th></tr></thead>
             <tbody>
-              {filteredVaccines.map(vaccine => (
+              {pager.rows.map(vaccine => (
                 <tr key={vaccine.id} className={vaccine.status === 'LOW_STOCK' ? 'bg-amber-50/50' : vaccine.status === 'OUT_OF_STOCK' ? 'bg-red-50/50' : vaccine.status === 'EXPIRING' ? 'bg-orange-50/50' : ''}>
                   <td><div><p className="font-medium text-(--text-primary)">{vaccine.name}</p><p className="text-xs text-(--text-tertiary)">{vaccine.manufacturer}</p></div></td>
                   <td className="font-mono text-sm text-(--text-secondary)">{vaccine.batch}</td>
@@ -74,6 +76,7 @@ export function AdminVaccinesPage() {
               ))}
             </tbody>
           </table>
+          <Pager data={pager.pageData} unit="mũi tiêm" size={pager.size} onPage={pager.onPage} onSizeChange={pager.onSizeChange} />
         </CardContent>
       </Card>
 

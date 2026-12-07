@@ -109,6 +109,7 @@ export function AdminUsersPage() {
   const [roleFilter, setRoleFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [branchFilter, setBranchFilter] = useState('');
+  const [size, setSize] = useState(PAGE_SIZE);
   // Đổi bộ lọc thì về trang đầu: trang nhớ kèm bộ lọc lúc chọn, lệch bộ lọc thì coi như trang 0.
   const filterKey = [search, roleFilter, statusFilter, branchFilter].join('|');
   const [paging, setPaging] = useState({ key: filterKey, page: 0 });
@@ -121,7 +122,7 @@ export function AdminUsersPage() {
     status: (statusFilter || undefined) as AccountStatus | undefined,
     branchId: branchFilter ? Number(branchFilter) : undefined,
     page,
-    size: PAGE_SIZE,
+    size,
   };
   const { data, isPending } = useStaff(params);
   const branches = useBranches();
@@ -212,7 +213,7 @@ export function AdminUsersPage() {
       </Card>
 
       <Card className="card">
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
@@ -309,7 +310,18 @@ export function AdminUsersPage() {
               })}
             </tbody>
           </table>
-          {data && <Pager data={data} unit="nhân viên" onPage={(p) => setPaging({ key: filterKey, page: p })} />}
+          {data && (
+            <Pager
+              data={data}
+              unit="nhân viên"
+              size={size}
+              onPage={(p) => setPaging({ key: filterKey, page: p })}
+              onSizeChange={(s) => {
+                setSize(s);
+                setPaging({ key: filterKey, page: 0 });
+              }}
+            />
+          )}
         </CardContent>
       </Card>
 

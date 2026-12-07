@@ -9,6 +9,7 @@ import { contentApi } from '../../../shared/api/content.api';
 import { useArticleCategories, useArticleMutation } from '../../../shared/hooks/useArticles';
 import type { ArticleCategory } from '../../../shared/types/content';
 import { Field, FormError, NoticeBar, type Notice } from '../../../components/admin/form-ui';
+import { Pager, useClientPagination } from '../../../components/admin/Pager';
 import { DeleteButton } from './DeleteButton';
 import { SLUG_PATTERN, slugify } from './slug';
 import { TableState } from './TableState';
@@ -22,6 +23,7 @@ export function ArticleCategoriesTab() {
   const toggle = useArticleMutation((c: ArticleCategory) => contentApi.updateArticleCategory(c.categoryId, { isHidden: !c.isHidden }));
   const remove = useArticleMutation((c: ArticleCategory) => contentApi.deleteArticleCategory(c.categoryId));
   const busy = toggle.isPending || remove.isPending;
+  const pager = useClientPagination(categories.data ?? []);
 
   const run = async (action: () => Promise<unknown>, success: string) => {
     setNotice(null);
@@ -65,7 +67,7 @@ export function ArticleCategoriesTab() {
             </thead>
             <tbody>
               {categories.data?.length ? (
-                categories.data.map((c) => (
+                pager.rows.map((c) => (
                   <tr key={c.categoryId}>
                     <td className="px-3! md:px-4!">
                       <p className="font-medium text-(--text-primary)">{c.name}</p>
@@ -122,6 +124,7 @@ export function ArticleCategoriesTab() {
               )}
             </tbody>
           </table>
+          <Pager data={pager.pageData} unit="chuyên mục" size={pager.size} onPage={pager.onPage} onSizeChange={pager.onSizeChange} />
         </CardContent>
       </Card>
 

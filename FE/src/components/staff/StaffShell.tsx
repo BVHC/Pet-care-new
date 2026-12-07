@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import './workspace.css';
@@ -16,6 +16,7 @@ import { ShortcutHelp } from './ShortcutHelp';
 import { StaffNotificationLink, StaffSidebar, WorkspaceTabBar } from './StaffSidebar';
 import { WorkspaceErrorBoundary } from './WorkspaceErrorBoundary';
 import { RowsSkeleton } from './ui';
+import { useResizableTables } from './useResizableTables';
 
 const COLLAPSED_KEY = 'sidebar-collapsed';
 
@@ -44,6 +45,9 @@ function Shell({ user }: { user: NonNullable<ReturnType<typeof useSessionUser>> 
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const theme = useTheme();
+  const mainRef = useRef<HTMLElement>(null);
+
+  useResizableTables(mainRef);
 
   useHandoffNotices(current);
 
@@ -119,6 +123,7 @@ function Shell({ user }: { user: NonNullable<ReturnType<typeof useSessionUser>> 
 
       <main
         id="ws-main"
+        ref={mainRef}
         tabIndex={-1}
         className={cn(
           'min-h-0 min-w-0 flex-1 overflow-y-auto outline-none',
@@ -131,8 +136,11 @@ function Shell({ user }: { user: NonNullable<ReturnType<typeof useSessionUser>> 
             {zone ? (
               <Outlet />
             ) : (
-              <div className="p-4 lg:p-6">
-                <Outlet />
+              <div className="flex min-h-full flex-col">
+                <div className="flex-1 p-4 lg:p-6">
+                  <Outlet />
+                </div>
+                <div id="ws-pager-slot" className="sticky bottom-0 z-20 shrink-0" />
               </div>
             )}
           </Suspense>

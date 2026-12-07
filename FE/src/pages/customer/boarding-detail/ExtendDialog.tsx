@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Field, FormError } from '@/components/admin/form-ui';
 import { formatShortDate, formatSlotDate } from '@/components/appointments/format';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { formatCurrency } from '@/lib/utils';
 import { plainMessage, toApiError } from '@/shared/api/api-error';
 import { boardingApi } from '@/shared/api/boarding.api';
@@ -12,7 +13,7 @@ import { useBoardingMutation, useRefreshBoarding } from '@/shared/hooks/useBoard
 import { BOARDING_CFG, type Booking } from '@/shared/types/boarding';
 import { shiftDate } from '@/shared/utils/boarding';
 import { bookingNights, extendPreview, isIsoDate } from './model';
-import { BTN_OUTLINE, BTN_PRIMARY, DATE_INPUT, DIALOG_CONTENT } from './styles';
+import { BTN_OUTLINE, BTN_PRIMARY, DIALOG_CONTENT } from './styles';
 
 export function ExtendDialog({ booking, open, onClose }: { booking: Booking; open: boolean; onClose: () => void }) {
   return (
@@ -68,14 +69,13 @@ function ExtendForm({ booking, onClose }: { booking: Booking; onClose: () => voi
 
       <Field label="Ngày trả mới" hint={`Từ ${formatShortDate(shiftDate(booking.checkOutDate, 1))} đến ${formatShortDate(shiftDate(booking.checkInDate, BOARDING_CFG.maxNights))}`}>
         {(id) => (
-          <input
+          <Input
             id={id}
             type="date"
             value={date}
             min={shiftDate(booking.checkOutDate, 1)}
             max={shiftDate(booking.checkInDate, BOARDING_CFG.maxNights)}
             onChange={(e) => setDate(e.target.value)}
-            className={DATE_INPUT}
           />
         )}
       </Field>

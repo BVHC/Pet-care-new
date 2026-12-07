@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { AlertTriangle, MessageSquareText } from 'lucide-react';
 import { Field, selectClass } from '../../components/admin/form-ui';
+import { Pager } from '../../components/admin/Pager';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -11,8 +12,7 @@ import { plainMessage, toApiError } from '../../shared/api/api-error';
 import { useBranches } from '../../shared/hooks/useBranch';
 import { useFeedbackList } from '../../shared/hooks/useFeedback';
 import { useAccount } from '../../shared/stores/session.store';
-import type { PageResponse } from '../../shared/types';
-import { FEEDBACK_TOPIC_LABELS, formatFeedbackTime, type Feedback, type FeedbackTopic } from '../../shared/types/feedback';
+import { FEEDBACK_TOPIC_LABELS, formatFeedbackTime, type FeedbackTopic } from '../../shared/types/feedback';
 import { FeedbackDetailModal, RatingStars } from './feedbacks/FeedbackDetailModal';
 
 const PAGE_SIZE = 20;
@@ -46,26 +46,11 @@ function BranchFilter({ value, onChange }: { value: string; onChange: (value: st
   );
 }
 
-function Pager({ data, onPage }: { data: PageResponse<Feedback>; onPage: (page: number) => void }) {
-  return (
-    <div className="flex items-center justify-end gap-3 border-t border-(--border-color) px-4 py-3 text-sm text-(--text-secondary)">
-      <span>
-        Trang {data.page + 1}/{data.totalPages} · {data.totalElements} góp ý
-      </span>
-      <Button size="sm" variant="outline" disabled={data.page === 0} onClick={() => onPage(data.page - 1)}>
-        Trước
-      </Button>
-      <Button size="sm" variant="outline" disabled={data.page + 1 >= data.totalPages} onClick={() => onPage(data.page + 1)}>
-        Sau
-      </Button>
-    </div>
-  );
-}
-
 export function AdminFeedbacksPage() {
   const chainWide = useAccount()?.role === 'SUPER_MANAGER';
   const [filters, setFilters] = useState(NO_FILTERS);
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const [selected, setSelected] = useState<number | null>(null);
   const list = useFeedbackList({
     topic: (filters.topic || undefined) as FeedbackTopic | undefined,
@@ -73,7 +58,7 @@ export function AdminFeedbacksPage() {
     from: filters.from || undefined,
     to: filters.to || undefined,
     page,
-    size: PAGE_SIZE,
+    size,
   });
 
   const filtering = Object.values(filters).some(Boolean);
@@ -208,7 +193,16 @@ export function AdminFeedbacksPage() {
                   </tbody>
                 </table>
               </div>
-              {list.data.totalPages > 1 && <Pager data={list.data} onPage={setPage} />}
+              <Pager
+                data={list.data}
+                unit="góp ý"
+                size={size}
+                onPage={setPage}
+                onSizeChange={(s) => {
+                  setSize(s);
+                  setPage(0);
+                }}
+              />
             </>
           )}
         </CardContent>

@@ -43,11 +43,11 @@ const asStaff = async (email: string) => ({
   headers: { Authorization: `Bearer ${(await raw.post('/api/auth/login', { email, password: MOCK_PASSWORD })).data.data.accessToken}` },
 });
 
-function renderPage() {
+function renderPage(path = '/boarding-bookings/new') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/boarding-bookings/new']}>
+      <MemoryRouter initialEntries={[path]}>
         <BoardingNewPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -587,6 +587,25 @@ describe('BoardingNewPage: hạn chế đặt online (BR-LH-09, dùng chung vớ
     expect(await screen.findByRole('alert', { name: 'Hạn chế đặt lịch online' })).toBeInTheDocument();
     expect(screen.getByText('Bạn đang bị hạn chế đặt online đến 09:00 22/11/2026, vui lòng liên hệ chi nhánh để đặt chỗ')).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Thông tin đặt chỗ lưu trú' })).not.toBeInTheDocument();
+  });
+});
+
+describe('BoardingNewPage: nhận sẵn loại chuồng và ngày từ query string', () => {
+  it('điền sẵn ngày và loại chuồng phù hợp; vẫn lọc theo loài BR-LT-02 khi đổi thú', async () => {
+    await raw.put('/api/branches/1/services/6', { enabled: true }, await asStaff('manager@store1.vn'));
+    const { user } = renderPage('/boarding-bookings/new?kennelTypeId=5&checkIn=2026-10-24&checkOut=2026-10-25');
+    await form();
+    expect(summary()).toHaveTextContent('24/10/2026');
+    expect(summary()).toHaveTextContent('25/10/2026');
+
+    await user.click(await petButton(/^Bim/));
+    const small = await within(kennelGroup()).findByRole('button', { name: /Chuồng chó nhỏ/ });
+    expect(small).toHaveAttribute('aria-pressed', 'true');
+    expect(await strip()).toBeInTheDocument();
+
+    await user.click(await petButton(/^Mochi/));
+    expect(within(kennelGroup()).queryByRole('button', { name: /Chuồng chó nhỏ/ })).not.toBeInTheDocument();
+    expect(await within(kennelGroup()).findByRole('button', { name: /Chuồng mèo/ })).toBeInTheDocument();
   });
 });
 

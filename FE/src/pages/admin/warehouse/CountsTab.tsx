@@ -29,10 +29,11 @@ const SCOPE_LABELS: Record<StockCountScope, string> = { ALL: 'Toàn kho', CATEGO
 export function CountsTab() {
   const [status, setStatus] = useState<StockCountStatus | ''>('');
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const [openId, setOpenId] = useState<number | null>(null);
   const [opening, setOpening] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const counts = useStockCounts({ status: status || undefined, page, size: PAGE_SIZE });
+  const counts = useStockCounts({ status: status || undefined, page, size });
   const data = counts.data;
 
   return (
@@ -66,7 +67,7 @@ export function CountsTab() {
       <NoticeBar notice={notice} />
 
       <Card className="card">
-        <CardContent className="overflow-hidden p-0">
+        <CardContent className="overflow-x-auto p-0">
           {!data && counts.isError ? (
             <QueryError error={counts.error} onRetry={() => counts.refetch()} what="phiên kiểm kê" />
           ) : (
@@ -105,7 +106,18 @@ export function CountsTab() {
               </tbody>
             </table>
           )}
-          {data && <Pager data={data} noun="phiên" onPage={setPage} />}
+          {data && (
+            <Pager
+              data={data}
+              noun="phiên"
+              size={size}
+              onPage={setPage}
+              onSizeChange={(s) => {
+                setSize(s);
+                setPage(0);
+              }}
+            />
+          )}
         </CardContent>
       </Card>
 

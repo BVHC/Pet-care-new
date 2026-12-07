@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { todayVn } from '@/components/appointments/format';
 import { Field, FormError, selectClass } from '@/components/admin/form-ui';
+import { Pager } from '@/components/admin/Pager';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -51,10 +52,11 @@ export function AdminBoardingPage() {
   const branchId = useStaffBranchId();
   const [filters, setFilters] = useState<BoardingFilters>({ tab: 'upcoming', historyStatus: 'CHECKED_OUT', from: '', to: '', missingCareLogToday: false });
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const [active, setActive] = useState<ActiveDialog | null>(null);
   const [counter, setCounter] = useState(false);
   const rangeInvalid = !!filters.from && !!filters.to && filters.from > filters.to;
-  const list = useBookingList(bookingQueryOf(filters, page, PAGE_SIZE), !rangeInvalid);
+  const list = useBookingList(bookingQueryOf(filters, page, size), !rangeInvalid);
   const data = list.data;
   const today = todayVn();
   const close = () => setActive(null);
@@ -157,19 +159,16 @@ export function AdminBoardingPage() {
             <Card className="card">
               <CardContent className="p-0">
                 <BookingTable bookings={data.content} role={role} today={today} stale={list.isPlaceholderData} onAction={(action, booking) => setActive({ action, booking })} />
-                {data.totalPages > 1 && (
-                  <div className="flex flex-wrap items-center justify-end gap-3 border-t border-(--border-color) px-4 py-3 text-sm text-(--text-secondary)">
-                    <span>
-                      Trang {data.page + 1}/{data.totalPages} · {data.totalElements} đặt chỗ
-                    </span>
-                    <Button size="sm" variant="outline" className="min-h-10" disabled={data.page === 0} onClick={() => setPage(data.page - 1)}>
-                      Trước
-                    </Button>
-                    <Button size="sm" variant="outline" className="min-h-10" disabled={data.page + 1 >= data.totalPages} onClick={() => setPage(data.page + 1)}>
-                      Sau
-                    </Button>
-                  </div>
-                )}
+                <Pager
+                  data={data}
+                  unit="đặt chỗ"
+                  size={size}
+                  onPage={setPage}
+                  onSizeChange={(s) => {
+                    setSize(s);
+                    setPage(0);
+                  }}
+                />
               </CardContent>
             </Card>
           )}

@@ -37,6 +37,7 @@ export function AdminAccountsPage() {
   const search = useDebounce(q.trim());
   const [role, setRole] = useState('');
   const [isLocked, setIsLocked] = useState('');
+  const [size, setSize] = useState(PAGE_SIZE);
   // Đổi bộ lọc thì về trang đầu: trang nhớ kèm bộ lọc lúc chọn, lệch bộ lọc thì coi như trang 0.
   const filterKey = [search, role, isLocked].join('|');
   const [paging, setPaging] = useState({ key: filterKey, page: 0 });
@@ -54,7 +55,7 @@ export function AdminAccountsPage() {
     role: (role || undefined) as Role | undefined,
     isLocked: isLocked ? isLocked === 'true' : undefined,
     page,
-    size: PAGE_SIZE,
+    size,
   };
   const { data, isPending } = useAccounts(params);
   const lock = useLock();
@@ -128,7 +129,7 @@ export function AdminAccountsPage() {
       </Card>
 
       <Card className="card">
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
@@ -183,7 +184,18 @@ export function AdminAccountsPage() {
               })}
             </tbody>
           </table>
-          {data && <Pager data={data} unit="tài khoản" onPage={(p) => setPaging({ key: filterKey, page: p })} />}
+          {data && (
+            <Pager
+              data={data}
+              unit="tài khoản"
+              size={size}
+              onPage={(p) => setPaging({ key: filterKey, page: p })}
+              onSizeChange={(s) => {
+                setSize(s);
+                setPaging({ key: filterKey, page: 0 });
+              }}
+            />
+          )}
         </CardContent>
       </Card>
 

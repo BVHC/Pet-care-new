@@ -5,6 +5,7 @@ import { Card, CardContent } from '../../../components/ui/card';
 import { Input } from '../../../components/ui/input';
 import { ConfirmModal, FormModal, StatusBadge } from '../../../components/ui/modal-templates';
 import { EmptyRow, Field, FormError, NoticeBar, selectClass, type Notice } from '../../../components/admin/form-ui';
+import { Pager, useClientPagination } from '../../../components/admin/Pager';
 import { cn, formatDate } from '../../../lib/utils';
 import { branchApi } from '../../../shared/api/branch.api';
 import { plainMessage, toApiError } from '../../../shared/api/api-error';
@@ -24,6 +25,7 @@ export function HolidaysTab({ branch, canEdit }: { branch: Branch; canEdit: bool
   const [deleting, setDeleting] = useState<Holiday | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const remove = useBranchMutation((h: Holiday) => branchApi.deleteHoliday(branch.branchId, h.holidayId));
+  const pager = useClientPagination(holidays.data ?? []);
 
   const confirmDelete = async () => {
     const target = deleting!;
@@ -56,7 +58,7 @@ export function HolidaysTab({ branch, canEdit }: { branch: Branch; canEdit: bool
       <NoticeBar notice={notice} />
 
       <Card className="card">
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
@@ -68,7 +70,7 @@ export function HolidaysTab({ branch, canEdit }: { branch: Branch; canEdit: bool
             </thead>
             <tbody>
               {holidays.data?.length ? (
-                holidays.data.map((h) => {
+                pager.rows.map((h) => {
                   const ahead = h.holidayDate > today;
                   return (
                     <tr key={h.holidayId}>
@@ -104,6 +106,7 @@ export function HolidaysTab({ branch, canEdit }: { branch: Branch; canEdit: bool
               )}
             </tbody>
           </table>
+          <Pager data={pager.pageData} unit="ngày nghỉ" size={pager.size} onPage={pager.onPage} onSizeChange={pager.onSizeChange} />
         </CardContent>
       </Card>
 

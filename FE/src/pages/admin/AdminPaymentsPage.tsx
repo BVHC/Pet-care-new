@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Field, FormError, NoticeBar, selectClass, type Notice } from '../../components/admin/form-ui';
+import { Pager } from '../../components/admin/Pager';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
@@ -41,10 +42,11 @@ export function AdminPaymentsPage() {
   const [status, setStatus] = useState('');
   const [date, setDate] = useState('');
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const [view, setView] = useState<View | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const shifts = useShifts(
-    { status: (status || undefined) as CashierShiftStatus | undefined, businessDate: date || undefined, page, size: PAGE_SIZE },
+    { status: (status || undefined) as CashierShiftStatus | undefined, businessDate: date || undefined, page, size },
     manager,
   );
   const data = shifts.data;
@@ -109,18 +111,17 @@ export function AdminPaymentsPage() {
             </tbody>
           </table>
           {shifts.isError && <FormError message={plainMessage(toApiError(shifts.error))} />}
-          {data && data.totalPages > 1 && (
-            <div className="flex items-center justify-end gap-3 border-t border-(--border-color) px-4 py-3 text-sm text-(--text-secondary)">
-              <span>
-                Trang {data.page + 1}/{data.totalPages} · {data.totalElements} ca
-              </span>
-              <Button size="sm" variant="outline" disabled={data.page === 0} onClick={() => setPage(data.page - 1)}>
-                Trước
-              </Button>
-              <Button size="sm" variant="outline" disabled={data.page + 1 >= data.totalPages} onClick={() => setPage(data.page + 1)}>
-                Sau
-              </Button>
-            </div>
+          {data && (
+            <Pager
+              data={data}
+              unit="ca"
+              size={size}
+              onPage={setPage}
+              onSizeChange={(s) => {
+                setSize(s);
+                setPage(0);
+              }}
+            />
           )}
         </CardContent>
       </Card>

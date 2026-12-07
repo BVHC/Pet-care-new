@@ -28,10 +28,11 @@ export function TransfersTab() {
   const [direction, setDirection] = useState<TransferDirection | ''>('');
   const [status, setStatus] = useState<StockTransferStatus | ''>('');
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const [openId, setOpenId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const transfers = useStockTransfers({ direction: direction || undefined, status: status || undefined, page, size: PAGE_SIZE });
+  const transfers = useStockTransfers({ direction: direction || undefined, status: status || undefined, page, size });
   const branches = usePublicBranches();
   // Phiếu tóm tắt chỉ có id chi nhánh; chi nhánh chưa ACTIVE không có trong danh sách công khai nên hiện theo số.
   const nameOf = (id: number) => branches.data?.find((b) => b.branchId === id)?.name ?? `Chi nhánh #${id}`;
@@ -81,7 +82,7 @@ export function TransfersTab() {
       <NoticeBar notice={notice} />
 
       <Card className="card">
-        <CardContent className="overflow-hidden p-0">
+        <CardContent className="overflow-x-auto p-0">
           {!data && transfers.isError ? (
             <QueryError error={transfers.error} onRetry={() => transfers.refetch()} what="phiếu chuyển kho" />
           ) : (
@@ -125,7 +126,18 @@ export function TransfersTab() {
               </tbody>
             </table>
           )}
-          {data && <Pager data={data} noun="phiếu" onPage={setPage} />}
+          {data && (
+            <Pager
+              data={data}
+              noun="phiếu"
+              size={size}
+              onPage={setPage}
+              onSizeChange={(s) => {
+                setSize(s);
+                setPage(0);
+              }}
+            />
+          )}
         </CardContent>
       </Card>
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Clock, Plus } from 'lucide-react';
 import { ActiveBadge, NoticeBar, type Notice } from '@/components/admin/form-ui';
+import { Pager, useClientPagination } from '@/components/admin/Pager';
 import { QueryError, RowsSkeleton, StatePanel } from '@/components/staff/ui';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -17,6 +18,7 @@ export function ShiftDefinitionsTab() {
   const [editing, setEditing] = useState<ShiftDefinition | 'new' | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const update = useWorkforceMutation(({ id, body }: { id: number; body: UpdateShiftDefinitionRequest }) => workforceApi.updateShiftDefinition(id, body));
+  const pager = useClientPagination(list.data ?? []);
 
   const toggle = async (d: ShiftDefinition) => {
     try {
@@ -34,37 +36,40 @@ export function ShiftDefinitionsTab() {
     body = <StatePanel icon={Clock} title="Chưa có ca làm việc" body="Thêm ca (vd Ca sáng 07:30–12:00) để bắt đầu phân ca cho nhân viên." />;
   } else {
     body = (
-      <table className="table" aria-label="Danh sách ca làm việc">
-        <thead>
-          <tr>
-            <th>Tên ca</th>
-            <th>Giờ làm</th>
-            <th>Trạng thái</th>
-            <th className="text-right!">Thao tác</th>
-          </tr>
-        </thead>
-        <tbody>
-          {list.data.map((d) => (
-            <tr key={d.shiftDefinitionId}>
-              <td className="font-medium text-(--text-primary)">{d.name}</td>
-              <td className="tabular-nums">{shiftTime(d)}</td>
-              <td>
-                <ActiveBadge active={d.active} />
-              </td>
-              <td>
-                <div className="flex justify-end gap-1.5">
-                  <Button size="sm" variant="outline" onClick={() => setEditing(d)} aria-label={`Sửa ${d.name}`}>
-                    Sửa
-                  </Button>
-                  <Button size="sm" variant="outline" disabled={update.isPending} onClick={() => toggle(d)} aria-label={`${d.active ? 'Ngừng dùng' : 'Dùng lại'} ${d.name}`}>
-                    {d.active ? 'Ngừng dùng' : 'Dùng lại'}
-                  </Button>
-                </div>
-              </td>
+      <>
+        <table className="table" aria-label="Danh sách ca làm việc">
+          <thead>
+            <tr>
+              <th>Tên ca</th>
+              <th>Giờ làm</th>
+              <th>Trạng thái</th>
+              <th className="text-right!">Thao tác</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {pager.rows.map((d) => (
+              <tr key={d.shiftDefinitionId}>
+                <td className="font-medium text-(--text-primary)">{d.name}</td>
+                <td className="tabular-nums">{shiftTime(d)}</td>
+                <td>
+                  <ActiveBadge active={d.active} />
+                </td>
+                <td>
+                  <div className="flex justify-end gap-1.5">
+                    <Button size="sm" variant="outline" onClick={() => setEditing(d)} aria-label={`Sửa ${d.name}`}>
+                      Sửa
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={update.isPending} onClick={() => toggle(d)} aria-label={`${d.active ? 'Ngừng dùng' : 'Dùng lại'} ${d.name}`}>
+                      {d.active ? 'Ngừng dùng' : 'Dùng lại'}
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <Pager data={pager.pageData} unit="ca làm việc" size={pager.size} onPage={pager.onPage} onSizeChange={pager.onSizeChange} />
+      </>
     );
   }
 

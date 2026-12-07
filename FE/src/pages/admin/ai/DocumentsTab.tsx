@@ -38,6 +38,7 @@ export function DocumentsTab() {
   // '' = tất cả, 'true' = chỉ tài liệu đồng bộ từ bài viết, 'false' = chỉ tài liệu không từ bài viết (ADR-0134, T93).
   const [source, setSource] = useState('');
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const list = useAiDocuments({
     status: (status || undefined) as DocumentStatus | undefined,
     topic: (topic || undefined) as DocumentTopic | undefined,
@@ -45,7 +46,7 @@ export function DocumentsTab() {
     fromArticle: source ? source === 'true' : undefined,
     q: search || undefined,
     page,
-    size: PAGE_SIZE,
+    size,
   });
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   const [importing, setImporting] = useState(false);
@@ -197,7 +198,18 @@ export function DocumentsTab() {
               )}
             </tbody>
           </table>
-          {data && <Pager data={data} unit="tài liệu" onPage={setPage} />}
+          {data && (
+            <Pager
+              data={data}
+              unit="tài liệu"
+              size={size}
+              onPage={setPage}
+              onSizeChange={(s) => {
+                setSize(s);
+                setPage(0);
+              }}
+            />
+          )}
         </CardContent>
       </Card>
 

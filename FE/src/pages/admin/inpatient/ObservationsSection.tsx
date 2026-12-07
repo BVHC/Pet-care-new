@@ -91,8 +91,9 @@ function ObservationDialog({ admission, onClose, onDone }: { admission: Admissio
 
 export function ObservationsSection({ admission, perms, onNotice }: { admission: Admission; perms: InpatientPermissions; onNotice: (text: string) => void }) {
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(PAGE_SIZE);
   const [recording, setRecording] = useState(false);
-  const list = useObservations(admission.admissionId, { page, size: PAGE_SIZE });
+  const list = useObservations(admission.admissionId, { page, size });
   const rows = list.data?.content ?? [];
 
   return (
@@ -146,7 +147,19 @@ export function ObservationsSection({ admission, perms, onNotice }: { admission:
                 )}
               </tbody>
             </table>
-            {list.data && <Pager data={list.data} unit="lần ghi" onPage={setPage} />}
+            {list.data && (
+              <Pager
+                data={list.data}
+                unit="lần ghi"
+                pinned={false}
+                size={size}
+                onPage={setPage}
+                onSizeChange={(s) => {
+                  setSize(s);
+                  setPage(0);
+                }}
+              />
+            )}
           </>
         )}
       </CardContent>
