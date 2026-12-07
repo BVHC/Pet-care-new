@@ -35,8 +35,15 @@ public class PaymentTransactionDao {
     }
 
     /** Một dòng {@code payment_transactions} như UC63 cần (docs/adr/0159). */
-    public record TransactionRow(long id, String code, long onlineOrderId, long amount, PaymentTransactionStatus status,
-            String gatewayTxnId, Instant expiresAt, Instant paidAt, String failureReason, Instant createdAt) {
+    public record TransactionRow(long id, String code, long onlineOrderId, String gateway, long amount,
+            PaymentTransactionStatus status, String gatewayTxnId, Instant expiresAt, Instant paidAt,
+            String failureReason, Instant createdAt) {
+
+        public TransactionRow(long id, String code, long onlineOrderId, long amount, PaymentTransactionStatus status,
+                String gatewayTxnId, Instant expiresAt, Instant paidAt, String failureReason, Instant createdAt) {
+            this(id, code, onlineOrderId, "VNPAY", amount, status, gatewayTxnId, expiresAt, paidAt, failureReason,
+                    createdAt);
+        }
 
         public PaymentTransactionResponse toResponse() {
             return new PaymentTransactionResponse(id, onlineOrderId, status, amount, expiresAt, paidAt, failureReason);
@@ -44,13 +51,13 @@ public class PaymentTransactionDao {
     }
 
     private static final String SELECT_ROW = """
-            SELECT id, code, online_order_id, amount, status, gateway_txn_id, expires_at, paid_at, failure_reason,
-                   created_at
+            SELECT id, code, online_order_id, gateway, amount, status, gateway_txn_id, expires_at, paid_at,
+                   failure_reason, created_at
             FROM payment_transactions
             """;
 
     private static final RowMapper<TransactionRow> ROW = (rs, n) -> new TransactionRow(rs.getLong("id"),
-            rs.getString("code"), rs.getLong("online_order_id"), rs.getLong("amount"),
+            rs.getString("code"), rs.getLong("online_order_id"), rs.getString("gateway"), rs.getLong("amount"),
             PaymentTransactionStatus.valueOf(rs.getString("status")), rs.getString("gateway_txn_id"),
             instant(rs.getTimestamp("expires_at")), instant(rs.getTimestamp("paid_at")), rs.getString("failure_reason"),
             instant(rs.getTimestamp("created_at")));
@@ -100,6 +107,12 @@ public class PaymentTransactionDao {
     public Optional<TransactionRow> findByCode(String code) {
         return jdbc.query(SELECT_ROW + " WHERE code = :code", new MapSqlParameterSource("code", code), ROW)
                 .stream().findFirst();
+    }
+
+    /** Giao dịch {@code PENDING} hiện tại của một đơn (nếu có); chỉ gọi dưới khóa {@code online_orders}. */
+    public Optional<TransactionRow> findPendingByOnlineOrderId(long onlineOrderId) {
+        return jdbc.query(SELECT_ROW + " WHERE online_order_id = :order AND status = 'PENDING'",
+                new MapSqlParameterSource("order", onlineOrderId), ROW).stream().findFirst();
     }
 
     /** #2: giao dịch thuộc một đơn của khách {@code customerId}; của khách khác thì rỗng (404, ADR-0006). */

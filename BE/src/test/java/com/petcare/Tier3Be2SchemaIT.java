@@ -151,11 +151,17 @@ class Tier3Be2SchemaIT {
                         "tracking_code", "C3", "delivered_at", NOW),
                 onlineRow("COMPLETED", "payment_method", "COD", "paid_at", NOW, "shipped_at", NOW, "carrier", "GHN",
                         "tracking_code", "C4", "delivered_at", NOW, "completed_at", NOW),
-                onlineRow("CANCELLED", "payment_method", "COD", "cancelled_at", NOW, "cancel_reason", "Hủy COD")}) {
+                onlineRow("CANCELLED", "payment_method", "COD", "cancelled_at", NOW, "cancel_reason", "Hủy COD"),
+                // VIETQR (V74): quy tắc trả trước như ONLINE
+                onlineRow("PENDING_PAYMENT", "payment_method", "VIETQR"),
+                onlineRow("PAID", "payment_method", "VIETQR", "paid_at", NOW),
+                onlineRow("CANCELLED", "payment_method", "VIETQR", "cancelled_at", NOW, "cancel_reason", "Hủy VietQR")}) {
             assertThatCode(() -> insertRow("online_orders", row)).as(row.toString()).doesNotThrowAnyException();
         }
 
         assertRowViolates("ck_online_orders_payment_method", onlineRow("PROCESSING", "payment_method", "FOO"));
+        assertRowViolates("ck_online_orders_paid_at", onlineRow("PAID", "payment_method", "VIETQR"));
+        assertRowViolates("ck_online_orders_paid_at", onlineRow("PENDING_PAYMENT", "payment_method", "VIETQR", "paid_at", NOW));
         assertRowViolates("ck_online_orders_paid_at", onlineRow("PENDING_PAYMENT", "payment_method", "COD"));
         assertRowViolates("ck_online_orders_paid_at", onlineRow("PAID", "payment_method", "COD", "paid_at", NOW));
         assertRowViolates("ck_online_orders_paid_at", onlineRow("PROCESSING", "payment_method", "COD", "paid_at", NOW));

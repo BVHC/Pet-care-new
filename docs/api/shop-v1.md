@@ -13,7 +13,7 @@
 
 ---
 
-## A. Danh sách endpoint (18)
+## A. Danh sách endpoint (19)
 
 | # | Endpoint | Thao tác | Use case | Rule |
 |---|---|---|---|---|
@@ -30,11 +30,12 @@
 | 11 | `POST /me/online-orders/{onlineOrderId}/confirm-received` | Xác nhận đã nhận hàng | UC64 | BR-BH-10 |
 | 12 | `GET /online-orders` | Danh sách đơn online của chi nhánh | UC65 | BR-BH-11 |
 | 13 | `GET /online-orders/{onlineOrderId}` | Chi tiết đơn online (nhân viên) | UC65 | BR-BH-11 |
-| 14 | `POST /online-orders/{onlineOrderId}/start-processing` | Bắt đầu xử lý | UC65 | BR-BH-11 |
-| 15 | `POST /online-orders/{onlineOrderId}/ship` | Bàn giao cho đơn vị vận chuyển | UC65 | BR-BH-11 |
-| 16 | `POST /online-orders/{onlineOrderId}/mark-delivered` | Cập nhật đã giao | UC65 | BR-BH-11, 12 |
-| 17 | `POST /online-orders/{onlineOrderId}/fail-delivery` | Ghi nhận giao thất bại | UC65 | BR-BH-11 |
-| 18 | `POST /online-orders/{onlineOrderId}/redeliver` | Giao lại | UC65 | BR-BH-11 |
+| 14 | `POST /online-orders/{onlineOrderId}/confirm-transfer` | Xác nhận đã nhận chuyển khoản VietQR | UC65 | BR-TG-06 |
+| 15 | `POST /online-orders/{onlineOrderId}/start-processing` | Bắt đầu xử lý | UC65 | BR-BH-11 |
+| 16 | `POST /online-orders/{onlineOrderId}/ship` | Bàn giao cho đơn vị vận chuyển | UC65 | BR-BH-11 |
+| 17 | `POST /online-orders/{onlineOrderId}/mark-delivered` | Cập nhật đã giao | UC65 | BR-BH-11, 12 |
+| 18 | `POST /online-orders/{onlineOrderId}/fail-delivery` | Ghi nhận giao thất bại | UC65 | BR-BH-11 |
+| 19 | `POST /online-orders/{onlineOrderId}/redeliver` | Giao lại | UC65 | BR-BH-11 |
 
 ---
 
@@ -55,6 +56,7 @@
 | Xác nhận đã nhận hàng | A02 | CUSTOMER, chỉ dữ liệu của mình | DELIVERED → COMPLETED (Đơn hàng online#11) | — | — |
 | Danh sách đơn online của chi nhánh | A05, A06 | A06 của chi nhánh xử lý; A05 chỉ xem | — | — | Tự lấy chi nhánh của người gọi. `status` vắng = `PAID` + `PROCESSING` + `DELIVERY_FAILED` (việc cần làm). Cũ nhất trước. |
 | Chi tiết đơn online (nhân viên) | A05, A06 | A06 của chi nhánh xử lý; A05 chỉ xem | — | — | — |
+| Xác nhận đã nhận chuyển khoản VietQR | A06 | Lễ tân chi nhánh xử lý | PENDING_PAYMENT → PAID | — | Dự phòng cho webhook SePay (ADR-0175): lễ tân xác nhận đã nhận chuyển khoản VietQR để chuyển đơn sang `PAID` và xuất kho. |
 | Bắt đầu xử lý | A06 | Lễ tân chi nhánh xử lý | PAID → PROCESSING (Đơn hàng online#5) | — | — |
 | Bàn giao cho đơn vị vận chuyển | A06 | Lễ tân chi nhánh xử lý | PROCESSING → SHIPPED (Đơn hàng online#6) | — | — |
 | Cập nhật đã giao | A06 | Lễ tân chi nhánh xử lý | SHIPPED → DELIVERED (Đơn hàng online#7) | — | Bắt đầu đếm hạn tự xác nhận (BR-BH-12). |
@@ -86,6 +88,7 @@
 
 - **`GET /online-orders`** — Danh sách đơn online của chi nhánh. Query: `status?`, `page?`, `size?`. Response `200` trang `OnlineOrderSummary`. Lỗi: `400` · `401` · `403`.
 - **`GET /online-orders/{onlineOrderId}`** — Chi tiết đơn online (nhân viên). Response `200` `OnlineOrder`. Lỗi: `400` · `401` · `403` · `404`.
+- **`POST /online-orders/{onlineOrderId}/confirm-transfer`** — Xác nhận đã nhận chuyển khoản VietQR. Response `200` `OnlineOrder`. Lỗi: `400` Đơn không dùng phương thức `VIETQR` · `401` · `403` · `404` · `409` `INVALID_STATE_TRANSITION` trạng thái đơn không cho phép (03 #14).
 - **`POST /online-orders/{onlineOrderId}/start-processing`** — Bắt đầu xử lý. Response `200` `OnlineOrder`. Lỗi: `400` · `401` · `403` · `404` · `409` `INVALID_STATE_TRANSITION` trạng thái đơn không cho phép (03 #14).
 - **`POST /online-orders/{onlineOrderId}/ship`** — Bàn giao cho đơn vị vận chuyển. Request `ShipRequest`. Response `200` `OnlineOrder`. Lỗi: `400` `BR-BH-11` thiếu đơn vị vận chuyển hoặc mã vận đơn · `VALIDATION_FAILED` quá 100 ký tự · `401` · `403` · `404` · `409` `INVALID_STATE_TRANSITION` trạng thái đơn không cho phép (03 #14).
 - **`POST /online-orders/{onlineOrderId}/mark-delivered`** — Cập nhật đã giao. Response `200` `OnlineOrder`. Lỗi: `400` · `401` · `403` · `404` · `409` `INVALID_STATE_TRANSITION` trạng thái đơn không cho phép (03 #14).
@@ -97,7 +100,7 @@
 Trường có `?` là không bắt buộc / có thể null. Kiểu `email`, `date`, `datetime`… theo mục 3 của `00-method.md`.
 
 - **`OnlineOrderStatus`** — enum: `PENDING_PAYMENT`, `PAID`, `PROCESSING`, `SHIPPED`, `DELIVERY_FAILED`, `DELIVERED`, `COMPLETED`, `CANCELLED`. 03 #14 (08 §B)
-- **`OnlinePaymentMethod`** — enum: `ONLINE`, `COD`. Phương thức thanh toán đơn online (ADR-0174)
+- **`OnlinePaymentMethod`** — enum: `ONLINE`, `VIETQR`, `COD`. Phương thức thanh toán đơn online (ADR-0174, ADR-0175)
 - **`CartItem`** — {`productId`: int64, `name`: string, `unit`: string, `unitPrice`: int64, `quantity`: int32, `imageUrl?`: string, `available`: boolean}
 - **`Cart`** — {`items`: [CartItem], `subtotal`: int64}
 - **`SetCartItemRequest`** — {`quantity`: int32}

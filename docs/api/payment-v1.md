@@ -13,13 +13,14 @@
 
 ---
 
-## A. Danh sách endpoint (3)
+## A. Danh sách endpoint (4)
 
 | # | Endpoint | Thao tác | Use case | Rule |
 |---|---|---|---|---|
 | 1 | `POST /me/online-orders/{onlineOrderId}/pay` | Bắt đầu thanh toán đơn online | UC63 | BR-TG-06, 09, 11 |
 | 2 | `GET /me/payment-transactions/{transactionId}` | Trạng thái giao dịch của tôi | UC63 | BR-TG-06 |
 | 3 | `GET /public/payment-gateway/callback` | Nhận kết quả thanh toán từ cổng | UC63 | BR-TG-07, 08, 09 |
+| 4 | `POST /public/payment-gateway/sepay-webhook` | Nhận webhook biến động số dư SePay (VietQR) | UC63 | BR-TG-07, 08 |
 
 ---
 
@@ -30,6 +31,7 @@
 | Bắt đầu thanh toán đơn online | A02 | CUSTOMER, chỉ đơn của mình | — → PENDING (Giao dịch#1) | — | Giao diện chuyển khách tới `redirectUrl`. Kết quả chỉ tin từ callback đã ký (A3). |
 | Trạng thái giao dịch của tôi | A02 | CUSTOMER, chỉ đơn của mình | — | — | Trang kết quả sau khi quay lại từ cổng hỏi endpoint này. |
 | Nhận kết quả thanh toán từ cổng | S02 | Public, kiểm chữ ký | PENDING → SUCCEEDED / FAILED (Giao dịch#2, #3) | Có | IPN của VNPay: luôn HTTP 200 với `{RspCode, Message}` (không bọc envelope, không có lỗi 4xx). Idempotent theo mã tham chiếu: gọi lại sau khi đã ghi trả `02` và không đổi gì. Số tiền lệch → `FAILED`, `04` (BR-TG-08). Lỗi giữa chừng → rollback, `99`, VNPay gọi lại. |
+| Nhận webhook biến động số dư SePay (VietQR) | S02 | Public, kiểm header `Authorization: Apikey` | PENDING → SUCCEEDED / FAILED (Giao dịch#2, #3) | Có | SePay gọi POST kèm `Authorization: Apikey <SEPAY_WEBHOOK_API_KEY>`. Tách mã `TT...` từ `code` / `content` / `description`, kiểm tra `transferType = in` và số tiền khớp rồi áp dụng cùng `PaymentOutcomeApplier`. |
 
 ---
 
@@ -42,6 +44,7 @@
 ### Gateway callback
 
 - **`GET /public/payment-gateway/callback`** — Nhận kết quả thanh toán từ cổng. Public. Query: `vnp_TmnCode`, `vnp_TxnRef`, `vnp_Amount`, `vnp_ResponseCode`, `vnp_TransactionStatus?`, `vnp_TransactionNo?`, `vnp_PayDate?`, `vnp_SecureHash`. Response `200` `VnpayIpnAck`.
+- **`POST /public/payment-gateway/sepay-webhook`** — Nhận webhook biến động số dư SePay (VietQR). Public. Request `SepayWebhookPayload` (tùy chọn). Response `200` `SepayWebhookAck`.
 
 ### Schema
 
@@ -49,7 +52,10 @@ Trường có `?` là không bắt buộc / có thể null. Kiểu `email`, `dat
 
 - **`PaymentTransactionStatus`** — enum: `PENDING`, `SUCCEEDED`, `FAILED`, `EXPIRED`, `CANCELLED`. 03 #15
 - **`PaymentSession`** — {`transactionId`: int64, `code`: string, `amount`: int64, `redirectUrl`: string, `expiresAt`: date-time}
-- **`PaymentTransaction`** — {`transactionId`: int64, `onlineOrderId`: int64, `status`: PaymentTransactionStatus, `amount`: int64, `expiresAt`: date-time, `paidAt?`: date-time, `failureReason?`: string}
+- **`VietQrInfo`** — {`qrImageUrl`: string, `bankBin`: string, `bankName`: string, `accountNo`: string, `accountName`: string, `transferContent`: string}
+- **`PaymentTransaction`** — {`transactionId`: int64, `onlineOrderId`: int64, `status`: PaymentTransactionStatus, `amount`: int64, `expiresAt`: date-time, `paidAt?`: date-time, `failureReason?`: string, `vietQr?`: VietQrInfo}
+- **`SepayWebhookPayload`** — {`id?`: int64, `gateway?`: string, `transactionDate?`: string, `accountNumber?`: string, `code?`: string, `content?`: string, `transferType?`: string, `transferAmount?`: int64, `referenceCode?`: string, `description?`: string}
+- **`SepayWebhookAck`** — {`success`: boolean, `message`: string}
 - **`VnpayIpnAck`** — {`RspCode`: string, `Message`: string}
 
 ---

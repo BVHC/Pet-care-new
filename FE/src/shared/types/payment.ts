@@ -23,6 +23,15 @@ export interface PaymentSession {
   expiresAt: string;
 }
 
+export interface VietQrInfo {
+  qrImageUrl: string;
+  bankBin: string;
+  bankName: string;
+  accountNo: string;
+  accountName: string;
+  transferContent: string;
+}
+
 export interface PaymentTransaction {
   transactionId: number;
   onlineOrderId: number;
@@ -31,6 +40,7 @@ export interface PaymentTransaction {
   expiresAt: string;
   paidAt?: string | null;
   failureReason?: string | null;
+  vietQr?: VietQrInfo | null;
 }
 
 /** Dạng chung của callback mọi cổng (payment-v1 A1). */

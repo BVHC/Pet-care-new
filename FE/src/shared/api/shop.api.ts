@@ -51,6 +51,8 @@ export const shopApi = {
   listOrders: (query: OnlineOrderQuery = {}) => get<PageResponse<OnlineOrderSummary>>('/api/online-orders', query),
   /** #13 */
   getOrder: (onlineOrderId: number) => get<OnlineOrder>(`/api/online-orders/${onlineOrderId}`),
+  /** Dự phòng webhook SePay (ADR-0175): lễ tân xác nhận đã nhận chuyển khoản VietQR (`PENDING_PAYMENT → PAID`). */
+  confirmTransfer: (onlineOrderId: number) => post<OnlineOrder>(`/api/online-orders/${onlineOrderId}/confirm-transfer`),
   /** #14: PAID → PROCESSING. */
   startProcessing: (onlineOrderId: number) => post<OnlineOrder>(`/api/online-orders/${onlineOrderId}/start-processing`),
   /** #15: PROCESSING → SHIPPED. 400 BR-BH-11 thiếu đơn vị vận chuyển / mã vận đơn. */

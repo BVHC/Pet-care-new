@@ -147,6 +147,13 @@ app:
     base-url: ${PAYMENT_BASE_URL:}
     return-url: ${PAYMENT_RETURN_URL:http://localhost:5173/checkout/result}
     ipn-url: ${PAYMENT_IPN_URL:}
+    vietqr:
+      bank-bin: ${VIETQR_BANK_BIN:}
+      bank-name: ${VIETQR_BANK_NAME:}
+      account-no: ${VIETQR_ACCOUNT_NO:}
+      account-name: ${VIETQR_ACCOUNT_NAME:}
+      template: ${VIETQR_TEMPLATE:compact2}
+      sepay-api-key: ${SEPAY_WEBHOOK_API_KEY:}
   # Job định kỳ (docs/adr/0007): cron 6 trường theo giờ Việt Nam, "-" để tắt.
   jobs:
     # Xóa phiên đăng nhập hết hạn quá retention-days ngày (docs/adr/0008). Docker đổi lịch bằng SESSION_CLEANUP_CRON.

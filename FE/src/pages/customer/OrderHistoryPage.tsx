@@ -29,6 +29,9 @@ function OrderCard({ order }: { order: OnlineOrderSummary }) {
           {order.paymentMethod === 'COD' && (
             <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11.5px] font-bold text-amber-900">COD</span>
           )}
+          {order.paymentMethod === 'VIETQR' && (
+            <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[11.5px] font-bold text-sky-900">VietQR</span>
+          )}
           <OrderStatusBadge status={order.status} />
         </div>
       </div>

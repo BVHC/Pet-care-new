@@ -80,7 +80,8 @@ public class OnlineOrderPaymentService implements OnlineOrderApi {
     public PaymentTarget lockForPayment(Long onlineOrderId) {
         OnlineOrder order = lock(onlineOrderId);
         return new PaymentTarget(order.getId(), order.getCode(), order.getOrderId(), order.getCustomerId(),
-                order.getBranchId(), order.getStatus(), amountOf(order), order.getPaymentDueAt());
+                order.getBranchId(), order.getStatus(), amountOf(order), order.getPaymentDueAt(),
+                order.getPaymentMethod());
     }
 
     @Override
@@ -97,7 +98,8 @@ public class OnlineOrderPaymentService implements OnlineOrderApi {
         }
         OnlineOrder order = onlineOrders.findById(onlineOrderId).orElseThrow(() -> notFound(onlineOrderId));
         return Optional.of(new PaymentTarget(order.getId(), order.getCode(), order.getOrderId(), order.getCustomerId(),
-                order.getBranchId(), order.getStatus(), amountOf(order), order.getPaymentDueAt()));
+                order.getBranchId(), order.getStatus(), amountOf(order), order.getPaymentDueAt(),
+                order.getPaymentMethod()));
     }
 
     @Override

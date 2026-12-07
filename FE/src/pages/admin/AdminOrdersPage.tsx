@@ -81,6 +81,9 @@ export function AdminOrdersPage() {
                     {o.paymentMethod === 'COD' && (
                       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">COD</span>
                     )}
+                    {o.paymentMethod === 'VIETQR' && (
+                      <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-900">VietQR</span>
+                    )}
                   </div>
                 </td>
                 <td className="text-right">
@@ -134,6 +137,17 @@ export function AdminOrdersPage() {
               </option>
             ))}
           </select>
+          <Button
+            type="button"
+            size="sm"
+            variant={status === 'PENDING_PAYMENT' ? 'default' : 'outline'}
+            onClick={() => {
+              setStatus(status === 'PENDING_PAYMENT' ? '' : 'PENDING_PAYMENT');
+              goTo(0);
+            }}
+          >
+            Chờ thanh toán (VietQR)
+          </Button>
         </CardContent>
       </Card>
 

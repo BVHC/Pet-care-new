@@ -34,11 +34,12 @@ export const ONLINE_ORDER_STATUS_LABELS: Record<OnlineOrderStatus, string> = {
   CANCELLED: 'Đã hủy',
 };
 
-/** Phương thức thanh toán đơn online (ADR-0174). */
-export type OnlinePaymentMethod = 'ONLINE' | 'COD';
+/** Phương thức thanh toán đơn online (ADR-0174, ADR-0175). */
+export type OnlinePaymentMethod = 'ONLINE' | 'VIETQR' | 'COD';
 
 export const ONLINE_PAYMENT_METHOD_LABELS: Record<OnlinePaymentMethod, string> = {
   ONLINE: 'Thanh toán online (VNPay)',
+  VIETQR: 'Chuyển khoản VietQR',
   COD: 'Thanh toán khi nhận hàng (COD)',
 };
 

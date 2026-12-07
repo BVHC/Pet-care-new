@@ -5,6 +5,7 @@ import { FormModal } from '@/components/ui/modal-templates';
 import { commerceError } from './commerce-error';
 import { shopApi } from '@/shared/api/shop.api';
 import { useShopMutation } from '@/shared/hooks/useShop';
+import { formatCurrency } from '@/lib/utils';
 import { SHOP_LIMITS, type OnlineOrder, type ShipRequest } from '@/shared/types/shop';
 
 const textareaClass =
@@ -97,6 +98,44 @@ export function OrderReasonDialog({ order, onClose, onDone }: DialogProps) {
           />
         )}
       </Field>
+      <FormError message={error} />
+    </FormModal>
+  );
+}
+
+/** Dự phòng webhook SePay (ADR-0175): lễ tân xác nhận đã nhận chuyển khoản VietQR. */
+export function ConfirmTransferDialog({ order, onClose, onDone }: DialogProps) {
+  const [error, setError] = useState('');
+  const send = useShopMutation(() => shopApi.confirmTransfer(order.onlineOrderId));
+
+  const submit = async () => {
+    try {
+      await send.mutateAsync(undefined);
+      onDone(`Đã xác nhận thanh toán chuyển khoản VietQR đơn ${order.code}.`);
+    } catch (e) {
+      setError(commerceError(e, 'Đơn'));
+    }
+  };
+
+  return (
+    <FormModal
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title="Xác nhận đã nhận chuyển khoản"
+      description={order.code}
+      onSubmit={submit}
+      submitText="Xác nhận đã nhận tiền"
+      cancelText="Quay lại"
+      loading={send.isPending}
+    >
+      <div className="space-y-2 text-sm text-(--text-secondary)">
+        <p>
+          Số tiền đơn hàng: <strong className="text-(--text-primary) tabular-nums">{formatCurrency(order.total)}</strong>
+        </p>
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-950">
+          Hãy kiểm tra sao kê ngân hàng đã nhận đúng số tiền trước khi xác nhận. Hệ thống sẽ chuyển đơn sang <strong>Đã thanh toán</strong> và xuất kho giữ hàng.
+        </p>
+      </div>
       <FormError message={error} />
     </FormModal>
   );

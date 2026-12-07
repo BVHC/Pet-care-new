@@ -85,10 +85,11 @@ function BranchStep({ branches, value, onChange }: { branches: FulfillmentBranch
   )
 }
 
-// `logo` là ảnh thương hiệu trong public/imgs/payment; không có thì hiện biểu tượng thay thế (COD).
-type PaymentMethod = { id: 'VNPAY' | 'COD' | 'MOMO' | 'ZALOPAY'; Icon: LucideIcon; logo?: string; title: string; note: string; soon: boolean }
+// `logo` là ảnh thương hiệu trong public/imgs/payment; không có thì hiện biểu tượng thay thế (COD, VietQR).
+type PaymentMethod = { id: 'VNPAY' | 'VIETQR' | 'COD' | 'MOMO' | 'ZALOPAY'; Icon: LucideIcon; logo?: string; title: string; note: string; soon: boolean }
 const PAYMENT_METHODS: PaymentMethod[] = [
   { id: 'VNPAY', Icon: CreditCard, logo: '/imgs/payment/vnpay.svg', title: 'Thanh toán online qua VNPay', note: 'Chọn hình thức ngay tại cổng thanh toán.', soon: false },
+  { id: 'VIETQR', Icon: QrCode, title: 'Chuyển khoản ngân hàng (VietQR)', note: 'Quét mã QR bằng app ngân hàng, tự động xác nhận.', soon: false },
   { id: 'COD', Icon: Banknote, title: 'Thanh toán khi nhận hàng (COD)', note: 'Trả tiền mặt cho người giao hàng.', soon: false },
   { id: 'MOMO', Icon: Smartphone, logo: '/imgs/payment/momo.png', title: 'Ví MoMo', note: 'Thanh toán bằng ví điện tử MoMo.', soon: true },
   { id: 'ZALOPAY', Icon: Wallet, logo: '/imgs/payment/zalopay.svg', title: 'Ví ZaloPay', note: 'Thanh toán bằng ví điện tử ZaloPay.', soon: true },
@@ -101,7 +102,7 @@ const GATEWAY_METHODS = [
   { Icon: QrCode, label: 'QR ngân hàng' },
 ]
 
-/** Đặt hàng hỗ trợ VNPay (`ONLINE`) và `COD`; ví điện tử mờ "Sắp có". */
+/** Đặt hàng hỗ trợ VNPay (`ONLINE`), VietQR (`VIETQR`) và `COD`; ví điện tử mờ "Sắp có". */
 function PaymentStep({ value, onChange }: { value: PaymentId; onChange: (id: PaymentId) => void }) {
   return (
     <section aria-labelledby="co-payment" className={`${CARD} space-y-3 p-5`}>
@@ -138,6 +139,11 @@ function PaymentStep({ value, onChange }: { value: PaymentId; onChange: (id: Pay
       {value === 'COD' && (
         <p role="note" className="rounded-xl bg-(--color-surface-2) px-3 py-2 text-[13px] text-(--color-text-secondary)">
           Bạn sẽ thanh toán tiền mặt cho người giao hàng khi nhận đơn.
+        </p>
+      )}
+      {value === 'VIETQR' && (
+        <p role="note" className="rounded-xl bg-(--color-surface-2) px-3 py-2 text-[13px] text-(--color-text-secondary)">
+          Mã QR chuyển khoản sẽ hiển thị ngay sau khi đặt đơn và tự động xác nhận ngay khi tiền về tài khoản.
         </p>
       )}
     </section>
@@ -250,7 +256,7 @@ function OrderSummary({
         <InlineError message={quoteError} />
         <p className="text-[12.5px] text-(--color-text-secondary)">Giá và phí được chốt khi đặt đơn.</p>
         <button type="button" onClick={onOrder} disabled={!canOrder} className={`${BTN_PRIMARY} w-full`}>
-          {submitting ? 'Đang đặt hàng…' : payment === 'COD' ? 'Đặt hàng (COD)' : 'Đặt hàng và thanh toán'}
+          {submitting ? 'Đang đặt hàng…' : payment === 'COD' ? 'Đặt hàng (COD)' : payment === 'VIETQR' ? 'Đặt hàng & lấy mã QR' : 'Đặt hàng và thanh toán'}
         </button>
       </div>
     </aside>
@@ -281,8 +287,8 @@ export function CheckoutPage() {
   const submitting = frozen !== null
 
   const submit = async () => {
-    if (addressId == null || branchId == null || !cart.data || (payment !== 'VNPAY' && payment !== 'COD')) return
-    const paymentMethod = payment === 'COD' ? 'COD' : 'ONLINE'
+    if (addressId == null || branchId == null || !cart.data || (payment !== 'VNPAY' && payment !== 'VIETQR' && payment !== 'COD')) return
+    const paymentMethod = payment === 'COD' ? 'COD' : payment === 'VIETQR' ? 'VIETQR' : 'ONLINE'
     setError('')
     setFrozen({ cart: cart.data, quote: quote.data })
     try {
@@ -340,7 +346,7 @@ export function CheckoutPage() {
               onRemove={(productId, name) => cartEditor.run(() => shopApi.removeCartItem(productId), `Đã xóa "${name}" khỏi giỏ`)}
               error={error}
               quoteError={quote.isError && !submitting ? checkoutError(quote.error) : ''}
-              canOrder={!submitting && !cartEditor.busy && quote.isSuccess && !quote.isFetching && (payment === 'VNPAY' || payment === 'COD')}
+              canOrder={!submitting && !cartEditor.busy && quote.isSuccess && !quote.isFetching && (payment === 'VNPAY' || payment === 'VIETQR' || payment === 'COD')}
               submitting={submitting}
               payment={payment}
               onOrder={() => void submit()}

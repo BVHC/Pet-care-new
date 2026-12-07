@@ -31,4 +31,11 @@ public interface PaymentTransactionApi {
      * ({@link IllegalStateException}), vì bên gọi đã đọc giao dịch {@code PENDING} dưới khóa {@code online_orders}.
      */
     void markSucceeded(String transactionCode, String gatewayTxnId, java.time.Instant paidAt);
+
+    /**
+     * Dự phòng lễ tân duyệt tay cho đơn VietQR (ADR-0175): nếu đơn đã có giao dịch {@code PENDING} thì chuyển sang
+     * {@code SUCCEEDED}; chưa có thì tạo giao dịch {@code VIETQR} đã {@code SUCCEEDED} để tránh lệch khóa với webhook.
+     * Trả về mã giao dịch ({@code TT...}). Bên gọi đã khóa {@code online_orders} và {@code orders}.
+     */
+    String confirmManualVietQr(Long onlineOrderId, long amount, String gatewayTxnId, java.time.Instant paidAt);
 }

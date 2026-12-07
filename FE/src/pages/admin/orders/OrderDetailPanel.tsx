@@ -11,10 +11,10 @@ import { shopApi } from '@/shared/api/shop.api';
 import { useOnlineOrder, useShopMutation } from '@/shared/hooks/useShop';
 import { ONLINE_ORDER_STATUS_LABELS, ONLINE_PAYMENT_METHOD_LABELS, type OnlineOrder } from '@/shared/types/shop';
 import { commerceError } from './commerce-error';
-import { OrderReasonDialog, ShipOrderDialog } from './OrderActionDialogs';
+import { ConfirmTransferDialog, OrderReasonDialog, ShipOrderDialog } from './OrderActionDialogs';
 import { ORDER_TONE } from './tones';
 
-type Dialog = 'ship' | 'redeliver' | 'fail';
+type Dialog = 'ship' | 'redeliver' | 'fail' | 'confirmTransfer';
 
 const when = (label: string, iso?: string | null) =>
   iso ? (
@@ -63,6 +63,9 @@ export function OrderDetailPanel({ onlineOrderId, canAct, onClose, onNotice }: P
           <StatusBadge status={ONLINE_ORDER_STATUS_LABELS[order.status]} variant={ORDER_TONE[order.status]} />
           {order.paymentMethod === 'COD' && (
             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">COD</span>
+          )}
+          {order.paymentMethod === 'VIETQR' && (
+            <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-900">VietQR</span>
           )}
         </div>
         <div>
@@ -116,6 +119,11 @@ export function OrderDetailPanel({ onlineOrderId, canAct, onClose, onNotice }: P
         </div>
         {canAct && (
           <div className="flex flex-wrap gap-2 border-t border-(--border-color) pt-3">
+            {order.status === 'PENDING_PAYMENT' && order.paymentMethod === 'VIETQR' && (
+              <Button size="sm" disabled={busy} onClick={() => setDialog('confirmTransfer')}>
+                Xác nhận đã nhận CK
+              </Button>
+            )}
             {order.status === 'PAID' && (
               <Button size="sm" disabled={busy} onClick={() => direct(shopApi.startProcessing, `Đã bắt đầu xử lý đơn ${order.code}.`)}>
                 Bắt đầu xử lý
@@ -145,6 +153,8 @@ export function OrderDetailPanel({ onlineOrderId, canAct, onClose, onNotice }: P
         )}
         {dialog === 'ship' || dialog === 'redeliver' ? (
           <ShipOrderDialog order={order} redeliver={dialog === 'redeliver'} onClose={() => setDialog(null)} onDone={done} />
+        ) : dialog === 'confirmTransfer' ? (
+          <ConfirmTransferDialog order={order} onClose={() => setDialog(null)} onDone={done} />
         ) : dialog ? (
           <OrderReasonDialog order={order} onClose={() => setDialog(null)} onDone={done} />
         ) : null}

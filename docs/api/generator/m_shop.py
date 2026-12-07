@@ -41,7 +41,7 @@ m.param("OnlineOrderId", "onlineOrderId", "path", "int64")
 m.schema("OnlineOrderStatus", None,
          enum=["PENDING_PAYMENT", "PAID", "PROCESSING", "SHIPPED", "DELIVERY_FAILED", "DELIVERED", "COMPLETED", "CANCELLED"],
          desc="03 #14 (08 §B)")
-m.schema("OnlinePaymentMethod", None, enum=["ONLINE", "COD"], desc="Phương thức thanh toán đơn online (ADR-0174)")
+m.schema("OnlinePaymentMethod", None, enum=["ONLINE", "VIETQR", "COD"], desc="Phương thức thanh toán đơn online (ADR-0174, ADR-0175)")
 m.schema("CartItem", {
     "productId": "int64", "name": "string", "unit": "string", "unitPrice": "money|Giá hiện tại, chỉ để xem (BR-BH-07)",
     "quantity": "int", "imageUrl": "url?", "available": "bool|false nếu hết hàng toàn chuỗi",
@@ -137,6 +137,11 @@ m.op("get", "/online-orders", "listOnlineOrders", "Danh sách đơn online của
 m.op("get", "/online-orders/{onlineOrderId}", "getOnlineOrder", "Chi tiết đơn online (nhân viên)", "Online order fulfillment",
      "UC65", "BR-BH-11", "A05, A06", "A06 của chi nhánh xử lý; A05 chỉ xem", resp="OnlineOrder",
      path_params=["OnlineOrderId"], errors=(400, 401, 403, 404))
+m.op("post", "/online-orders/{onlineOrderId}/confirm-transfer", "confirmOnlineOrderTransfer", "Xác nhận đã nhận chuyển khoản VietQR",
+     "Online order fulfillment", "UC65", "BR-TG-06", "A06", LT, "PENDING_PAYMENT → PAID", resp="OnlineOrder",
+     path_params=["OnlineOrderId"], errors=(400, 401, 403, 404, 409),
+     err_desc={400: "Đơn không dùng phương thức `VIETQR`", 409: TRANS},
+     notes="Dự phòng cho webhook SePay (ADR-0175): lễ tân xác nhận đã nhận chuyển khoản VietQR để chuyển đơn sang `PAID` và xuất kho.")
 m.op("post", "/online-orders/{onlineOrderId}/start-processing", "startProcessingOnlineOrder", "Bắt đầu xử lý", "Online order fulfillment",
      "UC65", "BR-BH-11", "A06", LT, "PAID → PROCESSING (Đơn hàng online#5)", resp="OnlineOrder",
      path_params=["OnlineOrderId"], errors=(400, 401, 403, 404, 409), err_desc={409: TRANS})

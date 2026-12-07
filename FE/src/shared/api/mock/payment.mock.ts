@@ -54,6 +54,18 @@ const transactionView = (t: TxnRow): PaymentTransaction => ({
   expiresAt: t.expiresAt,
   paidAt: t.paidAt,
   failureReason: t.failureReason,
+  ...(t.gateway === 'VIETQR'
+    ? {
+        vietQr: {
+          qrImageUrl: `https://img.vietqr.io/image/970422-0123456789-compact2.png?amount=${t.amount}&addInfo=${t.code}`,
+          bankBin: '970422',
+          bankName: 'MB Bank',
+          accountNo: '0123456789',
+          accountName: 'PET CARE',
+          transferContent: t.code,
+        },
+      }
+    : {}),
 });
 const reconView = (r: ReconRow): ReconciliationSummary => ({
   reconciliationId: r.reconciliationId,
@@ -91,11 +103,25 @@ const payOnlineOrder: MockHandler = (req) => {
   const now = Date.now();
   if (Date.parse(order.paymentDueAt) < now) return ruleFail('BR-TG-06', 'Đơn hàng đã quá hạn thanh toán, vui lòng đặt lại');
   const pending = s.txns.find((t) => t.onlineOrderId === id && t.status === 'PENDING');
-  if (pending) return fail('INVALID_STATE_TRANSITION', `Đơn hàng đang có giao dịch chờ thanh toán ${pending.code}`, 409);
+  if (pending) {
+    if (order.paymentMethod === 'VIETQR' && pending.gateway === 'VIETQR' && Date.parse(pending.expiresAt) > now) {
+      const existingSession: PaymentSession = {
+        transactionId: pending.transactionId,
+        code: pending.code,
+        amount: pending.amount,
+        redirectUrl: `/payment/vietqr?transactionId=${pending.transactionId}`,
+        expiresAt: pending.expiresAt,
+      };
+      return ok(existingSession, 201, 'Đã tạo giao dịch thanh toán');
+    }
+    return fail('INVALID_STATE_TRANSITION', `Đơn hàng đang có giao dịch chờ thanh toán ${pending.code}`, 409);
+  }
+  const isVietQr = order.paymentMethod === 'VIETQR';
   const txn: TxnRow = {
     transactionId: nextId(s, 'txn'),
     code: docCode(s, 'TT', now),
     onlineOrderId: id,
+    gateway: isVietQr ? 'VIETQR' : 'VNPAY',
     amount: totalOf(order),
     status: 'PENDING',
     gatewayTxnId: null,
@@ -110,7 +136,9 @@ const payOnlineOrder: MockHandler = (req) => {
     transactionId: txn.transactionId,
     code: txn.code,
     amount: txn.amount,
-    redirectUrl: `/payment/mock-gateway?code=${txn.code}&amount=${txn.amount}`,
+    redirectUrl: isVietQr
+      ? `/payment/vietqr?transactionId=${txn.transactionId}`
+      : `/payment/mock-gateway?code=${txn.code}&amount=${txn.amount}`,
     expiresAt: txn.expiresAt,
   };
   return ok(session, 201, 'Đã tạo giao dịch, chuyển khách sang cổng thanh toán');

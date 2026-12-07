@@ -37,6 +37,7 @@ import com.petcare.module.identity.api.ConfigKey;
 import com.petcare.module.identity.api.SystemConfigApi;
 import com.petcare.module.inventory.api.StockApi;
 import com.petcare.module.inventory.api.StockApi.OrderRef;
+import com.petcare.module.payment.api.PaymentTransactionApi;
 import com.petcare.module.sales.api.OnlineSalesOrderApi;
 import com.petcare.module.sales.api.OnlineSalesOrderApi.OnlineOrderLineInput;
 import com.petcare.module.shop.api.OnlineOrderStatus;
@@ -81,6 +82,7 @@ class OnlineOrderFulfillmentServiceTest {
     private final BranchScope scope = mock(BranchScope.class);
     private final SecurityPrincipal principal = mock(SecurityPrincipal.class);
     private final StockApi stock = mock(StockApi.class);
+    private final PaymentTransactionApi payments = mock(PaymentTransactionApi.class);
     private final AuditRecorder audit = mock(AuditRecorder.class);
     private final BusinessMetrics metrics = mock(BusinessMetrics.class);
     private OnlineOrderFulfillmentService service;
@@ -100,7 +102,7 @@ class OnlineOrderFulfillmentServiceTest {
         when(config.getInt(ConfigKey.SHOP_MAX_REDELIVERY)).thenReturn(2);
         service = new OnlineOrderFulfillmentService(onlineOrders, sales, branches, catalog, config, notices,
                 new OnlineOrderTransitionHandler(), new OnlineOrderMapperImpl(), scope,
-                Clock.fixed(NOW, ZoneOffset.UTC), stock, audit, metrics);
+                Clock.fixed(NOW, ZoneOffset.UTC), stock, payments, audit, metrics);
     }
 
     private OnlineOrder order(OnlineOrderStatus status) {
@@ -479,5 +481,59 @@ class OnlineOrderFulfillmentServiceTest {
 
         verify(sales, never()).markPaid(any(), any());
         verifyNoInteractions(audit, metrics);
+    }
+
+    // ================================================================ VietQR thủ công
+
+    private OnlineOrder vietQrOrder(OnlineOrderStatus status) {
+        OnlineOrder order = OnlineOrder.placeVietQr("DO-2611-00003", ORDER_ID, 9L, BRANCH, "An", "0901", "12 Lê Lợi",
+                30_000, NOW);
+        ReflectionTestUtils.setField(order, "id", ONLINE_ID);
+        ReflectionTestUtils.setField(order, "status", status);
+        when(onlineOrders.findById(ONLINE_ID)).thenReturn(Optional.of(order));
+        return order;
+    }
+
+    @Test
+    void confirmTransferVietQrMarksPaidConsumesStockNotifiesAuditsAndRecordsMetrics() {
+        OnlineOrder order = vietQrOrder(OnlineOrderStatus.PENDING_PAYMENT);
+        when(payments.confirmManualVietQr(ONLINE_ID, 230_000L, "MANUAL-77-" + ONLINE_ID, NOW_MICROS))
+                .thenReturn("TT261200001");
+
+        OnlineOrderResponse response = service.confirmTransfer(ONLINE_ID);
+
+        InOrder inOrder = inOrder(sales, payments, stock, onlineOrders, notices, audit, metrics);
+        inOrder.verify(sales).markPaid(ORDER_ID, NOW_MICROS);
+        inOrder.verify(payments).confirmManualVietQr(ONLINE_ID, 230_000L, "MANUAL-77-" + ONLINE_ID, NOW_MICROS);
+        inOrder.verify(stock).consumeReservation(new OrderRef(ONLINE_ID, ORDER_ID), 77L);
+        inOrder.verify(onlineOrders).saveAndFlush(order);
+        inOrder.verify(notices).paid(order, 230_000L);
+        inOrder.verify(audit).record(any(AuditEntry.class));
+        inOrder.verify(metrics).increment(BusinessMetrics.ORDER_PAID, "branch", Long.toString(BRANCH), "source",
+                "ONLINE");
+        inOrder.verify(metrics).add(BusinessMetrics.ORDER_PAID_AMOUNT, 230_000L, "branch", Long.toString(BRANCH),
+                "source", "ONLINE");
+        assertThat(order.getStatus()).isEqualTo(OnlineOrderStatus.PAID);
+        assertThat(order.getPaidAt()).isEqualTo(NOW_MICROS);
+        assertThat(response.status()).isEqualTo(OnlineOrderStatus.PAID);
+        assertThat(response.paymentMethod()).isEqualTo(OnlinePaymentMethod.VIETQR);
+    }
+
+    @Test
+    void confirmTransferRejectsNonVietQrOrderWith400() {
+        order(OnlineOrderStatus.PENDING_PAYMENT);
+
+        assertThatThrownBy(() -> service.confirmTransfer(ONLINE_ID))
+                .isInstanceOf(BusinessRuleViolationException.class);
+        verifyNoInteractions(payments, stock, notices, audit, metrics);
+    }
+
+    @Test
+    void confirmTransferRejectsNonPendingPaymentOrderWith409() {
+        vietQrOrder(OnlineOrderStatus.PAID);
+
+        assertThatThrownBy(() -> service.confirmTransfer(ONLINE_ID))
+                .isInstanceOf(InvalidStateTransitionException.class);
+        verifyNoInteractions(payments, stock, notices, audit, metrics);
     }
 }

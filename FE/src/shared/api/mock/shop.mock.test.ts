@@ -647,3 +647,23 @@ describe('thanh toán khi nhận hàng (COD)', () => {
     expect(done.status).toBe('COMPLETED');
   });
 });
+
+// ─── VietQR (ADR-0175) ───
+
+describe('thanh toán chuyển khoản VietQR (ADR-0175)', () => {
+  it('đặt đơn VIETQR ở PENDING_PAYMENT, pay trả /payment/vietqr, lễ tân xác nhận chuyển khoản thủ công sang PAID', async () => {
+    const placed = await data<OnlineOrder>('owner', 'post', '/api/me/online-orders', { branchId: 1, addressId: 1, paymentMethod: 'VIETQR' });
+    expect(placed).toMatchObject({ status: 'PENDING_PAYMENT', paymentMethod: 'VIETQR', paidAt: null });
+
+    const s1 = await data<{ transactionId: number; code: string; redirectUrl: string }>('owner', 'post', `/api/me/online-orders/${placed.onlineOrderId}/pay`);
+    const s2 = await data<{ transactionId: number; code: string; redirectUrl: string }>('owner', 'post', `/api/me/online-orders/${placed.onlineOrderId}/pay`);
+    expect(s1.redirectUrl).toBe(`/payment/vietqr?transactionId=${s1.transactionId}`);
+    expect(s2.transactionId).toBe(s1.transactionId);
+
+    const paid = await data<OnlineOrder>('desk', 'post', `/api/online-orders/${placed.onlineOrderId}/confirm-transfer`);
+    expect(paid.status).toBe('PAID');
+    expect(paid.paidAt).toBeTruthy();
+
+    expectError(await fails('desk', 'post', `/api/online-orders/${placed.onlineOrderId}/confirm-transfer`), 409, 'INVALID_STATE_TRANSITION');
+  });
+});

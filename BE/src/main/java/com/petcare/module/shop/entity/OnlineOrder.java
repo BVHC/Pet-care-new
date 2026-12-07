@@ -175,13 +175,27 @@ public class OnlineOrder extends TimestampedEntity {
     /** Đơn hàng online#1 (— → PENDING_PAYMENT): đơn mới trả trước, đang giữ hàng, chờ thanh toán trước {@code paymentDueAt}. */
     public static OnlineOrder place(String code, Long orderId, Long customerId, Long branchId, String receiverName,
             String receiverPhone, String shipAddress, long shippingFee, Instant paymentDueAt) {
+        return placePrepaid(code, orderId, customerId, branchId, OnlinePaymentMethod.ONLINE, receiverName,
+                receiverPhone, shipAddress, shippingFee, paymentDueAt);
+    }
+
+    /** Đơn hàng online#1 bản VietQR (— → PENDING_PAYMENT): đang giữ hàng, chờ chuyển khoản trước {@code paymentDueAt}. */
+    public static OnlineOrder placeVietQr(String code, Long orderId, Long customerId, Long branchId,
+            String receiverName, String receiverPhone, String shipAddress, long shippingFee, Instant paymentDueAt) {
+        return placePrepaid(code, orderId, customerId, branchId, OnlinePaymentMethod.VIETQR, receiverName,
+                receiverPhone, shipAddress, shippingFee, paymentDueAt);
+    }
+
+    private static OnlineOrder placePrepaid(String code, Long orderId, Long customerId, Long branchId,
+            OnlinePaymentMethod paymentMethod, String receiverName, String receiverPhone, String shipAddress,
+            long shippingFee, Instant paymentDueAt) {
         OnlineOrder order = new OnlineOrder();
         order.code = code;
         order.orderId = orderId;
         order.customerId = customerId;
         order.branchId = branchId;
         order.status = OnlineOrderStatus.PENDING_PAYMENT;
-        order.paymentMethod = OnlinePaymentMethod.ONLINE;
+        order.paymentMethod = paymentMethod;
         order.receiverName = receiverName;
         order.receiverPhone = receiverPhone;
         order.shipAddress = shipAddress;

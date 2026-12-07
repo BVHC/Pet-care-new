@@ -17,5 +17,22 @@ public record PaymentTransactionResponse(
         @Schema(description = "Hết hạn giao dịch", example = "2026-11-28T03:15:00Z") Instant expiresAt,
         @Schema(description = "Thời điểm thanh toán thành công", example = "2026-11-28T03:05:12Z", nullable = true)
         Instant paidAt,
-        @Schema(description = "Lý do thất bại", example = "AMOUNT_MISMATCH", nullable = true) String failureReason) {
+        @Schema(description = "Lý do thất bại", example = "AMOUNT_MISMATCH", nullable = true) String failureReason,
+        @Schema(description = "Thông tin chuyển khoản VietQR (chỉ có với giao dịch VIETQR)", nullable = true)
+        VietQrInfo vietQr) {
+
+    public PaymentTransactionResponse(long transactionId, long onlineOrderId, PaymentTransactionStatus status,
+            long amount, Instant expiresAt, Instant paidAt, String failureReason) {
+        this(transactionId, onlineOrderId, status, amount, expiresAt, paidAt, failureReason, null);
+    }
+
+    @Schema(name = "VietQrInfo")
+    public record VietQrInfo(
+            @Schema(description = "URL ảnh QR VietQR QuickLink") String qrImageUrl,
+            @Schema(description = "Mã BIN ngân hàng nhận", example = "970422") String bankBin,
+            @Schema(description = "Tên ngân hàng", example = "MB Bank") String bankName,
+            @Schema(description = "Số tài khoản nhận") String accountNo,
+            @Schema(description = "Tên chủ tài khoản nhận") String accountName,
+            @Schema(description = "Nội dung chuyển khoản bắt buộc", example = "TT261200001") String transferContent) {
+    }
 }

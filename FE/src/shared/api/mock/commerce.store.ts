@@ -122,6 +122,7 @@ export interface TxnRow {
   transactionId: number;
   code: string;
   onlineOrderId: number;
+  gateway?: 'VNPAY' | 'VIETQR';
   amount: number;
   status: PaymentTransactionStatus;
   gatewayTxnId: string | null;
@@ -512,7 +513,7 @@ function cancelPendingTxns(s: State, onlineOrderId: number) {
 /** Hủy đơn (Đơn hàng online#3, #4 hoặc COD đang PROCESSING): nhả giữ hàng, hủy giao dịch PENDING. #10, #13 của ONLINE vẫn bị chặn (ADR-0156). `by` null = hệ thống. */
 export function cancelOrder(s: State, order: OnlineOrderRow, args: { reason: string; by: number | null; at: number }) {
   const cancellable =
-    (order.paymentMethod === 'ONLINE' && order.status === 'PENDING_PAYMENT') ||
+    (order.paymentMethod !== 'COD' && order.status === 'PENDING_PAYMENT') ||
     (order.paymentMethod === 'COD' && order.status === 'PROCESSING');
   if (!cancellable) throw new Error(`Đơn ${order.code} đã thanh toán, không hủy được (ADR-0156)`);
   for (const h of s.holds) if (h.onlineOrderId === order.onlineOrderId && h.status === 'HELD') h.status = 'RELEASED';

@@ -70,6 +70,21 @@ public class OnlineOrderFulfillmentController {
         return ApiResponse.ok(orders.get(onlineOrderId));
     }
 
+    @Operation(operationId = "confirmOnlineOrderTransfer", tags = "Online order fulfillment",
+            summary = "Xác nhận đã nhận chuyển khoản VietQR",
+            description = "ADR-0175 · BR-TG-06. Actor: A06. Quyền: Lễ tân chi nhánh xử lý. Chuyển trạng thái: "
+                    + "PENDING_PAYMENT → PAID cho đơn VietQR khi lễ tân kiểm tra đã nhận chuyển khoản (dự phòng webhook).",
+            parameters = {@Parameter(name = ID, in = ParameterIn.PATH, example = "21")})
+    @ApiErrorDoc(status = 400, description = "Đơn không dùng phương thức `VIETQR`")
+    @ApiErrorDoc(status = 403)
+    @ApiErrorDoc(status = 404)
+    @ApiErrorDoc(status = 409, description = TRANSITION)
+    @PostMapping("/{onlineOrderId}/confirm-transfer")
+    @PreAuthorize(ACT)
+    public ApiResponse<OnlineOrderResponse> confirmOnlineOrderTransfer(@PathVariable Long onlineOrderId) {
+        return ApiResponse.ok(orders.confirmTransfer(onlineOrderId), "Đã xác nhận thanh toán chuyển khoản VietQR");
+    }
+
     @Operation(operationId = "startProcessingOnlineOrder", tags = "Online order fulfillment", summary = "Bắt đầu xử lý",
             description = "UC65 · BR-BH-11. Actor: A06. Quyền: Lễ tân chi nhánh xử lý. Chuyển trạng thái: PAID → PROCESSING (Đơn hàng online#5).",
             parameters = {@Parameter(name = ID, in = ParameterIn.PATH, example = "21")})

@@ -134,7 +134,11 @@ function Actions({ order }: { order: OnlineOrder }) {
             {order.status === 'PENDING_PAYMENT' && (
               <button type="button" onClick={onPay} disabled={paying} className={BTN_PRIMARY}>
                 <CreditCard size={16} aria-hidden />
-                {paying ? 'Đang chuyển sang cổng…' : 'Thanh toán'}
+                {paying
+                  ? 'Đang chuyển sang cổng…'
+                  : order.paymentMethod === 'VIETQR'
+                    ? 'Mở mã QR chuyển khoản'
+                    : 'Thanh toán'}
               </button>
             )}
             {order.status === 'DELIVERED' && (
@@ -187,6 +191,9 @@ export function OrderConfirmationPage() {
                 <OrderStatusBadge status={order.data.status} />
                 {order.data.paymentMethod === 'COD' && (
                   <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[12px] font-bold text-amber-900">COD</span>
+                )}
+                {order.data.paymentMethod === 'VIETQR' && (
+                  <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[12px] font-bold text-sky-900">VietQR</span>
                 )}
               </p>
               <Actions order={order.data} />

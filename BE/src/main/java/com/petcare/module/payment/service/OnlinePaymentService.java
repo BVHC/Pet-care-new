@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,11 +18,15 @@ import com.petcare.module.payment.api.PaymentGatewayClient.PaymentSession;
 import com.petcare.module.payment.api.PaymentGatewayClient.SessionRequest;
 import com.petcare.module.payment.dto.PaymentSessionResponse;
 import com.petcare.module.payment.dto.PaymentTransactionResponse;
+import com.petcare.module.payment.dto.PaymentTransactionResponse.VietQrInfo;
 import com.petcare.module.payment.gateway.PaymentProperties;
+import com.petcare.module.payment.gateway.VietQrProperties;
 import com.petcare.module.payment.repository.PaymentTransactionDao;
+import com.petcare.module.payment.repository.PaymentTransactionDao.TransactionRow;
 import com.petcare.module.shop.api.OnlineOrderApi;
 import com.petcare.module.shop.api.OnlineOrderApi.PaymentTarget;
 import com.petcare.module.shop.api.OnlineOrderStatus;
+import com.petcare.module.shop.api.OnlinePaymentMethod;
 import com.petcare.platform.config.TimeConfig;
 import com.petcare.platform.exception.BusinessRuleViolationException;
 import com.petcare.platform.exception.InvalidStateTransitionException;
@@ -45,11 +50,13 @@ public class OnlinePaymentService {
 
     static final String DOC_TYPE = "PAYMENT_TXN";
     static final String PREFIX = "TT";
+    static final String GATEWAY_VIETQR = "VIETQR";
 
     private final OnlineOrderApi onlineOrders;
     private final PaymentTransactionDao transactions;
     private final PaymentGatewayClient gateway;
     private final PaymentProperties props;
+    private final VietQrProperties vietQrProps;
     private final DocumentCodeGenerator codes;
     private final SystemConfigApi config;
     private final CustomerQueryApi customers;
@@ -57,12 +64,14 @@ public class OnlinePaymentService {
     private final Clock clock;
 
     public OnlinePaymentService(OnlineOrderApi onlineOrders, PaymentTransactionDao transactions,
-            PaymentGatewayClient gateway, PaymentProperties props, DocumentCodeGenerator codes, SystemConfigApi config,
-            CustomerQueryApi customers, BranchScope scope, Clock clock) {
+            PaymentGatewayClient gateway, PaymentProperties props, VietQrProperties vietQrProps,
+            DocumentCodeGenerator codes, SystemConfigApi config, CustomerQueryApi customers, BranchScope scope,
+            Clock clock) {
         this.onlineOrders = onlineOrders;
         this.transactions = transactions;
         this.gateway = gateway;
         this.props = props;
+        this.vietQrProps = vietQrProps;
         this.codes = codes;
         this.config = config;
         this.customers = customers;
@@ -84,6 +93,9 @@ public class OnlinePaymentService {
             throw new InvalidStateTransitionException("đơn hàng online (thanh toán)", order.status().name(),
                     OnlineOrderStatus.PAID.name());
         }
+        if (order.paymentMethod() == OnlinePaymentMethod.VIETQR) {
+            return startVietQr(order);
+        }
         if (transactions.existsPending(order.onlineOrderId())) {
             throw new InvalidStateTransitionException("đơn hàng online (đang có giao dịch chờ thanh toán)",
                     order.status().name(), OnlineOrderStatus.PAID.name());
@@ -103,13 +115,48 @@ public class OnlinePaymentService {
         return new PaymentSessionResponse(id, code, order.amount(), session.redirectUrl(), expiresAt);
     }
 
+    private PaymentSessionResponse startVietQr(PaymentTarget order) {
+        if (!vietQrProps.isConfigured()) {
+            throw new BusinessRuleViolationException("BR-TG-11",
+                    "Chưa cấu hình tài khoản ngân hàng VietQR (VIETQR_BANK_BIN, VIETQR_ACCOUNT_NO)");
+        }
+        Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+        Optional<TransactionRow> pending = transactions.findPendingByOnlineOrderId(order.onlineOrderId());
+        if (pending.isPresent()) {
+            TransactionRow p = pending.get();
+            if (GATEWAY_VIETQR.equals(p.gateway()) && now.isBefore(p.expiresAt())) {
+                return new PaymentSessionResponse(p.id(), p.code(), p.amount(),
+                        "/payment/vietqr?transactionId=" + p.id(), p.expiresAt());
+            }
+            throw new InvalidStateTransitionException("đơn hàng online (đang có giao dịch chờ thanh toán)",
+                    order.status().name(), OnlineOrderStatus.PAID.name());
+        }
+        if (!now.isBefore(order.paymentDueAt())) {
+            throw new BusinessRuleViolationException("BR-TG-06",
+                    "Đơn hàng " + order.code() + " đã quá hạn thanh toán");
+        }
+        String code = codes.next(DOC_TYPE, PREFIX, LocalDate.ofInstant(now, TimeConfig.BUSINESS_ZONE)).replace("-", "");
+        Instant expiresAt = now.plus(Duration.ofMinutes(config.getInt(ConfigKey.PAYMENT_TXN_TTL_MINUTES)));
+        long id = transactions.insertPending(code, order.onlineOrderId(), GATEWAY_VIETQR, order.amount(), expiresAt,
+                now);
+        String redirectUrl = "/payment/vietqr?transactionId=" + id;
+        transactions.setRedirectUrl(id, redirectUrl);
+        return new PaymentSessionResponse(id, code, order.amount(), redirectUrl, expiresAt);
+    }
+
     /** payment-v1 #2 {@code getMyPaymentTransaction}: chỉ đọc. */
     @Transactional(readOnly = true)
     public PaymentTransactionResponse getMine(Long transactionId) {
         Long customerId = ownCustomerId();
-        return transactions.findForCustomer(transactionId, customerId)
-                .map(PaymentTransactionDao.TransactionRow::toResponse)
+        TransactionRow row = transactions.findForCustomer(transactionId, customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("giao dịch thanh toán", transactionId));
+        VietQrInfo vietQr = GATEWAY_VIETQR.equals(row.gateway()) && vietQrProps.isConfigured()
+                ? new VietQrInfo(vietQrProps.buildQrImageUrl(row.amount(), row.code()), vietQrProps.bankBin().strip(),
+                        vietQrProps.effectiveBankName(), vietQrProps.accountNo().strip(),
+                        vietQrProps.accountName() == null ? "" : vietQrProps.accountName().strip(), row.code())
+                : null;
+        return new PaymentTransactionResponse(row.id(), row.onlineOrderId(), row.status(), row.amount(), row.expiresAt(),
+                row.paidAt(), row.failureReason(), vietQr);
     }
 
     /** BR-KH-01: tài khoản khách luôn có hồ sơ; không có là dữ liệu hỏng (500), như shop. */

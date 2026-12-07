@@ -2,13 +2,19 @@ package com.petcare.module.payment.controller;
 
 import java.util.Map;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.petcare.module.payment.dto.SepayWebhookAck;
 import com.petcare.module.payment.dto.VnpayIpnAck;
 import com.petcare.module.payment.service.PaymentCallbackFacade;
+import com.petcare.module.payment.service.SepayWebhookService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -25,9 +31,27 @@ import io.swagger.v3.oas.annotations.Parameter;
 public class PaymentGatewayCallbackController {
 
     private final PaymentCallbackFacade callbacks;
+    private final SepayWebhookService sepay;
 
-    public PaymentGatewayCallbackController(PaymentCallbackFacade callbacks) {
+    public PaymentGatewayCallbackController(PaymentCallbackFacade callbacks, SepayWebhookService sepay) {
         this.callbacks = callbacks;
+        this.sepay = sepay;
+    }
+
+    @Operation(operationId = "receiveSepayWebhook", tags = "Gateway callback",
+            summary = "Nhận webhook biến động số dư SePay (VietQR)",
+            description = "ADR-0175 · BR-TG-07, 08. Actor: S02. Quyền: Public, kiểm `X-Sepay-Signature` (HMAC-SHA256) "
+                    + "hoặc `Authorization: Apikey`. Tách mã giao dịch `TT...` từ nội dung chuyển khoản vào và chuyển trạng thái `PENDING → SUCCEEDED`.")
+    @PostMapping("/sepay-webhook")
+    public ResponseEntity<SepayWebhookAck> receiveSepayWebhook(
+            @Parameter(description = "Header xác thực dạng `Apikey <SEPAY_WEBHOOK_API_KEY>` (fallback)")
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @Parameter(description = "Chữ ký HMAC-SHA256 dạng `sha256=<hex>` của `{X-Sepay-Timestamp}.{rawBody}`")
+            @RequestHeader(value = "X-Sepay-Signature", required = false) String signature,
+            @Parameter(description = "Unix timestamp (giây) từ header `X-Sepay-Timestamp`")
+            @RequestHeader(value = "X-Sepay-Timestamp", required = false) String timestamp,
+            @RequestBody(required = false) String rawBody) {
+        return sepay.receive(authorization, signature, timestamp, rawBody);
     }
 
     @Operation(operationId = "receivePaymentGatewayCallback", tags = "Gateway callback",

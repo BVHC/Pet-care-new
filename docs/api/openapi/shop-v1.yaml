@@ -532,6 +532,50 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  "/online-orders/{onlineOrderId}/confirm-transfer":
+    post:
+      tags: ["Online order fulfillment"]
+      summary: "Xác nhận đã nhận chuyển khoản VietQR"
+      description: "UC65 · BR-TG-06. Actor: A06. Quyền: Lễ tân chi nhánh xử lý. Chuyển trạng thái: PENDING_PAYMENT → PAID. Dự phòng cho webhook SePay (ADR-0175): lễ tân xác nhận đã nhận chuyển khoản VietQR để chuyển đơn sang `PAID` và xuất kho."
+      operationId: confirmOnlineOrderTransfer
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OnlineOrderId"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/OnlineOrder"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "Đơn không dùng phương thức `VIETQR`"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`INVALID_STATE_TRANSITION` trạng thái đơn không cho phép (03 #14)"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
   "/online-orders/{onlineOrderId}/start-processing":
     post:
       tags: ["Online order fulfillment"]
@@ -843,8 +887,8 @@ components:
       description: "03 #14 (08 §B)"
     OnlinePaymentMethod:
       type: string
-      enum: [ONLINE, COD]
-      description: "Phương thức thanh toán đơn online (ADR-0174)"
+      enum: [ONLINE, VIETQR, COD]
+      description: "Phương thức thanh toán đơn online (ADR-0174, ADR-0175)"
     CartItem:
       type: object
       required: [productId, name, unit, unitPrice, quantity, available]

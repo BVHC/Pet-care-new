@@ -208,13 +208,17 @@ public class OnlineOrderService {
         List<OnlineOrderLineInput> inputs = lines.stream()
                 .map(l -> new OnlineOrderLineInput(l.productId(), l.name(), l.quantity(), l.unitPrice())).toList();
         Long orderId = sales.createPendingOrder(orderCode, branchId, customerId, accountId, inputs);
-        Instant dueAt = method == OnlinePaymentMethod.ONLINE
+        boolean prepaid = method != OnlinePaymentMethod.COD;
+        Instant dueAt = prepaid
                 ? now.plus(config.getInt(ConfigKey.SHOP_PAYMENT_WINDOW_HOURS), ChronoUnit.HOURS) : now;
-        OnlineOrder toSave = method == OnlinePaymentMethod.COD
-                ? OnlineOrder.placeCod(onlineCode, orderId, customerId, branchId,
-                        address.receiverName(), address.receiverPhone(), shipAddress, fee.fee(), now)
-                : OnlineOrder.place(onlineCode, orderId, customerId, branchId,
-                        address.receiverName(), address.receiverPhone(), shipAddress, fee.fee(), dueAt);
+        OnlineOrder toSave = switch (method) {
+            case COD -> OnlineOrder.placeCod(onlineCode, orderId, customerId, branchId,
+                    address.receiverName(), address.receiverPhone(), shipAddress, fee.fee(), now);
+            case VIETQR -> OnlineOrder.placeVietQr(onlineCode, orderId, customerId, branchId,
+                    address.receiverName(), address.receiverPhone(), shipAddress, fee.fee(), dueAt);
+            case ONLINE -> OnlineOrder.place(onlineCode, orderId, customerId, branchId,
+                    address.receiverName(), address.receiverPhone(), shipAddress, fee.fee(), dueAt);
+        };
         OnlineOrder saved = onlineOrders.saveAndFlush(toSave);
         List<Shortage> missing = stock.reserve(branchId, new OrderRef(saved.getId(), orderId),
                 lines.stream().map(l -> new SaleLine(l.productId(), l.quantity())).toList());
@@ -224,8 +228,8 @@ public class OnlineOrderService {
         }
         // 7. dọn đúng các dòng giỏ đã đặt (dòng ẩn không bán được ở lại giỏ)
         cartItems.deleteByCartIdAndProductIdIn(cartId, productIdsOf(lines));
-        // 8. outbox (mẫu ONLINE_ORDER_PLACED yêu cầu "thanh toán trước ...", chỉ gửi cho đơn ONLINE)
-        if (method == OnlinePaymentMethod.ONLINE) {
+        // 8. outbox (mẫu ONLINE_ORDER_PLACED yêu cầu "thanh toán trước ...", chỉ gửi cho đơn trả trước)
+        if (prepaid) {
             notifyPlaced(customerId, accountId, onlineCode, subtotal + fee.fee(), dueAt);
         }
         return toResponse(saved, branch, lines, subtotal);

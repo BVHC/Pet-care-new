@@ -38,9 +38,23 @@ m.schema("PaymentSession", {
     "transactionId": "int64", "code": "string|Mã tham chiếu gửi cổng", "amount": "money|Tiền hàng + phí vận chuyển (BR-TG-06)",
     "redirectUrl": "url|Địa chỉ chuyển khách sang cổng", "expiresAt": "datetime|Bây giờ + 15 phút [CFG] (BR-TG-09)",
 })
+m.schema("VietQrInfo", {
+    "qrImageUrl": "url|URL ảnh QR VietQR QuickLink", "bankBin": "string|Mã BIN ngân hàng nhận",
+    "bankName": "string|Tên ngân hàng nhận", "accountNo": "string|Số tài khoản nhận",
+    "accountName": "string|Tên chủ tài khoản nhận", "transferContent": "string|Nội dung chuyển khoản bắt buộc (TT...)",
+})
 m.schema("PaymentTransaction", {
     "transactionId": "int64", "onlineOrderId": "int64", "status": "ref:PaymentTransactionStatus", "amount": "money",
     "expiresAt": "datetime", "paidAt": "datetime?", "failureReason": "string?",
+    "vietQr": "ref:VietQrInfo?|Thông tin chuyển khoản VietQR (chỉ có với giao dịch VIETQR)",
+})
+m.schema("SepayWebhookPayload", {
+    "id": "int64?", "gateway": "string?", "transactionDate": "string?", "accountNumber": "string?",
+    "code": "string?", "content": "string?", "transferType": "string?", "transferAmount": "int64?",
+    "referenceCode": "string?", "description": "string?",
+})
+m.schema("SepayWebhookAck", {
+    "success": "bool", "message": "string",
 })
 m.schema("VnpayIpnAck", {
     "RspCode": "string|00 đã ghi nhận · 01 không thấy giao dịch · 02 đã xử lý trước đó · 04 sai số tiền · 97 sai chữ ký · 99 lỗi khác (VNPay gọi lại)",
@@ -69,3 +83,8 @@ m.op("get", "/public/payment-gateway/callback", "receivePaymentGatewayCallback",
             "vnp_SecureHash!=string|HMAC-SHA512 trên mọi tham số `vnp_*` còn lại"],
      errors=(), idem="Có",
      notes="IPN của VNPay: luôn HTTP 200 với `{RspCode, Message}` (không bọc envelope, không có lỗi 4xx). Idempotent theo mã tham chiếu: gọi lại sau khi đã ghi trả `02` và không đổi gì. Số tiền lệch → `FAILED`, `04` (BR-TG-08). Lỗi giữa chừng → rollback, `99`, VNPay gọi lại.")
+m.op("post", "/public/payment-gateway/sepay-webhook", "receiveSepayWebhook", "Nhận webhook biến động số dư SePay (VietQR)",
+     "Gateway callback", "UC63", "BR-TG-07, 08", "S02", "Public, kiểm header `Authorization: Apikey`",
+     "PENDING → SUCCEEDED / FAILED (Giao dịch#2, #3)", body="SepayWebhookPayload", body_optional=True,
+     resp="SepayWebhookAck", public=True, bare=True, errors=(), idem="Có",
+     notes="SePay gọi POST kèm `Authorization: Apikey <SEPAY_WEBHOOK_API_KEY>`. Tách mã `TT...` từ `code` / `content` / `description`, kiểm tra `transferType = in` và số tiền khớp rồi áp dụng cùng `PaymentOutcomeApplier`.")

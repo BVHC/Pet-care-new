@@ -24,6 +24,7 @@ import com.petcare.module.identity.api.ConfigKey;
 import com.petcare.module.identity.api.SystemConfigApi;
 import com.petcare.module.inventory.api.StockApi;
 import com.petcare.module.inventory.api.StockApi.OrderRef;
+import com.petcare.module.payment.api.PaymentTransactionApi;
 import com.petcare.module.sales.api.OnlineSalesOrderApi;
 import com.petcare.module.sales.api.OnlineSalesOrderApi.OnlineOrderLineInput;
 import com.petcare.module.shop.api.OnlineOrderStatus;
@@ -76,13 +77,14 @@ public class OnlineOrderFulfillmentService {
     private final BranchScope scope;
     private final Clock clock;
     private final StockApi stock;
+    private final PaymentTransactionApi payments;
     private final AuditRecorder audit;
     private final BusinessMetrics metrics;
 
     public OnlineOrderFulfillmentService(OnlineOrderRepository onlineOrders, OnlineSalesOrderApi sales,
             BranchQueryApi branches, CatalogQueryApi catalog, SystemConfigApi config, OnlineOrderNotices notices,
             OnlineOrderTransitionHandler fsm, OnlineOrderMapper mapper, BranchScope scope, Clock clock,
-            StockApi stock, AuditRecorder audit, BusinessMetrics metrics) {
+            StockApi stock, PaymentTransactionApi payments, AuditRecorder audit, BusinessMetrics metrics) {
         this.onlineOrders = onlineOrders;
         this.sales = sales;
         this.branches = branches;
@@ -94,6 +96,7 @@ public class OnlineOrderFulfillmentService {
         this.scope = scope;
         this.clock = clock;
         this.stock = stock;
+        this.payments = payments;
         this.audit = audit;
         this.metrics = metrics;
     }
@@ -130,6 +133,38 @@ public class OnlineOrderFulfillmentService {
     }
 
     // ================================================================ chuyển trạng thái
+
+    /** Dự phòng lễ tân xác nhận đã nhận chuyển khoản VietQR (ADR-0175): {@code PENDING_PAYMENT} → {@code PAID}. */
+    @Transactional
+    public OnlineOrderResponse confirmTransfer(Long onlineOrderId) {
+        OnlineOrder order = lockOwnBranch(onlineOrderId);
+        if (order.getPaymentMethod() != OnlinePaymentMethod.VIETQR) {
+            throw new BusinessRuleViolationException("BR-TG-06", "Chỉ xác nhận chuyển khoản thủ công cho đơn VietQR");
+        }
+        requireStatus(order, OnlineOrderStatus.PENDING_PAYMENT, OnlineOrderStatus.PAID);
+        Instant now = now();
+        long amount = subtotalOf(sales.findLines(List.of(order.getOrderId()))
+                .getOrDefault(order.getOrderId(), List.of())) + order.getShippingFee();
+        Long actorId = scope.current().accountId();
+
+        // Thứ tự khóa ADR-0145: online_orders (đã khóa) → orders → payment_transactions → stock_reservations
+        sales.markPaid(order.getOrderId(), now);
+        String txnCode = payments.confirmManualVietQr(order.getId(), amount, "MANUAL-" + actorId + "-" + order.getId(),
+                now);
+        stock.consumeReservation(new OrderRef(order.getId(), order.getOrderId()), actorId);
+        order.markPaid(now);
+        onlineOrders.saveAndFlush(order);
+
+        notices.paid(order, amount);
+        audit.record(AuditEntry.of("ONLINE_ORDER_VIETQR_CONFIRMED").entity("online_orders", order.getId())
+                .before(Map.of("status", OnlineOrderStatus.PENDING_PAYMENT.name()))
+                .after(Map.of("status", OnlineOrderStatus.PAID.name(), "orderId", order.getOrderId(),
+                        "paymentMethod", "VIETQR", "transactionCode", txnCode, "amount", amount)));
+        String[] tags = {"branch", order.getBranchId().toString(), "source", "ONLINE"};
+        metrics.increment(BusinessMetrics.ORDER_PAID, tags);
+        metrics.add(BusinessMetrics.ORDER_PAID_AMOUNT, amount, tags);
+        return toResponse(order);
+    }
 
     /** Đơn hàng online#5: {@code PAID} → {@code PROCESSING}. */
     @Transactional

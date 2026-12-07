@@ -32,13 +32,16 @@ import com.petcare.module.payment.api.PaymentGatewayClient.PaymentSession;
 import com.petcare.module.payment.api.PaymentGatewayClient.SessionRequest;
 import com.petcare.module.payment.dto.PaymentSessionResponse;
 import com.petcare.module.payment.dto.PaymentTransactionResponse;
+import com.petcare.module.payment.dto.PaymentTransactionResponse.VietQrInfo;
 import com.petcare.module.payment.dto.PaymentTransactionStatus;
 import com.petcare.module.payment.gateway.PaymentProperties;
+import com.petcare.module.payment.gateway.VietQrProperties;
 import com.petcare.module.payment.repository.PaymentTransactionDao;
 import com.petcare.module.payment.repository.PaymentTransactionDao.TransactionRow;
 import com.petcare.module.shop.api.OnlineOrderApi;
 import com.petcare.module.shop.api.OnlineOrderApi.PaymentTarget;
 import com.petcare.module.shop.api.OnlineOrderStatus;
+import com.petcare.module.shop.api.OnlinePaymentMethod;
 import com.petcare.platform.exception.BusinessRuleViolationException;
 import com.petcare.platform.exception.InvalidStateTransitionException;
 import com.petcare.platform.exception.ResourceNotFoundException;
@@ -67,6 +70,7 @@ class OnlinePaymentServiceTest {
     private final CustomerQueryApi customers = mock(CustomerQueryApi.class);
     private final BranchScope scope = mock(BranchScope.class);
     private final SecurityPrincipal principal = mock(SecurityPrincipal.class);
+    private VietQrProperties vietQrProps;
     private OnlinePaymentService service;
 
     @BeforeEach
@@ -79,14 +83,19 @@ class OnlinePaymentServiceTest {
         when(codes.next(any(), any(), any())).thenReturn("TT-2612-00007");
         when(transactions.insertPending(anyString(), anyLong(), anyString(), anyLong(), any(), any())).thenReturn(41L);
         when(gateway.createSession(any())).thenReturn(new PaymentSession("https://sandbox.vnpayment.vn/pay?x=1"));
+        vietQrProps = new VietQrProperties("970422", "MB Bank", "0123456789", "PET CARE", "compact2", "secret-key");
         service = new OnlinePaymentService(onlineOrders, transactions, gateway,
                 new PaymentProperties("VNPAY", "TESTCODE", "secret", null, "http://localhost/return", null),
-                codes, config, customers, scope, Clock.fixed(NOW, ZoneOffset.UTC));
+                vietQrProps, codes, config, customers, scope, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private void target(OnlineOrderStatus status, Instant dueAt) {
+        target(status, dueAt, OnlinePaymentMethod.ONLINE);
+    }
+
+    private void target(OnlineOrderStatus status, Instant dueAt, OnlinePaymentMethod method) {
         when(onlineOrders.lockForPayment(ONLINE_ID)).thenReturn(new PaymentTarget(ONLINE_ID, "DO-2611-00001", 500L,
-                CUSTOMER, 3L, status, 180_000, dueAt));
+                CUSTOMER, 3L, status, 180_000, dueAt, method));
     }
 
     // ================================================================ #1 thành công
@@ -192,5 +201,63 @@ class OnlinePaymentServiceTest {
         when(transactions.findForCustomer(41L, CUSTOMER)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getMine(41L)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    // ================================================================ VietQR
+
+    @Test
+    void startPaymentVietQrCreatesPendingAndReturnsInternalQrRoute() {
+        target(OnlineOrderStatus.PENDING_PAYMENT, NOW.plusSeconds(3600), OnlinePaymentMethod.VIETQR);
+        when(transactions.findPendingByOnlineOrderId(ONLINE_ID)).thenReturn(Optional.empty());
+
+        PaymentSessionResponse session = service.startPayment(ONLINE_ID, null);
+
+        verifyNoInteractions(gateway);
+        verify(transactions).insertPending("TT261200007", ONLINE_ID, "VIETQR", 180_000,
+                NOW_MICROS.plusSeconds(15 * 60), NOW_MICROS);
+        verify(transactions).setRedirectUrl(41L, "/payment/vietqr?transactionId=41");
+        assertThat(session.redirectUrl()).isEqualTo("/payment/vietqr?transactionId=41");
+    }
+
+    @Test
+    void startPaymentVietQrResumesExistingUnexpiredPendingSession() {
+        target(OnlineOrderStatus.PENDING_PAYMENT, NOW.plusSeconds(3600), OnlinePaymentMethod.VIETQR);
+        TransactionRow pending = new TransactionRow(41L, "TT261200007", ONLINE_ID, "VIETQR", 180_000,
+                PaymentTransactionStatus.PENDING, null, NOW_MICROS.plusSeconds(300), null, null, NOW_MICROS);
+        when(transactions.findPendingByOnlineOrderId(ONLINE_ID)).thenReturn(Optional.of(pending));
+
+        PaymentSessionResponse session = service.startPayment(ONLINE_ID, null);
+
+        verifyNoInteractions(codes, gateway);
+        verify(transactions, never()).insertPending(any(), anyLong(), any(), anyLong(), any(), any());
+        assertThat(session.transactionId()).isEqualTo(41L);
+        assertThat(session.redirectUrl()).isEqualTo("/payment/vietqr?transactionId=41");
+    }
+
+    @Test
+    void startPaymentVietQrThrowsBrTg11WhenNotConfigured() {
+        service = new OnlinePaymentService(onlineOrders, transactions, gateway,
+                new PaymentProperties("VNPAY", "TESTCODE", "secret", null, "http://localhost/return", null),
+                new VietQrProperties("", "", "", "", "", ""), codes, config, customers, scope,
+                Clock.fixed(NOW, ZoneOffset.UTC));
+        target(OnlineOrderStatus.PENDING_PAYMENT, NOW.plusSeconds(3600), OnlinePaymentMethod.VIETQR);
+
+        assertThatThrownBy(() -> service.startPayment(ONLINE_ID, null))
+                .isInstanceOfSatisfying(BusinessRuleViolationException.class,
+                        e -> assertThat(e.getRuleId()).isEqualTo("BR-TG-11"));
+        verifyNoInteractions(codes, transactions, gateway);
+    }
+
+    @Test
+    void getMineAttachesVietQrInfoForVietQrTransaction() {
+        TransactionRow row = new TransactionRow(41L, "TT261200007", ONLINE_ID, "VIETQR", 180_000,
+                PaymentTransactionStatus.PENDING, null, NOW_MICROS.plusSeconds(900), null, null, NOW_MICROS);
+        when(transactions.findForCustomer(41L, CUSTOMER)).thenReturn(Optional.of(row));
+
+        PaymentTransactionResponse response = service.getMine(41L);
+
+        assertThat(response.vietQr()).isEqualTo(new VietQrInfo(
+                "https://img.vietqr.io/image/970422-0123456789-compact2.png?amount=180000&addInfo=TT261200007&accountName=PET%20CARE",
+                "970422", "MB Bank", "0123456789", "PET CARE", "TT261200007"));
     }
 }

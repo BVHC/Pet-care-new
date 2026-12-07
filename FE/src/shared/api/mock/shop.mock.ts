@@ -65,7 +65,9 @@ import {
   consumeHolds,
   firstShortage,
   isActiveBranch,
+  iso,
   loadFresh,
+  markPaid,
   placeOrder,
   save,
   shippingQuote,
@@ -281,7 +283,7 @@ const placeOnlineOrder: MockHandler = (req) => {
     !b ||
     (has(b.branchId) && !Number.isInteger(b.branchId)) ||
     (has(b.addressId) && !Number.isInteger(b.addressId)) ||
-    (has(b.paymentMethod) && b.paymentMethod !== 'ONLINE' && b.paymentMethod !== 'COD')
+    (has(b.paymentMethod) && b.paymentMethod !== 'ONLINE' && b.paymentMethod !== 'VIETQR' && b.paymentMethod !== 'COD')
   ) {
     return malformed();
   }
@@ -355,7 +357,7 @@ const cancelMyOrder: MockHandler = (req) => {
   return asCustomer(req, (s, customerId) => {
     const o = mineOr404(s, req, customerId);
     if (isReply(o)) return o;
-    const canCancel = (o.paymentMethod === 'ONLINE' && CUSTOMER_CANCELLABLE.includes(o.status)) || (o.paymentMethod === 'COD' && o.status === 'PROCESSING');
+    const canCancel = (o.paymentMethod !== 'COD' && CUSTOMER_CANCELLABLE.includes(o.status)) || (o.paymentMethod === 'COD' && o.status === 'PROCESSING');
     if (!canCancel) return stateError('đơn hàng online', o.status, 'CANCELLED');
     cancelOrder(s, o, { reason: (b.reason as string).trim(), by: me(req).id, at: Date.now() });
     save(s);
@@ -456,6 +458,28 @@ const parseFailReason = (b: Body) => {
 const guardShip = (_o: OnlineOrderRow, b: Body) =>
   !isText(b.carrier) ? ruleFail('BR-BH-11', 'Thiếu đơn vị vận chuyển') : !isText(b.trackingCode) ? ruleFail('BR-BH-11', 'Thiếu mã vận đơn') : null;
 
+const confirmTransfer: MockHandler = (req) => {
+  const badId = pathIds(req, ['onlineOrderId']);
+  if (badId) return badId;
+  if (!hasRole(req, RECEPTION)) return denied();
+  const s = loadFresh();
+  const o = ofMyBranch(s, req);
+  if (isReply(o)) return o;
+  if (o.paymentMethod !== 'VIETQR') return ruleFail('BR-TG-06', 'Chỉ xác nhận chuyển khoản thủ công cho đơn VietQR');
+  if (o.status !== 'PENDING_PAYMENT') return stateError('đơn hàng online', o.status, 'PAID');
+  const paidAt = iso(Date.now());
+  markPaid(s, o, paidAt);
+  for (const t of s.txns) {
+    if (t.onlineOrderId === o.onlineOrderId && t.status === 'PENDING') {
+      t.status = 'SUCCEEDED';
+      t.paidAt = paidAt;
+      t.gatewayTxnId = `MANUAL-${me(req).id}-${o.onlineOrderId}`;
+    }
+  }
+  save(s);
+  return ok(orderView(o), 200, 'Đã xác nhận thanh toán chuyển khoản VietQR');
+};
+
 const startProcessing = transition({
   from: ['PAID'],
   to: 'PROCESSING',
@@ -532,6 +556,7 @@ export const shopRoutes: Record<string, MockHandler> = {
   'POST /api/me/online-orders/:onlineOrderId/confirm-received': confirmReceived, // 11
   'GET /api/online-orders': listOrders, // 12
   'GET /api/online-orders/:onlineOrderId': getOrder, // 13
+  'POST /api/online-orders/:onlineOrderId/confirm-transfer': confirmTransfer,
   'POST /api/online-orders/:onlineOrderId/start-processing': startProcessing, // 14
   'POST /api/online-orders/:onlineOrderId/ship': shipOrder, // 15
   'POST /api/online-orders/:onlineOrderId/mark-delivered': markDelivered, // 16

@@ -18,7 +18,13 @@ public interface OnlineOrderApi {
      * (BR-BH-03) + phí vận chuyển của đơn (BR-TG-06).
      */
     record PaymentTarget(Long onlineOrderId, String code, Long orderId, Long customerId, Long branchId,
-            OnlineOrderStatus status, long amount, Instant paymentDueAt) {}
+            OnlineOrderStatus status, long amount, Instant paymentDueAt, OnlinePaymentMethod paymentMethod) {
+        public PaymentTarget(Long onlineOrderId, String code, Long orderId, Long customerId, Long branchId,
+                OnlineOrderStatus status, long amount, Instant paymentDueAt) {
+            this(onlineOrderId, code, orderId, customerId, branchId, status, amount, paymentDueAt,
+                    OnlinePaymentMethod.ONLINE);
+        }
+    }
 
     /**
      * Chủ đơn ({@code customer_id}) đọc <b>không khóa</b>, để payment trả 404 cho đơn không có / của khách khác trước

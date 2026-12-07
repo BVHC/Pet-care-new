@@ -17,6 +17,7 @@ import { AccountPage } from '../pages/customer/AccountPage';
 import { OrderHistoryPage } from '../pages/customer/OrderHistoryPage';
 import { NotificationsPage } from '../pages/customer/NotificationsPage';
 import { PaymentPage } from '../pages/customer/PaymentPage';
+import { VietQrPaymentPage } from '../pages/customer/VietQrPaymentPage';
 import { PaymentGatewayMockPage } from '../pages/customer/PaymentGatewayMockPage';
 import { SecurityPage } from '../pages/customer/SecurityPage';
 import { SettingsPage } from '../pages/customer/SettingsPage';
@@ -183,6 +184,7 @@ export function App() {
             <Route path="/order/:id" element={<OrderConfirmationPage />} />
             <Route path="/orders" element={<OrderHistoryPage />} />
             <Route path="/payment" element={<PaymentPage />} />
+            <Route path="/payment/vietqr" element={<VietQrPaymentPage />} />
             <Route path="/payment/mock-gateway" element={<PaymentGatewayMockPage />} />
           </Route>
 

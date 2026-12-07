@@ -129,7 +129,7 @@ public class MyOnlineOrderService {
     public OnlineOrderResponse cancel(Long onlineOrderId, String reason) {
         Long accountId = scope.current().accountId();
         OnlineOrder order = lockOwn(onlineOrderId);
-        boolean cancellable = (order.getPaymentMethod() == OnlinePaymentMethod.ONLINE
+        boolean cancellable = (order.getPaymentMethod() != OnlinePaymentMethod.COD
                 && order.getStatus() == OnlineOrderStatus.PENDING_PAYMENT)
                 || (order.getPaymentMethod() == OnlinePaymentMethod.COD
                 && order.getStatus() == OnlineOrderStatus.PROCESSING);
