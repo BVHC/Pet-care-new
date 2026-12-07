@@ -97,15 +97,16 @@
 Trường có `?` là không bắt buộc / có thể null. Kiểu `email`, `date`, `datetime`… theo mục 3 của `00-method.md`.
 
 - **`OnlineOrderStatus`** — enum: `PENDING_PAYMENT`, `PAID`, `PROCESSING`, `SHIPPED`, `DELIVERY_FAILED`, `DELIVERED`, `COMPLETED`, `CANCELLED`. 03 #14 (08 §B)
+- **`OnlinePaymentMethod`** — enum: `ONLINE`, `COD`. Phương thức thanh toán đơn online (ADR-0174)
 - **`CartItem`** — {`productId`: int64, `name`: string, `unit`: string, `unitPrice`: int64, `quantity`: int32, `imageUrl?`: string, `available`: boolean}
 - **`Cart`** — {`items`: [CartItem], `subtotal`: int64}
 - **`SetCartItemRequest`** — {`quantity`: int32}
 - **`FulfillmentBranch`** — {`branchId`: int64, `name`: string, `address`: string}
 - **`OnlineOrderQuote`** — {`branchId`: int64, `addressId`: int64, `subtotal`: int64, `shippingFee`: int64, `freeShippingApplied`: boolean, `total`: int64}
-- **`PlaceOnlineOrderRequest`** — {`branchId`: int64, `addressId`: int64}
+- **`PlaceOnlineOrderRequest`** — {`branchId`: int64, `addressId`: int64, `paymentMethod?`: OnlinePaymentMethod}
 - **`OnlineOrderLine`** — {`productId`: int64, `name`: string, `unit`: string, `unitPrice`: int64, `quantity`: int32, `lineTotal`: int64}
-- **`OnlineOrderSummary`** — {`onlineOrderId`: int64, `salesOrderId`: int64, `code`: string, `status`: OnlineOrderStatus, `branchName`: string, `itemCount`: int32, `total`: int64, `createdAt`: date-time}
-- **`OnlineOrder`** — {`onlineOrderId`: int64, `salesOrderId`: int64, `code`: string, `status`: OnlineOrderStatus, `branchId`: int64, `branchName`: string, `receiverName`: string, `receiverPhone`: string, `shipAddress`: string, `lines`: [OnlineOrderLine], `subtotal`: int64, `shippingFee`: int64, `total`: int64, `carrier?`: string, `trackingCode?`: string, `redeliveryCount`: int32, `paymentDueAt`: date-time, `paidAt?`: date-time, `shippedAt?`: date-time, `deliveredAt?`: date-time, `completedAt?`: date-time, `cancelledAt?`: date-time, `cancelReason?`: string, `createdAt`: date-time}
+- **`OnlineOrderSummary`** — {`onlineOrderId`: int64, `salesOrderId`: int64, `code`: string, `status`: OnlineOrderStatus, `paymentMethod`: OnlinePaymentMethod, `branchName`: string, `itemCount`: int32, `total`: int64, `createdAt`: date-time}
+- **`OnlineOrder`** — {`onlineOrderId`: int64, `salesOrderId`: int64, `code`: string, `status`: OnlineOrderStatus, `paymentMethod`: OnlinePaymentMethod, `branchId`: int64, `branchName`: string, `receiverName`: string, `receiverPhone`: string, `shipAddress`: string, `lines`: [OnlineOrderLine], `subtotal`: int64, `shippingFee`: int64, `total`: int64, `carrier?`: string, `trackingCode?`: string, `redeliveryCount`: int32, `paymentDueAt`: date-time, `paidAt?`: date-time, `shippedAt?`: date-time, `deliveredAt?`: date-time, `completedAt?`: date-time, `cancelledAt?`: date-time, `cancelReason?`: string, `createdAt`: date-time}
 - **`ReasonRequest`** — {`reason`: string}
 - **`ShipRequest`** — {`carrier`: string, `trackingCode`: string}
 

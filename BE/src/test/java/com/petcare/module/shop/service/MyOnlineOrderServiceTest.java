@@ -36,6 +36,7 @@ import com.petcare.module.sales.api.OnlineSalesOrderApi;
 import com.petcare.module.sales.api.OnlineSalesOrderApi.OnlineCancelType;
 import com.petcare.module.sales.api.OnlineSalesOrderApi.OnlineOrderLineInput;
 import com.petcare.module.shop.api.OnlineOrderStatus;
+import com.petcare.module.shop.api.OnlinePaymentMethod;
 import com.petcare.module.shop.dto.OnlineOrderResponse;
 import com.petcare.module.shop.entity.OnlineOrder;
 import com.petcare.module.shop.fsm.OnlineOrderTransitionHandler;
@@ -225,5 +226,38 @@ class MyOnlineOrderServiceTest {
         });
         assertThat(response.subtotal()).isEqualTo(200_000);
         assertThat(response.branchName()).isEqualTo("Chi nhánh 1");
+    }
+
+    // ================================================================ COD
+
+    private OnlineOrder codOrder(OnlineOrderStatus status) {
+        OnlineOrder order = OnlineOrder.placeCod("DO-2611-00002", ORDER_ID, CUSTOMER, BRANCH, "An", "0901", "12 Lê Lợi",
+                30_000, NOW);
+        ReflectionTestUtils.setField(order, "id", ONLINE_ID);
+        ReflectionTestUtils.setField(order, "status", status);
+        when(onlineOrders.findById(ONLINE_ID)).thenReturn(Optional.of(order));
+        when(onlineOrders.saveAndFlush(any(OnlineOrder.class))).thenAnswer(call -> call.getArgument(0));
+        return order;
+    }
+
+    @Test
+    void cancelCodInProcessingSucceedsAndReleasesStock() {
+        OnlineOrder order = codOrder(OnlineOrderStatus.PROCESSING);
+
+        OnlineOrderResponse response = service.cancel(ONLINE_ID, "Đổi ý COD");
+
+        verify(sales).cancel(ORDER_ID, OnlineCancelType.CUSTOMER, ACCOUNT, "Đổi ý COD");
+        verify(stock).release(new OrderRef(ONLINE_ID, ORDER_ID));
+        assertThat(order.getStatus()).isEqualTo(OnlineOrderStatus.CANCELLED);
+        assertThat(response.paymentMethod()).isEqualTo(OnlinePaymentMethod.COD);
+    }
+
+    @Test
+    void cancelCodInShippedReturns409AndWritesNothing() {
+        codOrder(OnlineOrderStatus.SHIPPED);
+
+        assertThatThrownBy(() -> service.cancel(ONLINE_ID, "Đổi ý"))
+                .isInstanceOf(InvalidStateTransitionException.class);
+        verifyNoInteractions(sales, stock);
     }
 }

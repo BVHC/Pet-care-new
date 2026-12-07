@@ -75,6 +75,7 @@ describe('OrderHistoryPage (UC64)', () => {
           salesOrderId: 7100,
           code: `DH-TRANG-${(query?.page ?? 0) + 1}`,
           status: 'COMPLETED',
+          paymentMethod: 'ONLINE',
           branchName: 'PetCare Cầu Giấy',
           itemCount: 1,
           total: 100_000,

@@ -142,10 +142,25 @@ class Tier3Be2SchemaIT {
                 onlineRow("CANCELLED", "cancelled_at", NOW, "cancel_reason", "Quá hạn thanh toán"),
                 // hủy sau giao thất bại (#10): đã thanh toán và đã bàn giao
                 onlineRow("CANCELLED", "paid_at", NOW, "shipped_at", NOW, "carrier", "GHN", "tracking_code", "T5",
-                        "cancelled_at", NOW, "cancel_reason", "Giao thất bại 3 lần", "cancelled_by", staff)}) {
+                        "cancelled_at", NOW, "cancel_reason", "Giao thất bại 3 lần", "cancelled_by", staff),
+                // COD (V73): tạo ở PROCESSING với paid_at NULL; DELIVERED/COMPLETED có paid_at; CANCELLED paid_at NULL
+                onlineRow("PROCESSING", "payment_method", "COD"),
+                onlineRow("SHIPPED", "payment_method", "COD", "shipped_at", NOW, "carrier", "GHN", "tracking_code", "C1"),
+                onlineRow("DELIVERY_FAILED", "payment_method", "COD", "shipped_at", NOW, "carrier", "GHN", "tracking_code", "C2"),
+                onlineRow("DELIVERED", "payment_method", "COD", "paid_at", NOW, "shipped_at", NOW, "carrier", "GHN",
+                        "tracking_code", "C3", "delivered_at", NOW),
+                onlineRow("COMPLETED", "payment_method", "COD", "paid_at", NOW, "shipped_at", NOW, "carrier", "GHN",
+                        "tracking_code", "C4", "delivered_at", NOW, "completed_at", NOW),
+                onlineRow("CANCELLED", "payment_method", "COD", "cancelled_at", NOW, "cancel_reason", "Hủy COD")}) {
             assertThatCode(() -> insertRow("online_orders", row)).as(row.toString()).doesNotThrowAnyException();
         }
 
+        assertRowViolates("ck_online_orders_payment_method", onlineRow("PROCESSING", "payment_method", "FOO"));
+        assertRowViolates("ck_online_orders_paid_at", onlineRow("PENDING_PAYMENT", "payment_method", "COD"));
+        assertRowViolates("ck_online_orders_paid_at", onlineRow("PAID", "payment_method", "COD", "paid_at", NOW));
+        assertRowViolates("ck_online_orders_paid_at", onlineRow("PROCESSING", "payment_method", "COD", "paid_at", NOW));
+        assertRowViolates("ck_online_orders_paid_at", onlineRow("DELIVERED", "payment_method", "COD",
+                "shipped_at", NOW, "carrier", "GHN", "tracking_code", "CX", "delivered_at", NOW));
         assertRowViolates("ck_online_orders_paid_at", onlineRow("PAID"));
         assertRowViolates("ck_online_orders_paid_at", onlineRow("PENDING_PAYMENT", "paid_at", NOW));
         assertRowViolates("ck_online_orders_shipped_at", onlineRow("SHIPPED", "paid_at", NOW, "carrier", "GHN", "tracking_code", "X"));

@@ -46,6 +46,8 @@ import com.petcare.module.identity.api.SystemConfigApi;
 import com.petcare.module.inventory.api.StockApi;
 import com.petcare.module.inventory.api.StockQueryApi;
 import com.petcare.module.sales.api.OnlineSalesOrderApi;
+import com.petcare.module.shop.api.OnlineOrderStatus;
+import com.petcare.module.shop.api.OnlinePaymentMethod;
 import com.petcare.module.shop.dto.OnlineOrderQuoteResponse;
 import com.petcare.module.shop.dto.OnlineOrderResponse;
 import com.petcare.module.shop.dto.PlaceOnlineOrderRequest;
@@ -327,5 +329,20 @@ class OnlineOrderServiceTest {
 
         stored.clear();
         assertThat(service.listFulfillmentBranches()).isEmpty();
+    }
+
+    @Test
+    void placeCodCreatesProcessingOrderWithoutPaymentNotificationAndHoldsStock() {
+        goods(10, 40_000, 2);
+        when(stock.lockAvailableQuantity(eq(BRANCH), anyCollection())).thenReturn(Map.of(10L, 5));
+
+        OnlineOrderResponse response = service.place(new PlaceOnlineOrderRequest(BRANCH, ADDRESS, OnlinePaymentMethod.COD));
+
+        verify(stock).reserve(eq(BRANCH), eq(new StockApi.OrderRef(ONLINE_ID, ORDER_ID)), anyList());
+        verify(cartItems).deleteByCartIdAndProductIdIn(eq(CART), eq(List.of(10L)));
+        verify(notifications, never()).enqueue(any());
+        assertThat(response.status()).isEqualTo(OnlineOrderStatus.PROCESSING);
+        assertThat(response.paymentMethod()).isEqualTo(OnlinePaymentMethod.COD);
+        assertThat(response.paidAt()).isNull();
     }
 }

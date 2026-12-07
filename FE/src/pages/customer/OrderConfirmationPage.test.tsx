@@ -200,4 +200,17 @@ describe('OrderConfirmationPage (UC64): chi tiết đơn', () => {
     await user.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(within(await statusLine()).getByText('Chờ thanh toán')).toBeInTheDocument();
   });
+
+  it('đơn COD đang chuẩn bị hàng: hiện huy hiệu COD, nút Hủy đơn và hủy được', async () => {
+    const cod = await shopApi.placeOrder({ branchId: 1, addressId: 1, paymentMethod: 'COD' });
+    const { user } = renderOrder(String(cod.onlineOrderId));
+    expect(within(await statusLine()).getByText('Đang chuẩn bị hàng')).toBeInTheDocument();
+    expect(within(await statusLine()).getByText('COD')).toBeInTheDocument();
+    expect(actions()).toHaveTextContent('vẫn có thể hủy đơn trước khi bàn giao');
+    await user.click(screen.getByRole('button', { name: 'Hủy đơn' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Lý do hủy'), 'Đổi ý COD');
+    await user.click(within(dialog).getByRole('button', { name: 'Xác nhận hủy' }));
+    await waitFor(async () => expect(within(await statusLine()).getByText('Đã hủy')).toBeInTheDocument());
+  });
 });

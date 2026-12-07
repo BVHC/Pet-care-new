@@ -33,7 +33,7 @@ public class OnlineOrderTransitionHandler extends StateMachineBase<OnlineOrderSt
         return Map.of(
                 PENDING_PAYMENT, Set.of(PAID, CANCELLED),            // #2; #3, #4
                 PAID, Set.of(PROCESSING),                            // #5
-                PROCESSING, Set.of(SHIPPED),                         // #6
+                PROCESSING, Set.of(SHIPPED, CANCELLED),              // #6; COD cancel (ADR-0174)
                 SHIPPED, Set.of(DELIVERED, DELIVERY_FAILED),         // #7; #8
                 DELIVERY_FAILED, Set.of(SHIPPED),                    // #9
                 DELIVERED, Set.of(COMPLETED));                       // #11, #12
@@ -41,7 +41,7 @@ public class OnlineOrderTransitionHandler extends StateMachineBase<OnlineOrderSt
 
     @Override
     public Set<OnlineOrderStatus> initialStates() {
-        return Set.of(PENDING_PAYMENT);                              // #1
+        return Set.of(PENDING_PAYMENT, PROCESSING);                  // #1 (ONLINE, COD)
     }
 
     @Override

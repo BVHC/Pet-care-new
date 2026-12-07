@@ -35,20 +35,27 @@ import com.petcare.module.catalog.api.CatalogQueryApi;
 import com.petcare.module.catalog.api.CatalogQueryApi.ProductSaleDisplay;
 import com.petcare.module.identity.api.ConfigKey;
 import com.petcare.module.identity.api.SystemConfigApi;
+import com.petcare.module.inventory.api.StockApi;
+import com.petcare.module.inventory.api.StockApi.OrderRef;
 import com.petcare.module.sales.api.OnlineSalesOrderApi;
 import com.petcare.module.sales.api.OnlineSalesOrderApi.OnlineOrderLineInput;
 import com.petcare.module.shop.api.OnlineOrderStatus;
+import com.petcare.module.shop.api.OnlinePaymentMethod;
 import com.petcare.module.shop.dto.OnlineOrderResponse;
 import com.petcare.module.shop.dto.ShipRequest;
 import com.petcare.module.shop.entity.OnlineOrder;
 import com.petcare.module.shop.fsm.OnlineOrderTransitionHandler;
 import com.petcare.module.shop.mapper.OnlineOrderMapperImpl;
 import com.petcare.module.shop.repository.OnlineOrderRepository;
+import com.petcare.platform.audit.AuditEntry;
+import com.petcare.platform.audit.AuditRecorder;
 import com.petcare.platform.exception.AccessDeniedScopeException;
 import com.petcare.platform.exception.BusinessRuleViolationException;
 import com.petcare.platform.exception.InvalidStateTransitionException;
 import com.petcare.platform.exception.ResourceNotFoundException;
+import com.petcare.platform.metrics.BusinessMetrics;
 import com.petcare.platform.security.BranchScope;
+import com.petcare.platform.security.SecurityPrincipal;
 
 import org.springframework.data.domain.Page;
 
@@ -72,10 +79,16 @@ class OnlineOrderFulfillmentServiceTest {
     private final SystemConfigApi config = mock(SystemConfigApi.class);
     private final OnlineOrderNotices notices = mock(OnlineOrderNotices.class);
     private final BranchScope scope = mock(BranchScope.class);
+    private final SecurityPrincipal principal = mock(SecurityPrincipal.class);
+    private final StockApi stock = mock(StockApi.class);
+    private final AuditRecorder audit = mock(AuditRecorder.class);
+    private final BusinessMetrics metrics = mock(BusinessMetrics.class);
     private OnlineOrderFulfillmentService service;
 
     @BeforeEach
     void setUp() {
+        when(scope.current()).thenReturn(principal);
+        when(principal.accountId()).thenReturn(77L);
         when(onlineOrders.findBranchIdById(ONLINE_ID)).thenReturn(Optional.of(BRANCH));
         when(onlineOrders.lockById(ONLINE_ID)).thenReturn(Optional.of(ONLINE_ID));
         when(onlineOrders.saveAndFlush(any(OnlineOrder.class))).thenAnswer(call -> call.getArgument(0));
@@ -87,7 +100,7 @@ class OnlineOrderFulfillmentServiceTest {
         when(config.getInt(ConfigKey.SHOP_MAX_REDELIVERY)).thenReturn(2);
         service = new OnlineOrderFulfillmentService(onlineOrders, sales, branches, catalog, config, notices,
                 new OnlineOrderTransitionHandler(), new OnlineOrderMapperImpl(), scope,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC), stock, audit, metrics);
     }
 
     private OnlineOrder order(OnlineOrderStatus status) {
@@ -407,5 +420,64 @@ class OnlineOrderFulfillmentServiceTest {
         assertThat(statuses.getValue()).isEqualTo(EnumSet.of(OnlineOrderStatus.SHIPPED));
         assertThat(pageable.getValue().getPageNumber()).isZero();
         assertThat(pageable.getValue().getPageSize()).isEqualTo(1);
+    }
+
+    // ================================================================ COD
+
+    private OnlineOrder codOrder(OnlineOrderStatus status) {
+        OnlineOrder order = OnlineOrder.placeCod("DO-2611-00002", ORDER_ID, 9L, BRANCH, "An", "0901", "12 Lê Lợi",
+                30_000, NOW);
+        ReflectionTestUtils.setField(order, "id", ONLINE_ID);
+        ReflectionTestUtils.setField(order, "status", status);
+        when(onlineOrders.findById(ONLINE_ID)).thenReturn(Optional.of(order));
+        return order;
+    }
+
+    @Test
+    void shipCodConsumesReservationAndTransitionsToShipped() {
+        OnlineOrder order = codOrder(OnlineOrderStatus.PROCESSING);
+
+        OnlineOrderResponse response = service.ship(ONLINE_ID, ship());
+
+        verify(stock).consumeReservation(new OrderRef(ONLINE_ID, ORDER_ID), 77L);
+        assertThat(response.status()).isEqualTo(OnlineOrderStatus.SHIPPED);
+        assertThat(response.paymentMethod()).isEqualTo(OnlinePaymentMethod.COD);
+        assertThat(order.getPaidAt()).isNull();
+    }
+
+    @Test
+    void shipOnlineDoesNotConsumeReservationAgain() {
+        order(OnlineOrderStatus.PROCESSING);
+
+        service.ship(ONLINE_ID, ship());
+
+        verifyNoInteractions(stock);
+    }
+
+    @Test
+    void markDeliveredCodMarksSalesOrderPaidSetsPaidAtAndRecordsAuditAndMetrics() {
+        OnlineOrder order = codOrder(OnlineOrderStatus.SHIPPED);
+
+        OnlineOrderResponse response = service.markDelivered(ONLINE_ID);
+
+        verify(sales).markPaid(ORDER_ID, NOW_MICROS);
+        verify(audit).record(any(AuditEntry.class));
+        verify(metrics).increment(BusinessMetrics.ORDER_PAID, "branch", Long.toString(BRANCH), "source", "ONLINE");
+        verify(metrics).add(BusinessMetrics.ORDER_PAID_AMOUNT, 230_000L, "branch", Long.toString(BRANCH), "source",
+                "ONLINE");
+        assertThat(order.getStatus()).isEqualTo(OnlineOrderStatus.DELIVERED);
+        assertThat(order.getDeliveredAt()).isEqualTo(NOW_MICROS);
+        assertThat(order.getPaidAt()).isEqualTo(NOW_MICROS);
+        assertThat(response.paidAt()).isEqualTo(NOW_MICROS);
+    }
+
+    @Test
+    void markDeliveredOnlineDoesNotCallSalesMarkPaid() {
+        order(OnlineOrderStatus.SHIPPED);
+
+        service.markDelivered(ONLINE_ID);
+
+        verify(sales, never()).markPaid(any(), any());
+        verifyNoInteractions(audit, metrics);
     }
 }

@@ -841,6 +841,10 @@ components:
       type: string
       enum: [PENDING_PAYMENT, PAID, PROCESSING, SHIPPED, DELIVERY_FAILED, DELIVERED, COMPLETED, CANCELLED]
       description: "03 #14 (08 §B)"
+    OnlinePaymentMethod:
+      type: string
+      enum: [ONLINE, COD]
+      description: "Phương thức thanh toán đơn online (ADR-0174)"
     CartItem:
       type: object
       required: [productId, name, unit, unitPrice, quantity, available]
@@ -935,6 +939,9 @@ components:
         addressId:
           type: integer
           format: int64
+        paymentMethod:
+          $ref: "#/components/schemas/OnlinePaymentMethod"
+          description: "Phương thức thanh toán; mặc định ONLINE"
     OnlineOrderLine:
       type: object
       required: [productId, name, unit, unitPrice, quantity, lineTotal]
@@ -961,7 +968,7 @@ components:
           description: VND
     OnlineOrderSummary:
       type: object
-      required: [onlineOrderId, salesOrderId, code, status, branchName, itemCount, total, createdAt]
+      required: [onlineOrderId, salesOrderId, code, status, paymentMethod, branchName, itemCount, total, createdAt]
       properties:
         onlineOrderId:
           type: integer
@@ -974,6 +981,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/OnlineOrderStatus"
+        paymentMethod:
+          $ref: "#/components/schemas/OnlinePaymentMethod"
         branchName:
           type: string
         itemCount:
@@ -989,7 +998,7 @@ components:
           format: date-time
     OnlineOrder:
       type: object
-      required: [onlineOrderId, salesOrderId, code, status, branchId, branchName, receiverName, receiverPhone, shipAddress, lines, subtotal, shippingFee, total, redeliveryCount, paymentDueAt, createdAt]
+      required: [onlineOrderId, salesOrderId, code, status, paymentMethod, branchId, branchName, receiverName, receiverPhone, shipAddress, lines, subtotal, shippingFee, total, redeliveryCount, paymentDueAt, createdAt]
       properties:
         onlineOrderId:
           type: integer
@@ -1002,6 +1011,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/OnlineOrderStatus"
+        paymentMethod:
+          $ref: "#/components/schemas/OnlinePaymentMethod"
         branchId:
           type: integer
           format: int64

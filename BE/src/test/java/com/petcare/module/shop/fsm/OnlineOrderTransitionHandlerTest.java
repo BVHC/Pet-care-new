@@ -40,7 +40,7 @@ class OnlineOrderTransitionHandlerTest extends FsmTransitionTestBase<OnlineOrder
         return Map.of(
                 PENDING_PAYMENT, Set.of(PAID, CANCELLED),
                 PAID, Set.of(PROCESSING),
-                PROCESSING, Set.of(SHIPPED),
+                PROCESSING, Set.of(SHIPPED, CANCELLED),
                 SHIPPED, Set.of(DELIVERED, DELIVERY_FAILED),
                 DELIVERY_FAILED, Set.of(SHIPPED),
                 DELIVERED, Set.of(COMPLETED));
@@ -48,6 +48,6 @@ class OnlineOrderTransitionHandlerTest extends FsmTransitionTestBase<OnlineOrder
 
     @Override
     protected Set<OnlineOrderStatus> expectedInitialStates() {
-        return Set.of(PENDING_PAYMENT);
+        return Set.of(PENDING_PAYMENT, PROCESSING);
     }
 }

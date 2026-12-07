@@ -13,10 +13,12 @@ import { plainMessage, toApiError } from '@/shared/api/api-error'
 import { shopApi } from '@/shared/api/shop.api'
 import { CommonPageHero } from '@/shared/components/layout/CommonPageHero'
 import { useMyOnlineOrder, useShopMutation } from '@/shared/hooks/useShop'
-import type { OnlineOrder } from '@/shared/types/shop'
+import { ONLINE_PAYMENT_METHOD_LABELS, type OnlineOrder } from '@/shared/types/shop'
 
-// BE thật (ADR-0145 C1, ADR-0156): khách chỉ hủy được đơn chưa thanh toán; đơn đã thanh toán trả 409 (hoàn tiền đã bỏ).
-const CANCELLABLE = ['PENDING_PAYMENT']
+// BE thật (ADR-0145 C1, ADR-0156, ADR-0174): khách hủy được ONLINE ở PENDING_PAYMENT hoặc COD ở PROCESSING.
+function isCancellable(order: OnlineOrder): boolean {
+  return order.status === 'PENDING_PAYMENT' || (order.paymentMethod === 'COD' && order.status === 'PROCESSING')
+}
 
 function Lines({ order }: { order: OnlineOrder }) {
   return (
@@ -66,6 +68,7 @@ function Delivery({ order }: { order: OnlineOrder }) {
       </p>
       <p className="text-(--color-text-secondary)">{order.shipAddress}</p>
       <p className="text-(--color-text-secondary)">Chi nhánh xử lý: {order.branchName}</p>
+      <p className="text-(--color-text-secondary)">Phương thức thanh toán: {ONLINE_PAYMENT_METHOD_LABELS[order.paymentMethod]}</p>
       {order.carrier && (
         <p className="flex items-center gap-2">
           <Truck size={15} aria-hidden className="text-accent" />
@@ -83,10 +86,15 @@ function statusNote(order: OnlineOrder): string | null {
     case 'PENDING_PAYMENT':
       return `Đơn được giữ hàng đến ${formatDateTime(order.paymentDueAt)}, quá hạn sẽ tự hủy.`
     case 'PAID':
-    case 'PROCESSING':
       return 'Đơn đã thanh toán nên bạn chưa tự hủy được trên website. Cần hủy hoặc đổi đơn, vui lòng liên hệ chi nhánh xử lý.'
+    case 'PROCESSING':
+      return order.paymentMethod === 'COD'
+        ? 'Đơn thanh toán khi nhận hàng (COD) đang được chuẩn bị. Bạn vẫn có thể hủy đơn trước khi bàn giao vận chuyển.'
+        : 'Đơn đã thanh toán nên bạn chưa tự hủy được trên website. Cần hủy hoặc đổi đơn, vui lòng liên hệ chi nhánh xử lý.'
     case 'SHIPPED':
-      return 'Đơn đang trên đường giao. Từ lúc bàn giao vận chuyển, bạn không tự hủy được đơn.'
+      return order.paymentMethod === 'COD'
+        ? 'Đơn đang trên đường giao. Vui lòng chuẩn bị tiền mặt thanh toán khi nhận hàng.'
+        : 'Đơn đang trên đường giao. Từ lúc bàn giao vận chuyển, bạn không tự hủy được đơn.'
     case 'DELIVERY_FAILED':
       return `Giao hàng chưa thành công${order.redeliveryCount > 0 ? ` (đã giao lại ${order.redeliveryCount} lần)` : ''}. Chi nhánh xử lý sẽ liên hệ để giao lại.`
     case 'DELIVERED':
@@ -102,7 +110,7 @@ function Actions({ order }: { order: OnlineOrder }) {
   const { pay, isPending: paying, gatewayClosed } = usePayOrder()
   const confirm = useShopMutation(() => shopApi.confirmReceived(order.onlineOrderId))
   const note = statusNote(order)
-  const canCancel = CANCELLABLE.includes(order.status)
+  const canCancel = isCancellable(order)
 
   const onPay = () => {
     setError('')
@@ -177,6 +185,9 @@ export function OrderConfirmationPage() {
               <p className="flex items-center gap-3 text-[14px]">
                 <span className="text-(--color-text-secondary)">Trạng thái đơn</span>
                 <OrderStatusBadge status={order.data.status} />
+                {order.data.paymentMethod === 'COD' && (
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[12px] font-bold text-amber-900">COD</span>
+                )}
               </p>
               <Actions order={order.data} />
               <Lines order={order.data} />

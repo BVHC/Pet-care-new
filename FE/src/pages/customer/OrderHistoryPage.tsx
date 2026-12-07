@@ -25,7 +25,12 @@ function OrderCard({ order }: { order: OnlineOrderSummary }) {
             {formatDateTime(order.createdAt)}
           </span>
         </div>
-        <OrderStatusBadge status={order.status} />
+        <div className="flex items-center gap-2">
+          {order.paymentMethod === 'COD' && (
+            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11.5px] font-bold text-amber-900">COD</span>
+          )}
+          <OrderStatusBadge status={order.status} />
+        </div>
       </div>
       <p className={styles.body}>
         {order.itemCount} sản phẩm · xử lý tại {order.branchName}

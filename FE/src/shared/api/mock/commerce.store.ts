@@ -10,7 +10,7 @@
 //  ST12  đơn DELIVERED quá 7 ngày → COMPLETED.
 import type { Product } from '../../types/catalog';
 import type { PaymentTransactionStatus, ReconciliationItemKind, ReconciliationStatus } from '../../types/payment';
-import type { OnlineOrderLine, OnlineOrderStatus } from '../../types/shop';
+import type { OnlineOrderLine, OnlineOrderStatus, OnlinePaymentMethod } from '../../types/shop';
 import { vnDate } from '../../utils/vn-time';
 import { activeBranchSummaries, branchBooking } from './branch.mock';
 import { catalogProducts } from './catalog.mock';
@@ -88,6 +88,7 @@ export interface OnlineOrderRow {
   customerId: number;
   branchId: number;
   status: OnlineOrderStatus;
+  paymentMethod: OnlinePaymentMethod;
   receiverName: string;
   receiverPhone: string;
   shipAddress: string;
@@ -220,6 +221,7 @@ function seed(now = Date.now()): State {
       salesOrderId,
       code: docCode(s, 'DH', createdAt),
       branchId: 1,
+      paymentMethod: 'ONLINE',
       ...RECEIVERS[o.customerId],
       lines,
       subtotal,
@@ -347,9 +349,14 @@ export function load(): State {
     if (raw) {
       const stored = JSON.parse(raw) as Partial<State> | null;
       if (stored && typeof stored === 'object') {
-        if (TABLES.every((k) => stored[k] != null)) return stored as State;
+        if (TABLES.every((k) => stored[k] != null)) {
+          const full = stored as State;
+          for (const o of full.orders) o.paymentMethod ??= 'ONLINE';
+          return full;
+        }
         const base = seed();
         const merged = { ...base, ...Object.fromEntries(Object.entries(stored).filter(([, v]) => v !== undefined && v !== null)) } as State;
+        for (const o of merged.orders) o.paymentMethod ??= 'ONLINE';
         syncCounters(merged);
         save(merged);
         return merged;
@@ -425,9 +432,17 @@ export function firstShortage(s: State, branchId: number, entries: CartEntry[]) 
 
 export function placeOrder(
   s: State,
-  args: { customerId: number; accountId: number; branchId: number; address: { receiverName: string; receiverPhone: string; shipAddress: string }; entries: CartEntry[] },
+  args: {
+    customerId: number;
+    accountId: number;
+    branchId: number;
+    address: { receiverName: string; receiverPhone: string; shipAddress: string };
+    entries: CartEntry[];
+    paymentMethod?: OnlinePaymentMethod;
+  },
   now: number,
 ): OnlineOrderRow {
+  const paymentMethod = args.paymentMethod ?? 'ONLINE';
   const onlineOrderId = nextId(s, 'order');
   const salesOrderId = ONLINE_SALES_ORDER_BASE + onlineOrderId;
   const lines = args.entries.map(({ product, quantity }): OnlineOrderLine => ({
@@ -445,7 +460,8 @@ export function placeOrder(
     code: docCode(s, 'DH', now),
     customerId: args.customerId,
     branchId: args.branchId,
-    status: 'PENDING_PAYMENT',
+    status: paymentMethod === 'COD' ? 'PROCESSING' : 'PENDING_PAYMENT',
+    paymentMethod,
     ...args.address,
     lines,
     subtotal,
@@ -453,7 +469,7 @@ export function placeOrder(
     carrier: null,
     trackingCode: null,
     redeliveryCount: 0,
-    paymentDueAt: iso(now + CFG.paymentWindowHours * HOUR),
+    paymentDueAt: paymentMethod === 'COD' ? iso(now) : iso(now + CFG.paymentWindowHours * HOUR),
     paidAt: null,
     shippedAt: null,
     deliveredAt: null,
@@ -473,12 +489,17 @@ export function placeOrder(
 
 export const totalOf = (o: Pick<OnlineOrderRow, 'subtotal' | 'shippingFee'>) => o.subtotal + o.shippingFee;
 
-/** Đơn online `PAID`: chuyển phần giữ thành xuất kho FEFO, cùng transaction với PAID (BR-BH-09, Đơn hàng online#2, Order#12). */
-export function markPaid(s: State, order: OnlineOrderRow, paidAt: string) {
+/** Xuất kho FEFO từ phần giữ (`HELD` -> `CONSUMED`): dùng cho ONLINE lúc `PAID` và COD lúc `SHIPPED`. */
+export function consumeHolds(s: State, order: OnlineOrderRow) {
   const holds = s.holds.filter((h) => h.onlineOrderId === order.onlineOrderId && h.status === 'HELD');
   // Thiếu tồn thật (kho bị điều chỉnh xuống dưới phần giữ) thì issueFefo không xuất gì.
   issueFefo(order.branchId, holds.map((h) => ({ productId: h.productId, quantity: h.quantity })));
   for (const h of holds) h.status = 'CONSUMED';
+}
+
+/** Đơn online `PAID`: chuyển phần giữ thành xuất kho FEFO, cùng transaction với PAID (BR-BH-09, Đơn hàng online#2, Order#12). */
+export function markPaid(s: State, order: OnlineOrderRow, paidAt: string) {
+  consumeHolds(s, order);
   order.status = 'PAID';
   order.paidAt = paidAt;
 }
@@ -488,9 +509,12 @@ function cancelPendingTxns(s: State, onlineOrderId: number) {
   for (const t of s.txns) if (t.onlineOrderId === onlineOrderId && t.status === 'PENDING') t.status = 'CANCELLED';
 }
 
-/** Hủy đơn chưa thanh toán (Đơn hàng online#3, #4): nhả giữ hàng, hủy giao dịch PENDING. #10, #13 đã bỏ (ADR-0156). `by` null = hệ thống. */
+/** Hủy đơn (Đơn hàng online#3, #4 hoặc COD đang PROCESSING): nhả giữ hàng, hủy giao dịch PENDING. #10, #13 của ONLINE vẫn bị chặn (ADR-0156). `by` null = hệ thống. */
 export function cancelOrder(s: State, order: OnlineOrderRow, args: { reason: string; by: number | null; at: number }) {
-  if (order.status !== 'PENDING_PAYMENT') throw new Error(`Đơn ${order.code} đã thanh toán, không hủy được (ADR-0156)`);
+  const cancellable =
+    (order.paymentMethod === 'ONLINE' && order.status === 'PENDING_PAYMENT') ||
+    (order.paymentMethod === 'COD' && order.status === 'PROCESSING');
+  if (!cancellable) throw new Error(`Đơn ${order.code} đã thanh toán, không hủy được (ADR-0156)`);
   for (const h of s.holds) if (h.onlineOrderId === order.onlineOrderId && h.status === 'HELD') h.status = 'RELEASED';
   cancelPendingTxns(s, order.onlineOrderId);
   order.status = 'CANCELLED';

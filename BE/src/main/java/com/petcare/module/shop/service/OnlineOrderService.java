@@ -43,6 +43,7 @@ import com.petcare.module.inventory.api.StockApi.Shortage;
 import com.petcare.module.inventory.api.StockQueryApi;
 import com.petcare.module.sales.api.OnlineSalesOrderApi;
 import com.petcare.module.sales.api.OnlineSalesOrderApi.OnlineOrderLineInput;
+import com.petcare.module.shop.api.OnlinePaymentMethod;
 import com.petcare.module.shop.dto.FulfillmentBranchResponse;
 import com.petcare.module.shop.dto.OnlineOrderLineResponse;
 import com.petcare.module.shop.dto.OnlineOrderQuoteResponse;
@@ -195,10 +196,11 @@ public class OnlineOrderService {
         // 4. mọi lô của các sản phẩm tại chi nhánh trong một câu, rồi kiểm đủ hàng mọi dòng (không giữ một phần)
         requireStock(lines, stock.lockAvailableQuantity(branchId, productIdsOf(lines)));
         // 5. tiền, hạn thanh toán, mã chứng từ (document_counters sau khóa lô, trước mọi INSERT)
+        OnlinePaymentMethod method = request.paymentMethod() == null
+                ? OnlinePaymentMethod.ONLINE : request.paymentMethod();
         long subtotal = subtotalOf(lines);
         ShippingFeeQuote fee = shippingFees.quote(subtotal);
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
-        Instant dueAt = now.plus(config.getInt(ConfigKey.SHOP_PAYMENT_WINDOW_HOURS), ChronoUnit.HOURS);
         LocalDate today = LocalDate.now(clock);
         String orderCode = codes.next(OnlineSalesOrderApi.ORDER_DOC_TYPE, OnlineSalesOrderApi.ORDER_PREFIX, today);
         String onlineCode = codes.next(ONLINE_DOC_TYPE, ONLINE_PREFIX, today);
@@ -206,8 +208,14 @@ public class OnlineOrderService {
         List<OnlineOrderLineInput> inputs = lines.stream()
                 .map(l -> new OnlineOrderLineInput(l.productId(), l.name(), l.quantity(), l.unitPrice())).toList();
         Long orderId = sales.createPendingOrder(orderCode, branchId, customerId, accountId, inputs);
-        OnlineOrder saved = onlineOrders.saveAndFlush(OnlineOrder.place(onlineCode, orderId, customerId, branchId,
-                address.receiverName(), address.receiverPhone(), shipAddress, fee.fee(), dueAt));
+        Instant dueAt = method == OnlinePaymentMethod.ONLINE
+                ? now.plus(config.getInt(ConfigKey.SHOP_PAYMENT_WINDOW_HOURS), ChronoUnit.HOURS) : now;
+        OnlineOrder toSave = method == OnlinePaymentMethod.COD
+                ? OnlineOrder.placeCod(onlineCode, orderId, customerId, branchId,
+                        address.receiverName(), address.receiverPhone(), shipAddress, fee.fee(), now)
+                : OnlineOrder.place(onlineCode, orderId, customerId, branchId,
+                        address.receiverName(), address.receiverPhone(), shipAddress, fee.fee(), dueAt);
+        OnlineOrder saved = onlineOrders.saveAndFlush(toSave);
         List<Shortage> missing = stock.reserve(branchId, new OrderRef(saved.getId(), orderId),
                 lines.stream().map(l -> new SaleLine(l.productId(), l.quantity())).toList());
         if (!missing.isEmpty()) {
@@ -216,8 +224,10 @@ public class OnlineOrderService {
         }
         // 7. dọn đúng các dòng giỏ đã đặt (dòng ẩn không bán được ở lại giỏ)
         cartItems.deleteByCartIdAndProductIdIn(cartId, productIdsOf(lines));
-        // 8. outbox
-        notifyPlaced(customerId, accountId, onlineCode, subtotal + fee.fee(), dueAt);
+        // 8. outbox (mẫu ONLINE_ORDER_PLACED yêu cầu "thanh toán trước ...", chỉ gửi cho đơn ONLINE)
+        if (method == OnlinePaymentMethod.ONLINE) {
+            notifyPlaced(customerId, accountId, onlineCode, subtotal + fee.fee(), dueAt);
+        }
         return toResponse(saved, branch, lines, subtotal);
     }
 

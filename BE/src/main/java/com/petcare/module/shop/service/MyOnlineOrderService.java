@@ -26,6 +26,7 @@ import com.petcare.module.sales.api.OnlineSalesOrderApi;
 import com.petcare.module.sales.api.OnlineSalesOrderApi.OnlineCancelType;
 import com.petcare.module.sales.api.OnlineSalesOrderApi.OnlineOrderLineInput;
 import com.petcare.module.shop.api.OnlineOrderStatus;
+import com.petcare.module.shop.api.OnlinePaymentMethod;
 import com.petcare.module.shop.dto.OnlineOrderLineResponse;
 import com.petcare.module.shop.dto.OnlineOrderResponse;
 import com.petcare.module.shop.dto.OnlineOrderSummaryResponse;
@@ -128,8 +129,12 @@ public class MyOnlineOrderService {
     public OnlineOrderResponse cancel(Long onlineOrderId, String reason) {
         Long accountId = scope.current().accountId();
         OnlineOrder order = lockOwn(onlineOrderId);
-        if (order.getStatus() != OnlineOrderStatus.PENDING_PAYMENT) {
-            // #13 (PAID / PROCESSING → CANCELLED) bỏ ở ADR-0156, đã gỡ khỏi FSM (ADR-0163): đơn đã thu tiền không hủy được
+        boolean cancellable = (order.getPaymentMethod() == OnlinePaymentMethod.ONLINE
+                && order.getStatus() == OnlineOrderStatus.PENDING_PAYMENT)
+                || (order.getPaymentMethod() == OnlinePaymentMethod.COD
+                && order.getStatus() == OnlineOrderStatus.PROCESSING);
+        if (!cancellable) {
+            // #13 (PAID / PROCESSING của đơn ONLINE → CANCELLED) bỏ ở ADR-0156: đơn đã thu tiền không hủy được
             throw new InvalidStateTransitionException(fsmName(), order.getStatus().name(),
                     OnlineOrderStatus.CANCELLED.name());
         }

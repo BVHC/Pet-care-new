@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 import com.petcare.module.shop.api.OnlineOrderStatus;
+import com.petcare.module.shop.api.OnlinePaymentMethod;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -14,6 +15,7 @@ public record OnlineOrderResponse(
                 requiredMode = Schema.RequiredMode.REQUIRED) Long salesOrderId,
         @Schema(example = "DO-2611-00001", requiredMode = Schema.RequiredMode.REQUIRED) String code,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OnlineOrderStatus status,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OnlinePaymentMethod paymentMethod,
         @Schema(example = "3", requiredMode = Schema.RequiredMode.REQUIRED) Long branchId,
         @Schema(example = "Pet Care Quận 1", requiredMode = Schema.RequiredMode.REQUIRED) String branchName,
         @Schema(example = "Nguyễn Văn An", requiredMode = Schema.RequiredMode.REQUIRED) String receiverName,

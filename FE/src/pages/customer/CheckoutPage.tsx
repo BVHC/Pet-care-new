@@ -101,7 +101,7 @@ const GATEWAY_METHODS = [
   { Icon: QrCode, label: 'QR ngân hàng' },
 ]
 
-/** Spec BR-BH-08 (ASSUMPTION A4) và `placeOrder` chỉ có `{branchId, addressId}`: chỉ VNPay đặt được thật. COD chọn xem được nhưng khóa đặt, ví điện tử mờ "Sắp có". */
+/** Đặt hàng hỗ trợ VNPay (`ONLINE`) và `COD`; ví điện tử mờ "Sắp có". */
 function PaymentStep({ value, onChange }: { value: PaymentId; onChange: (id: PaymentId) => void }) {
   return (
     <section aria-labelledby="co-payment" className={`${CARD} space-y-3 p-5`}>
@@ -136,8 +136,8 @@ function PaymentStep({ value, onChange }: { value: PaymentId; onChange: (id: Pay
         ))}
       </div>
       {value === 'COD' && (
-        <p role="note" className="rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-950">
-          Hiện chưa hỗ trợ thanh toán khi nhận hàng: đơn online phải trả trước. Hãy chọn VNPay để đặt hàng.
+        <p role="note" className="rounded-xl bg-(--color-surface-2) px-3 py-2 text-[13px] text-(--color-text-secondary)">
+          Bạn sẽ thanh toán tiền mặt cho người giao hàng khi nhận đơn.
         </p>
       )}
     </section>
@@ -156,6 +156,7 @@ function OrderSummary({
   quoteError,
   canOrder,
   submitting,
+  payment,
   onOrder,
 }: {
   cart: Cart
@@ -169,6 +170,7 @@ function OrderSummary({
   quoteError: string
   canOrder: boolean
   submitting: boolean
+  payment: PaymentId
   onOrder: () => void
 }) {
   const count = cart.items.reduce((sum, i) => sum + i.quantity, 0)
@@ -248,7 +250,7 @@ function OrderSummary({
         <InlineError message={quoteError} />
         <p className="text-[12.5px] text-(--color-text-secondary)">Giá và phí được chốt khi đặt đơn.</p>
         <button type="button" onClick={onOrder} disabled={!canOrder} className={`${BTN_PRIMARY} w-full`}>
-          {submitting ? 'Đang đặt hàng…' : 'Đặt hàng và thanh toán'}
+          {submitting ? 'Đang đặt hàng…' : payment === 'COD' ? 'Đặt hàng (COD)' : 'Đặt hàng và thanh toán'}
         </button>
       </div>
     </aside>
@@ -279,11 +281,17 @@ export function CheckoutPage() {
   const submitting = frozen !== null
 
   const submit = async () => {
-    if (addressId == null || branchId == null || !cart.data || payment !== 'VNPAY') return
+    if (addressId == null || branchId == null || !cart.data || (payment !== 'VNPAY' && payment !== 'COD')) return
+    const paymentMethod = payment === 'COD' ? 'COD' : 'ONLINE'
     setError('')
     setFrozen({ cart: cart.data, quote: quote.data })
     try {
-      const order = await place.mutateAsync({ branchId, addressId })
+      const order = await place.mutateAsync({ branchId, addressId, paymentMethod })
+      if (paymentMethod === 'COD') {
+        toast.success(`Đã đặt đơn ${order.code} (COD)`)
+        navigate(`/order/${order.onlineOrderId}`)
+        return
+      }
       if (gatewayClosed) {
         // Đơn thật đã đặt và đang giữ hàng; payment chưa có BE nên không mở cổng, hạn thanh toán xem ở chi tiết đơn.
         toast.info(`Đã đặt đơn ${order.code} và đang giữ hàng cho bạn. ${GATEWAY_CLOSED}, bạn quay lại thanh toán sau.`)
@@ -332,8 +340,9 @@ export function CheckoutPage() {
               onRemove={(productId, name) => cartEditor.run(() => shopApi.removeCartItem(productId), `Đã xóa "${name}" khỏi giỏ`)}
               error={error}
               quoteError={quote.isError && !submitting ? checkoutError(quote.error) : ''}
-              canOrder={!submitting && !cartEditor.busy && quote.isSuccess && !quote.isFetching && payment === 'VNPAY'}
+              canOrder={!submitting && !cartEditor.busy && quote.isSuccess && !quote.isFetching && (payment === 'VNPAY' || payment === 'COD')}
               submitting={submitting}
+              payment={payment}
               onOrder={() => void submit()}
             />
             <div className="space-y-5">

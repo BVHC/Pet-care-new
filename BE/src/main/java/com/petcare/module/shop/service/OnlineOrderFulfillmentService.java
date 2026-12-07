@@ -22,9 +22,12 @@ import com.petcare.module.catalog.api.CatalogQueryApi;
 import com.petcare.module.catalog.api.CatalogQueryApi.ProductSaleDisplay;
 import com.petcare.module.identity.api.ConfigKey;
 import com.petcare.module.identity.api.SystemConfigApi;
+import com.petcare.module.inventory.api.StockApi;
+import com.petcare.module.inventory.api.StockApi.OrderRef;
 import com.petcare.module.sales.api.OnlineSalesOrderApi;
 import com.petcare.module.sales.api.OnlineSalesOrderApi.OnlineOrderLineInput;
 import com.petcare.module.shop.api.OnlineOrderStatus;
+import com.petcare.module.shop.api.OnlinePaymentMethod;
 import com.petcare.module.shop.dto.OnlineOrderLineResponse;
 import com.petcare.module.shop.dto.OnlineOrderResponse;
 import com.petcare.module.shop.dto.OnlineOrderSummaryResponse;
@@ -33,9 +36,12 @@ import com.petcare.module.shop.entity.OnlineOrder;
 import com.petcare.module.shop.fsm.OnlineOrderTransitionHandler;
 import com.petcare.module.shop.mapper.OnlineOrderMapper;
 import com.petcare.module.shop.repository.OnlineOrderRepository;
+import com.petcare.platform.audit.AuditEntry;
+import com.petcare.platform.audit.AuditRecorder;
 import com.petcare.platform.exception.BusinessRuleViolationException;
 import com.petcare.platform.exception.InvalidStateTransitionException;
 import com.petcare.platform.exception.ResourceNotFoundException;
+import com.petcare.platform.metrics.BusinessMetrics;
 import com.petcare.platform.model.PageResponse;
 import com.petcare.platform.security.BranchScope;
 
@@ -69,10 +75,14 @@ public class OnlineOrderFulfillmentService {
     private final OnlineOrderMapper mapper;
     private final BranchScope scope;
     private final Clock clock;
+    private final StockApi stock;
+    private final AuditRecorder audit;
+    private final BusinessMetrics metrics;
 
     public OnlineOrderFulfillmentService(OnlineOrderRepository onlineOrders, OnlineSalesOrderApi sales,
             BranchQueryApi branches, CatalogQueryApi catalog, SystemConfigApi config, OnlineOrderNotices notices,
-            OnlineOrderTransitionHandler fsm, OnlineOrderMapper mapper, BranchScope scope, Clock clock) {
+            OnlineOrderTransitionHandler fsm, OnlineOrderMapper mapper, BranchScope scope, Clock clock,
+            StockApi stock, AuditRecorder audit, BusinessMetrics metrics) {
         this.onlineOrders = onlineOrders;
         this.sales = sales;
         this.branches = branches;
@@ -83,6 +93,9 @@ public class OnlineOrderFulfillmentService {
         this.mapper = mapper;
         this.scope = scope;
         this.clock = clock;
+        this.stock = stock;
+        this.audit = audit;
+        this.metrics = metrics;
     }
 
     // ================================================================ xem
@@ -128,25 +141,45 @@ public class OnlineOrderFulfillmentService {
         return toResponse(order);
     }
 
-    /** Đơn hàng online#6: {@code PROCESSING} → {@code SHIPPED}; bắt buộc đơn vị vận chuyển và mã vận đơn; báo khách. */
+    /** Đơn hàng online#6: {@code PROCESSING} → {@code SHIPPED}; bắt buộc đơn vị vận chuyển và mã vận đơn; COD xuất kho FEFO khi rời kho; báo khách. */
     @Transactional
     public OnlineOrderResponse ship(Long onlineOrderId, ShipRequest request) {
         OnlineOrder order = lockOwnBranch(onlineOrderId);
         requireStatus(order, OnlineOrderStatus.PROCESSING, OnlineOrderStatus.SHIPPED);
-        order.ship(required(request.carrier(), "đơn vị vận chuyển"), required(request.trackingCode(), "mã vận đơn"),
-                now());
+        String carrier = required(request.carrier(), "đơn vị vận chuyển");
+        String trackingCode = required(request.trackingCode(), "mã vận đơn");
+        if (order.getPaymentMethod() == OnlinePaymentMethod.COD) {
+            stock.consumeReservation(new OrderRef(order.getId(), order.getOrderId()), scope.current().accountId());
+        }
+        order.ship(carrier, trackingCode, now());
         onlineOrders.saveAndFlush(order);
         notices.shipped(order);
         return toResponse(order);
     }
 
-    /** Đơn hàng online#7: {@code SHIPPED} → {@code DELIVERED}; {@code delivered_at} = bây giờ (BR-BH-12). */
+    /** Đơn hàng online#7: {@code SHIPPED} → {@code DELIVERED}; {@code delivered_at} = bây giờ (BR-BH-12); COD ghi nhận đã thu tiền. */
     @Transactional
     public OnlineOrderResponse markDelivered(Long onlineOrderId) {
         OnlineOrder order = lockOwnBranch(onlineOrderId);
         requireStatus(order, OnlineOrderStatus.SHIPPED, OnlineOrderStatus.DELIVERED);
-        order.markDelivered(now());
-        onlineOrders.saveAndFlush(order);
+        Instant now = now();
+        if (order.getPaymentMethod() == OnlinePaymentMethod.COD) {
+            long amount = subtotalOf(sales.findLines(List.of(order.getOrderId()))
+                    .getOrDefault(order.getOrderId(), List.of())) + order.getShippingFee();
+            sales.markPaid(order.getOrderId(), now);
+            order.markDeliveredCod(now);
+            onlineOrders.saveAndFlush(order);
+            audit.record(AuditEntry.of("ONLINE_ORDER_COD_PAID").entity("online_orders", order.getId())
+                    .before(Map.of("status", OnlineOrderStatus.SHIPPED.name()))
+                    .after(Map.of("status", OnlineOrderStatus.DELIVERED.name(), "orderId", order.getOrderId(),
+                            "paymentMethod", "COD", "amount", amount)));
+            String[] tags = {"branch", order.getBranchId().toString(), "source", "ONLINE"};
+            metrics.increment(BusinessMetrics.ORDER_PAID, tags);
+            metrics.add(BusinessMetrics.ORDER_PAID_AMOUNT, amount, tags);
+        } else {
+            order.markDelivered(now);
+            onlineOrders.saveAndFlush(order);
+        }
         return toResponse(order);
     }
 

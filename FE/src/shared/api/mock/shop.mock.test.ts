@@ -616,3 +616,34 @@ describe('state lưu trong localStorage', () => {
     expect(new Set(all).size).toBe(all.length);
   });
 });
+
+// ─── COD (ADR-0174) ───
+
+describe('thanh toán khi nhận hàng (COD)', () => {
+  it('đặt đơn COD: tạo ở PROCESSING, giữ hàng, không mở phiên thanh toán cổng và hủy được khi PROCESSING', async () => {
+    const placed = await data<OnlineOrder>('owner', 'post', '/api/me/online-orders', { branchId: 1, addressId: 1, paymentMethod: 'COD' });
+    expect(placed).toMatchObject({ status: 'PROCESSING', paymentMethod: 'COD', paidAt: null });
+    expect((await data<Cart>('owner', 'get', '/api/me/cart')).items).toEqual([]);
+
+    expectError(await fails('owner', 'post', `/api/me/online-orders/${placed.onlineOrderId}/pay`), 409, 'INVALID_STATE_TRANSITION');
+
+    const cancelled = await data<OnlineOrder>('owner', 'post', `/api/me/online-orders/${placed.onlineOrderId}/cancel`, { reason: 'Đổi ý COD' });
+    expect(cancelled).toMatchObject({ status: 'CANCELLED', paymentMethod: 'COD' });
+  });
+
+  it('vòng đời COD: ship trừ kho FEFO, markDelivered ghi paidAt và confirmReceived hoàn tất', async () => {
+    const placed = await data<OnlineOrder>('owner', 'post', '/api/me/online-orders', { branchId: 1, addressId: 1, paymentMethod: 'COD' });
+    const shipped = await data<OnlineOrder>('desk', 'post', `/api/online-orders/${placed.onlineOrderId}/ship`, { carrier: 'GHN', trackingCode: 'COD-1' });
+    expect(shipped).toMatchObject({ status: 'SHIPPED', paymentMethod: 'COD', paidAt: null });
+
+    expectError(await fails('owner', 'post', `/api/me/online-orders/${placed.onlineOrderId}/cancel`, { reason: 'Muộn' }), 409, 'INVALID_STATE_TRANSITION');
+
+    const delivered = await data<OnlineOrder>('desk', 'post', `/api/online-orders/${placed.onlineOrderId}/mark-delivered`);
+    expect(delivered.status).toBe('DELIVERED');
+    expect(delivered.paidAt).toBe(delivered.deliveredAt);
+    expect(onlineRevenueRows().some((r) => r.orderId === placed.salesOrderId)).toBe(true);
+
+    const done = await data<OnlineOrder>('owner', 'post', `/api/me/online-orders/${placed.onlineOrderId}/confirm-received`);
+    expect(done.status).toBe('COMPLETED');
+  });
+});

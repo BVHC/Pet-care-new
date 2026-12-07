@@ -69,17 +69,23 @@ describe('CheckoutPage (UC62)', () => {
     expect(document.querySelector('img[src="/imgs/payment/zalopay.svg"]')).toBeInTheDocument();
   });
 
-  it('chọn COD: báo chưa hỗ trợ, khóa nút đặt, không gọi placeOrder; chọn lại VNPay thì đặt được', async () => {
+  it('chọn COD: hiện ghi chú thanh toán tiền mặt, đặt đơn ở PROCESSING và không mở cổng thanh toán', async () => {
+    const pay = vi.spyOn(paymentApi, 'pay');
     const place = vi.spyOn(shopApi, 'placeOrder');
     const { user } = renderCheckout();
     await quoted();
     await user.click(screen.getByRole('radio', { name: /COD/ }));
-    expect(screen.getByRole('note')).toHaveTextContent('chưa hỗ trợ thanh toán khi nhận hàng');
-    expect(placeBtn()).toBeDisabled();
-    await user.click(placeBtn());
-    expect(place).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('radio', { name: /VNPay/ }));
-    expect(placeBtn()).toBeEnabled();
+    expect(screen.getByRole('note')).toHaveTextContent('thanh toán tiền mặt cho người giao hàng');
+    const codBtn = screen.getByRole('button', { name: 'Đặt hàng (COD)' });
+    expect(codBtn).toBeEnabled();
+    await user.click(codBtn);
+    expect(place.mock.calls[0][0]).toEqual({ branchId: 1, addressId: 1, paymentMethod: 'COD' });
+    expect(pay).not.toHaveBeenCalled();
+    expect(await screen.findByText('Chi tiết đơn')).toBeInTheDocument();
+    expect(screen.getByTestId('url')).toHaveTextContent(/^\/order\/\d+$/);
+    expect((await shopApi.getCart()).items).toEqual([]);
+    const newest = (await shopApi.listMyOrders({ size: 1 })).content[0];
+    expect(newest).toMatchObject({ status: 'PROCESSING', paymentMethod: 'COD', total: 516_000 });
   });
 
   it('tiền hàng đạt ngưỡng: báo giá ghi miễn phí vận chuyển', async () => {

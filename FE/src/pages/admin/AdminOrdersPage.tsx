@@ -75,7 +75,12 @@ export function AdminOrdersPage() {
                   <span className="block text-xs text-(--text-tertiary)">{o.itemCount} dòng hàng</span>
                 </td>
                 <td className="whitespace-nowrap">
-                  <StatusBadge status={ONLINE_ORDER_STATUS_LABELS[o.status]} variant={ORDER_TONE[o.status]} />
+                  <div className="flex items-center gap-1.5">
+                    <StatusBadge status={ONLINE_ORDER_STATUS_LABELS[o.status]} variant={ORDER_TONE[o.status]} />
+                    {o.paymentMethod === 'COD' && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">COD</span>
+                    )}
+                  </div>
                 </td>
                 <td className="text-right">
                   <Button size="sm" variant="outline" disabled={stale} onClick={() => setSelected(o.onlineOrderId)} aria-label={`Xem đơn ${o.code}`}>

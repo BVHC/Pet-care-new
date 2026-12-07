@@ -41,6 +41,7 @@ m.param("OnlineOrderId", "onlineOrderId", "path", "int64")
 m.schema("OnlineOrderStatus", None,
          enum=["PENDING_PAYMENT", "PAID", "PROCESSING", "SHIPPED", "DELIVERY_FAILED", "DELIVERED", "COMPLETED", "CANCELLED"],
          desc="03 #14 (08 §B)")
+m.schema("OnlinePaymentMethod", None, enum=["ONLINE", "COD"], desc="Phương thức thanh toán đơn online (ADR-0174)")
 m.schema("CartItem", {
     "productId": "int64", "name": "string", "unit": "string", "unitPrice": "money|Giá hiện tại, chỉ để xem (BR-BH-07)",
     "quantity": "int", "imageUrl": "url?", "available": "bool|false nếu hết hàng toàn chuỗi",
@@ -52,15 +53,18 @@ m.schema("OnlineOrderQuote", {
     "branchId": "int64", "addressId": "int64", "subtotal": "money", "shippingFee": "money|BR-SP-08",
     "freeShippingApplied": "bool", "total": "money",
 })
-m.schema("PlaceOnlineOrderRequest", {"branchId": "int64", "addressId": "int64"})
+m.schema("PlaceOnlineOrderRequest", {"branchId": "int64", "addressId": "int64",
+                                      "paymentMethod": "ref:OnlinePaymentMethod?|Phương thức thanh toán; mặc định ONLINE"})
 m.schema("OnlineOrderLine", {"productId": "int64", "name": "string", "unit": "string", "unitPrice": "money|Snapshot (BR-BH-03)",
                              "quantity": "int", "lineTotal": "money"})
 m.schema("OnlineOrderSummary", {
-    "onlineOrderId": "int64", "salesOrderId": "int64|Order bán hàng tương ứng (`orders.id`)", "code": "string", "status": "ref:OnlineOrderStatus", "branchName": "string",
+    "onlineOrderId": "int64", "salesOrderId": "int64|Order bán hàng tương ứng (`orders.id`)", "code": "string", "status": "ref:OnlineOrderStatus",
+    "paymentMethod": "ref:OnlinePaymentMethod", "branchName": "string",
     "itemCount": "int", "total": "money", "createdAt": "datetime",
 })
 m.schema("OnlineOrder", {
-    "onlineOrderId": "int64", "salesOrderId": "int64|Order bán hàng tương ứng (`orders.id`)", "code": "string", "status": "ref:OnlineOrderStatus", "branchId": "int64", "branchName": "string",
+    "onlineOrderId": "int64", "salesOrderId": "int64|Order bán hàng tương ứng (`orders.id`)", "code": "string", "status": "ref:OnlineOrderStatus",
+    "paymentMethod": "ref:OnlinePaymentMethod", "branchId": "int64", "branchName": "string",
     "receiverName": "string", "receiverPhone": "string", "shipAddress": "string",
     "lines": "array:ref:OnlineOrderLine", "subtotal": "money", "shippingFee": "money", "total": "money",
     "carrier": "string?", "trackingCode": "string?", "redeliveryCount": "int",

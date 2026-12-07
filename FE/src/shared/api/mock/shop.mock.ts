@@ -35,7 +35,7 @@
 //      sau 7 ngày.
 import type { Role } from '../../types/auth';
 import type { Address } from '../../types/profile';
-import type { Cart, OnlineOrder, OnlineOrderStatus, OnlineOrderSummary } from '../../types/shop';
+import type { Cart, OnlineOrder, OnlineOrderStatus, OnlineOrderSummary, OnlinePaymentMethod } from '../../types/shop';
 import { FULFILLMENT_DEFAULT_STATUSES, ONLINE_ORDER_STATUSES, SHOP_LIMITS } from '../../types/shop';
 import { branchBooking } from './branch.mock';
 import { catalogProducts } from './catalog.mock';
@@ -62,6 +62,7 @@ import {
   cancelOrder,
   cartEntries,
   chainAvailable,
+  consumeHolds,
   firstShortage,
   isActiveBranch,
   loadFresh,
@@ -94,6 +95,7 @@ function orderView(o: OnlineOrderRow): OnlineOrder {
     salesOrderId: o.salesOrderId,
     code: o.code,
     status: o.status,
+    paymentMethod: o.paymentMethod,
     branchId: o.branchId,
     branchName: branchNameOf(o.branchId),
     receiverName: o.receiverName,
@@ -122,6 +124,7 @@ const summaryOf = (o: OnlineOrderRow): OnlineOrderSummary => ({
   salesOrderId: o.salesOrderId,
   code: o.code,
   status: o.status,
+  paymentMethod: o.paymentMethod,
   branchName: branchNameOf(o.branchId),
   itemCount: o.lines.length,
   total: totalOf(o),
@@ -274,12 +277,20 @@ const quoteOnlineOrder: MockHandler = (req) => {
 /** #7 Đơn hàng online#1, Order#11: giữ hàng, chốt phí, dọn giỏ trong một lần ghi. */
 const placeOnlineOrder: MockHandler = (req) => {
   const b = bodyOf(req);
-  if (!b || (has(b.branchId) && !Number.isInteger(b.branchId)) || (has(b.addressId) && !Number.isInteger(b.addressId))) return malformed();
+  if (
+    !b ||
+    (has(b.branchId) && !Number.isInteger(b.branchId)) ||
+    (has(b.addressId) && !Number.isInteger(b.addressId)) ||
+    (has(b.paymentMethod) && b.paymentMethod !== 'ONLINE' && b.paymentMethod !== 'COD')
+  ) {
+    return malformed();
+  }
   const missing = invalid([
     ['branchId', 'Vui lòng chọn chi nhánh xử lý', !has(b.branchId)],
     ['addressId', 'Vui lòng chọn địa chỉ giao hàng', !has(b.addressId)],
   ]);
   if (missing) return missing;
+  const paymentMethod: OnlinePaymentMethod = (b.paymentMethod as OnlinePaymentMethod | undefined) ?? 'ONLINE';
   return asCustomer(req, (s, customerId) => {
     const checked = checkout(s, req, customerId, b.branchId as number, b.addressId as number);
     if (isReply(checked)) return checked;
@@ -287,11 +298,19 @@ const placeOnlineOrder: MockHandler = (req) => {
     const shipAddress = [address.addressLine, address.ward, address.province].filter(Boolean).join(', ');
     const row = placeOrder(
       s,
-      { customerId, accountId: me(req).id, branchId: b.branchId as number, address: { receiverName: address.receiverName, receiverPhone: address.receiverPhone, shipAddress }, entries },
+      {
+        customerId,
+        accountId: me(req).id,
+        branchId: b.branchId as number,
+        address: { receiverName: address.receiverName, receiverPhone: address.receiverPhone, shipAddress },
+        entries,
+        paymentMethod,
+      },
       Date.now(),
     );
     save(s);
-    return ok(orderView(row), 201, `Đã đặt hàng, vui lòng thanh toán trong ${CFG.paymentWindowHours} giờ`);
+    const msg = paymentMethod === 'COD' ? 'Đã đặt hàng (COD)' : `Đã đặt hàng, vui lòng thanh toán trong ${CFG.paymentWindowHours} giờ`;
+    return ok(orderView(row), 201, msg);
   });
 };
 
@@ -336,7 +355,8 @@ const cancelMyOrder: MockHandler = (req) => {
   return asCustomer(req, (s, customerId) => {
     const o = mineOr404(s, req, customerId);
     if (isReply(o)) return o;
-    if (!CUSTOMER_CANCELLABLE.includes(o.status)) return stateError('đơn hàng online', o.status, 'CANCELLED');
+    const canCancel = (o.paymentMethod === 'ONLINE' && CUSTOMER_CANCELLABLE.includes(o.status)) || (o.paymentMethod === 'COD' && o.status === 'PROCESSING');
+    if (!canCancel) return stateError('đơn hàng online', o.status, 'CANCELLED');
     cancelOrder(s, o, { reason: (b.reason as string).trim(), by: me(req).id, at: Date.now() });
     save(s);
     return ok(orderView(o), 200, 'Đã hủy đơn hàng');
@@ -450,7 +470,8 @@ const shipOrder = transition({
   to: 'SHIPPED',
   parse: parseShip,
   guard: guardShip,
-  apply: (_s, o, b, at) => {
+  apply: (s, o, b, at) => {
+    if (o.paymentMethod === 'COD') consumeHolds(s, o);
     Object.assign(o, { status: 'SHIPPED', carrier: (b.carrier as string).trim(), trackingCode: (b.trackingCode as string).trim(), shippedAt: new Date(at).toISOString() });
   },
   message: 'Đã bàn giao cho đơn vị vận chuyển',
@@ -460,9 +481,10 @@ const markDelivered = transition({
   from: ['SHIPPED'],
   to: 'DELIVERED',
   apply: (_s, o, _b, at) => {
-    Object.assign(o, { status: 'DELIVERED', deliveredAt: new Date(at).toISOString() });
+    const ts = new Date(at).toISOString();
+    Object.assign(o, { status: 'DELIVERED', deliveredAt: ts, ...(o.paymentMethod === 'COD' ? { paidAt: ts } : {}) });
   },
-  message: 'Đã cập nhật đã giao, bắt đầu đếm hạn trả hàng',
+  message: 'Đã cập nhật đã giao',
 });
 
 const failDelivery = transition({

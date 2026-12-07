@@ -538,7 +538,7 @@ class OnlineOrderFulfillmentIT extends CashierItSupport {
         assertThat(huge).containsEntry("totalElements", 3);
         // ADR-0163 M1: summary đúng 8 trường của hợp đồng OnlineOrderSummary.
         assertThat(content.get(0).keySet()).containsExactlyInAnyOrder("onlineOrderId", "salesOrderId", "code",
-                "status", "branchName", "itemCount", "total", "createdAt");
+                "status", "paymentMethod", "branchName", "itemCount", "total", "createdAt");
     }
 
     @Test
@@ -554,11 +554,11 @@ class OnlineOrderFulfillmentIT extends CashierItSupport {
                 .containsEntry("branchId", (int) branch);
         assertThat((List<Map<String, Object>>) detail.get("lines")).hasSize(1);
         assertThat(started.keySet()).isEqualTo(detail.keySet());
-        // ADR-0163 M1: đúng 24 trường của hợp đồng OnlineOrder; lý do giao thất bại chỉ lưu, không trả (ADR-0146 F2).
+        // ADR-0163 M1: đúng 25 trường của hợp đồng OnlineOrder (gồm paymentMethod từ ADR-0174); lý do giao thất bại chỉ lưu, không trả.
         assertThat(detail.keySet()).containsExactlyInAnyOrder("onlineOrderId", "salesOrderId", "code", "status",
-                "branchId", "branchName", "receiverName", "receiverPhone", "shipAddress", "lines", "subtotal",
-                "shippingFee", "total", "carrier", "trackingCode", "redeliveryCount", "paymentDueAt", "paidAt",
-                "shippedAt", "deliveredAt", "completedAt", "cancelledAt", "cancelReason", "createdAt");
+                "paymentMethod", "branchId", "branchName", "receiverName", "receiverPhone", "shipAddress", "lines",
+                "subtotal", "shippingFee", "total", "carrier", "trackingCode", "redeliveryCount", "paymentDueAt",
+                "paidAt", "shippedAt", "deliveredAt", "completedAt", "cancelledAt", "cancelReason", "createdAt");
         assertThat(((List<Map<String, Object>>) detail.get("lines")).get(0).keySet()).containsExactlyInAnyOrder(
                 "productId", "name", "unit", "unitPrice", "quantity", "lineTotal");
     }
@@ -702,5 +702,55 @@ class OnlineOrderFulfillmentIT extends CashierItSupport {
         assertThat(results).extracting(ResponseEntity::getStatusCode).containsExactlyInAnyOrder(HttpStatus.OK,
                 HttpStatus.CONFLICT);
         assertThat(outbox("ONLINE_ORDER_DELIVERY_FAILED", order.code())).hasSize(2);
+    }
+
+    @Test
+    void codLifecycleSupportsCancelInProcessingAndDeductsStockOnShipAndMarksPaidOnDeliver() {
+        // 1. Đặt đơn COD -> vào PROCESSING ngay, giữ hàng, không gửi mẫu yêu cầu trả tiền trước
+        assertThat(call(HttpMethod.PUT, "/api/me/cart/items/" + goods, a.token(), Map.of("quantity", 2))
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        Map<String, Object> placed1 = data(call(HttpMethod.POST, ME, a.token(),
+                Map.of("branchId", branch, "addressId", a.addressId(), "paymentMethod", "COD")), HttpStatus.CREATED);
+        long id1 = number(placed1.get("onlineOrderId"));
+        assertThat(placed1).containsEntry("status", "PROCESSING").containsEntry("paymentMethod", "COD");
+        assertThat(placed1.get("paidAt")).isNull();
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM notification_outbox WHERE recipient_account_id = ? AND template_code = 'ONLINE_ORDER_PLACED_APP'",
+                Long.class, a.accountId())).isZero();
+
+        // Khách tự hủy được khi COD đang PROCESSING -> nhả hàng
+        Map<String, Object> cancelled = data(call(HttpMethod.POST, ME + "/" + id1 + "/cancel", a.token(),
+                Map.of("reason", "Đổi ý COD")), HttpStatus.OK);
+        assertThat(cancelled).containsEntry("status", "CANCELLED");
+        assertThat(jdbc.queryForObject("SELECT status FROM stock_reservations WHERE online_order_id = ?",
+                String.class, id1)).isEqualTo("RELEASED");
+
+        // 2. Đặt đơn COD thứ hai -> ship (xuất FEFO) -> mark-delivered (orders = PAID, paid_at != null) -> confirm-received
+        assertThat(call(HttpMethod.PUT, "/api/me/cart/items/" + goods, a.token(), Map.of("quantity", 3))
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        Map<String, Object> placed2 = data(call(HttpMethod.POST, ME, a.token(),
+                Map.of("branchId", branch, "addressId", a.addressId(), "paymentMethod", "COD")), HttpStatus.CREATED);
+        long id2 = number(placed2.get("onlineOrderId"));
+        long salesId2 = number(placed2.get("salesOrderId"));
+
+        // Không mở phiên thanh toán cổng cho COD -> 409
+        assertError(call(HttpMethod.POST, ME + "/" + id2 + "/pay", a.token(), null),
+                HttpStatus.CONFLICT, "INVALID_STATE_TRANSITION");
+
+        data(ship(rec, id2, "GHN", "COD-1"), HttpStatus.OK);
+        assertThat(jdbc.queryForObject("SELECT status FROM stock_reservations WHERE online_order_id = ?",
+                String.class, id2)).isEqualTo("CONSUMED");
+        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, salesId2))
+                .isEqualTo("PENDING");
+
+        Map<String, Object> delivered = data(deliver(rec, id2), HttpStatus.OK);
+        assertThat(delivered).containsEntry("status", "DELIVERED").containsEntry("paymentMethod", "COD");
+        assertThat(delivered.get("paidAt")).isNotNull();
+        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, salesId2))
+                .isEqualTo("PAID");
+
+        Map<String, Object> completed = data(call(HttpMethod.POST, ME + "/" + id2 + "/confirm-received",
+                a.token(), null), HttpStatus.OK);
+        assertThat(completed).containsEntry("status", "COMPLETED");
     }
 }

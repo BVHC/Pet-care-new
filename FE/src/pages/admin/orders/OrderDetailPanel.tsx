@@ -9,7 +9,7 @@ import { StatusBadge } from '@/components/ui/modal-templates';
 import { formatCurrency } from '@/lib/utils';
 import { shopApi } from '@/shared/api/shop.api';
 import { useOnlineOrder, useShopMutation } from '@/shared/hooks/useShop';
-import { ONLINE_ORDER_STATUS_LABELS, type OnlineOrder } from '@/shared/types/shop';
+import { ONLINE_ORDER_STATUS_LABELS, ONLINE_PAYMENT_METHOD_LABELS, type OnlineOrder } from '@/shared/types/shop';
 import { commerceError } from './commerce-error';
 import { OrderReasonDialog, ShipOrderDialog } from './OrderActionDialogs';
 import { ORDER_TONE } from './tones';
@@ -61,12 +61,16 @@ export function OrderDetailPanel({ onlineOrderId, canAct, onClose, onNotice }: P
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-base font-semibold text-(--text-primary)">{order.code}</span>
           <StatusBadge status={ONLINE_ORDER_STATUS_LABELS[order.status]} variant={ORDER_TONE[order.status]} />
+          {order.paymentMethod === 'COD' && (
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">COD</span>
+          )}
         </div>
         <div>
           <p className="font-medium text-(--text-primary)">{order.receiverName}</p>
           <p>{order.receiverPhone}</p>
           <p>{order.shipAddress}</p>
-          <p className="mt-1 text-xs">Mã Order bán hàng: #{order.salesOrderId} (dùng khi tạo yêu cầu trả hàng)</p>
+          <p className="mt-1 text-xs">Thanh toán: {ONLINE_PAYMENT_METHOD_LABELS[order.paymentMethod]}</p>
+          <p className="mt-0.5 text-xs">Mã Order bán hàng: #{order.salesOrderId} (dùng khi tạo yêu cầu trả hàng)</p>
         </div>
         <table className="table w-full" aria-label="Dòng hàng của đơn">
           <thead>
@@ -125,7 +129,7 @@ export function OrderDetailPanel({ onlineOrderId, canAct, onClose, onNotice }: P
             {order.status === 'SHIPPED' && (
               <>
                 <Button size="sm" disabled={busy} onClick={() => direct(shopApi.markDelivered, `Đã cập nhật đã giao đơn ${order.code}.`)}>
-                  Cập nhật đã giao
+                  {order.paymentMethod === 'COD' ? 'Đã giao & thu tiền COD' : 'Cập nhật đã giao'}
                 </Button>
                 <Button size="sm" variant="outline" className="border-red-200 text-red-600" onClick={() => setDialog('fail')}>
                   Giao thất bại

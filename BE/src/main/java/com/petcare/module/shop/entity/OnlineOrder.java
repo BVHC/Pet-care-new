@@ -3,6 +3,7 @@ package com.petcare.module.shop.entity;
 import java.time.Instant;
 
 import com.petcare.module.shop.api.OnlineOrderStatus;
+import com.petcare.module.shop.api.OnlinePaymentMethod;
 import com.petcare.platform.model.TimestampedEntity;
 
 import jakarta.persistence.Column;
@@ -47,6 +48,10 @@ public class OnlineOrder extends TimestampedEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
     private OnlineOrderStatus status;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", nullable = false, length = 30)
+    private OnlinePaymentMethod paymentMethod = OnlinePaymentMethod.ONLINE;
 
     @Column(name = "receiver_name", nullable = false, length = 100)
     private String receiverName;
@@ -123,6 +128,13 @@ public class OnlineOrder extends TimestampedEntity {
         this.deliveredAt = now;
     }
 
+    /** Đơn hàng online#7 cho COD (SHIPPED → DELIVERED): ghi nhận đã giao và đã thu tiền (ADR-0174). */
+    public void markDeliveredCod(Instant now) {
+        this.status = OnlineOrderStatus.DELIVERED;
+        this.deliveredAt = now;
+        this.paidAt = now;
+    }
+
     /** Đơn hàng online#8 (SHIPPED → DELIVERY_FAILED): ghi lý do giao thất bại gần nhất. */
     public void failDelivery(String reason) {
         this.status = OnlineOrderStatus.DELIVERY_FAILED;
@@ -160,7 +172,7 @@ public class OnlineOrder extends TimestampedEntity {
         this.completedAt = now;
     }
 
-    /** Đơn hàng online#1 (— → PENDING_PAYMENT): đơn mới, đang giữ hàng, chờ thanh toán trước {@code paymentDueAt}. */
+    /** Đơn hàng online#1 (— → PENDING_PAYMENT): đơn mới trả trước, đang giữ hàng, chờ thanh toán trước {@code paymentDueAt}. */
     public static OnlineOrder place(String code, Long orderId, Long customerId, Long branchId, String receiverName,
             String receiverPhone, String shipAddress, long shippingFee, Instant paymentDueAt) {
         OnlineOrder order = new OnlineOrder();
@@ -169,12 +181,32 @@ public class OnlineOrder extends TimestampedEntity {
         order.customerId = customerId;
         order.branchId = branchId;
         order.status = OnlineOrderStatus.PENDING_PAYMENT;
+        order.paymentMethod = OnlinePaymentMethod.ONLINE;
         order.receiverName = receiverName;
         order.receiverPhone = receiverPhone;
         order.shipAddress = shipAddress;
         order.shippingFee = shippingFee;
         order.redeliveryCount = 0;
         order.paymentDueAt = paymentDueAt;
+        return order;
+    }
+
+    /** Đơn hàng online#1 bản COD (— → PROCESSING): đang giữ hàng, chờ chi nhánh xử lý và thu tiền khi giao (ADR-0174). */
+    public static OnlineOrder placeCod(String code, Long orderId, Long customerId, Long branchId, String receiverName,
+            String receiverPhone, String shipAddress, long shippingFee, Instant now) {
+        OnlineOrder order = new OnlineOrder();
+        order.code = code;
+        order.orderId = orderId;
+        order.customerId = customerId;
+        order.branchId = branchId;
+        order.status = OnlineOrderStatus.PROCESSING;
+        order.paymentMethod = OnlinePaymentMethod.COD;
+        order.receiverName = receiverName;
+        order.receiverPhone = receiverPhone;
+        order.shipAddress = shipAddress;
+        order.shippingFee = shippingFee;
+        order.redeliveryCount = 0;
+        order.paymentDueAt = now;
         return order;
     }
 }
