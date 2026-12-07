@@ -16,11 +16,7 @@
 
 ## 1. Tổng quan: BE có bao nhiêu endpoint
 
-<<<<<<< HEAD
-**232 / 234 endpoint GĐ1 đã có (4/12: thêm customer #22, #23; 5/11: thêm visit #21 và sales #11).** Còn thiếu 2, cùng ở care (#9–10, D025, chờ PO):
-=======
-**230 / 230 endpoint đã có (2/12/2026: care #9–10 cài đặt nhận thông báo đã bỏ khỏi hợp đồng, ADR-0165; 5/11: thêm visit #21 và sales #11).**
->>>>>>> c8f3c643 (fix: đóng công nợ D25 cài đặt thông báo)
+**232 / 232 endpoint GĐ1 đã có (04/12: thêm customer #22, #23; 02/12: bỏ care #9–10 cài đặt nhận thông báo ở ADR-0165; 05/11: thêm visit #21 và sales #11).**
 
 | Module (hợp đồng) | Có / tổng | Thiếu | Ai · task | FE đã chạy thật |
 |---|---|---|---|---|
