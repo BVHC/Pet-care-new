@@ -43,6 +43,8 @@ import type {
   AiDocument,
   AiDocumentSummary,
   CareReminder,
+  ChatActionLink,
+  ChatProductCard,
   ChatResponse,
   ChatResult,
   ChatSource,
@@ -73,6 +75,7 @@ import type {
 import { AI_IMPORT_EXTENSIONS, AI_LIMITS, DOCUMENT_SPECIES, DOCUMENT_STATUSES, DOCUMENT_TOPICS, ITEM_TYPES, PROFILE_SPECIES, RECO_EVENT_TYPES, RECO_GROUPS, RISK_LEVELS } from '../../types/ai';
 import type { Appointment } from '../../types/appointment';
 import type { Booking } from '../../types/boarding';
+import { ONLINE_ORDER_STATUS_LABELS, type OnlineOrderSummary } from '../../types/shop';
 import { SPECIES_LABELS, type Species, type VaccinationProtocol, type VaccineType } from '../../types/catalog';
 import { ALLERGENS, ALLERGEN_LABEL, type Allergen, type PetResponse, type VaccinationRecord } from '../../../domains/pets/types';
 import { foldVi } from '../../utils/text';
@@ -90,6 +93,7 @@ import { load as loadIdentity } from './identity.mock';
 import { availableQuantity } from './inventory.mock';
 import { clampPaging, pageOf, typeError } from './public.mock';
 import { allOrderRows, serviceIdsOfVisit } from './sales.mock';
+import { shopRoutes } from './shop.mock';
 import { findPendingFollowUpDate } from './visit-clinical.mock';
 import { completedVisitsOfPet } from './visit.mock';
 
@@ -1555,8 +1559,23 @@ const EMERGENCY_PHRASES = [
   'khó thở', 'thở dốc', 'co giật', 'ngộ độc', 'ăn nhầm thuốc', 'ăn nhầm chocolate', 'ăn nhầm hóa chất', 'chảy máu không cầm', 'bất tỉnh', 'ngất', 'bị liệt', 'liệt chân', 'liệt nửa người',
   'bụng căng cứng', 'xe đâm', 'rơi từ trên cao', 'không đi tiểu',
 ] as const;
-const APPOINTMENT_PHRASES = ['lịch hẹn', 'đã đặt lịch', 'lịch khám', 'có lịch', 'hẹn khám'] as const;
+const APPOINTMENT_PHRASES = ['lịch hẹn', 'đã đặt lịch', 'lịch khám', 'có lịch', 'hẹn khám', 'có hẹn'] as const;
 const VACCINATION_PHRASES = ['tiêm', 'vaccine', 'vắc xin', 'tái chủng', 'mũi tiêm'] as const;
+const BOARDING_PHRASES = ['lưu trú', 'khách sạn thú cưng', 'đặt chỗ', 'đặt chuồng', 'gửi thú', 'gửi bé'] as const;
+const ORDER_PHRASES = ['đơn hàng', 'đơn mua', 'đơn online', 'tình trạng đơn', 'lịch sử mua', 'giao hàng'] as const;
+const ORDER_STRONG_PHRASES = ['tình trạng đơn', 'lịch sử mua', 'đơn hàng gần đây', 'đơn hàng mới nhất', 'đơn hàng giao tới đâu', 'kiểm tra đơn hàng', 'tra cứu đơn hàng', 'đơn hàng của'] as const;
+const PRODUCT_RECO_PHRASES = [
+  'gợi ý sản phẩm', 'gợi ý thức ăn', 'gợi ý hạt', 'gợi ý pate', 'gợi ý đồ ăn', 'gợi ý đồ dùng',
+  'sản phẩm phù hợp', 'sản phẩm nào phù hợp', 'thức ăn phù hợp', 'thức ăn nào phù hợp',
+  'hạt phù hợp', 'hạt nào phù hợp', 'pate phù hợp', 'pate nào phù hợp',
+  'phù hợp với thức ăn', 'phù hợp với hạt', 'phù hợp với pate',
+  'thức ăn gì của shop', 'sản phẩm của shop', 'sản phẩm nào của shop',
+  'nên mua thức ăn', 'nên mua hạt', 'nên mua pate', 'nên mua sản phẩm',
+] as const;
+const PRODUCT_RECO_OWNED_PHRASES = ['sản phẩm', 'của shop', 'mua thức ăn', 'mua hạt', 'mua pate', 'mua đồ ăn', 'mua đồ chơi', 'đồ dùng phù hợp'] as const;
+const FOLLOWUP_PET_PHRASES = ['bé', 'nó', 'em ấy', 'thì sao', 'còn lịch tiêm', 'còn thức ăn'] as const;
+const FOOD_QUERY_PHRASES = ['thức ăn', 'hạt', 'pate', 'đồ ăn'] as const;
+const FOOD_TOKENS = ['hat', 'pate', 'thuc an', 'sup', 'banh', 'snack', 'sua', 'royal canin', 'whiskas', 'nutrience', 'me-o', 'pedigree', 'ganador', 'smartheart', 'zenith', 'hills', 'purina', 'ciao', 'inaba', 'dinh duong', 'canin', 'food'] as const;
 const STRONG_OWNERSHIP = ['của tôi', 'của mình', 'nhà tôi', 'nhà mình', 'bé nhà', 'con nhà'] as const;
 const WEAK_OWNERSHIP = ['sắp tới', 'sắp đến', 'kế tiếp', 'tiếp theo', 'đã đặt', 'đến hạn', 'quá hạn', 'hôm nay', 'ngày mai', 'tuần này'] as const;
 const PRICE_PHRASES = ['giá bao nhiêu', 'giá tiêm', 'bao nhiêu tiền', 'chi phí', 'mấy tiền', 'giá', 'mua ở đâu', 'mua thuốc'] as const;
@@ -1603,6 +1622,21 @@ function matchServices(question: string) {
     .map((x) => x.service);
 }
 
+function matchProducts(question: string) {
+  const asked = new Set(nameTokens(question));
+  return catalogProducts()
+    .filter((p) => p.isActive && p.productType === 'GOODS' && !p.isPrescription)
+    .map((product) => {
+      const name = nameTokens(product.name).filter((t) => !NAME_STOP_WORDS.has(t));
+      const score = name.length ? name.filter((t) => asked.has(t)).length / name.length : 0;
+      return { product, score: score >= 0.5 || (name.length > 0 && asked.has(name[0])) ? score : 0 };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || (a.product.name < b.product.name ? -1 : a.product.name > b.product.name ? 1 : 0))
+    .slice(0, 3)
+    .map((x) => x.product);
+}
+
 function branchAnswer(): string {
   const today = vnDate();
   const lines = activeBranchSummaries().flatMap(({ branchId }) => {
@@ -1615,18 +1649,37 @@ function branchAnswer(): string {
   return lines.length ? `${REPLIES.branchHeader}${lines.join('')}` : REPLIES.noBranch;
 }
 
-/** BR-AI-31: giá dịch vụ và chi nhánh dựng từ dữ liệu, không nhúng, không LLM; null = không có ý định nghiệp vụ, đi tiếp đường cũ (BusinessAnswerService.answer). */
-function businessReply(question: string): string | null {
+/** BR-AI-31: giá dịch vụ/sản phẩm và chi nhánh dựng từ dữ liệu, không nhúng, không LLM; null = không có ý định nghiệp vụ, đi tiếp đường cũ (BusinessAnswerService.answer). */
+function businessReply(question: string): { answer: string; cards: ChatProductCard[] } | null {
   const branch = hasAny(question, BUSINESS_BRANCH);
   const clean = withoutExcluded(question);
   const price = hasAny(clean, BUSINESS_PRICE);
   const matched = price || hasAny(clean, BUSINESS_PRICE_WEAK) ? matchServices(question) : [];
+  const matchedProducts = price ? matchProducts(question) : [];
   const asksPrice = price || matched.length > 0;
   if (!branch && !asksPrice) return null;
   const parts: string[] = [];
-  if (asksPrice) parts.push(matched.length ? [REPLIES.priceHeader, ...matched.map((x) => `- ${x.name}: ${vnd(x.price)}`), REPLIES.priceNote].join('\n') : REPLIES.noPrice);
+  if (asksPrice) {
+    if (!matched.length && !matchedProducts.length) {
+      parts.push(REPLIES.noPrice);
+    } else {
+      const priceSections: string[] = [];
+      if (matched.length) priceSections.push([REPLIES.priceHeader, ...matched.map((x) => `- ${x.name}: ${vnd(x.price)}`), REPLIES.priceNote].join('\n'));
+      if (matchedProducts.length) {
+        priceSections.push([REPLIES.productPriceHeader, ...matchedProducts.map((x) => `- ${x.name}: ${vnd(x.price)}`), REPLIES.productPriceNote].join('\n'));
+      }
+      parts.push(priceSections.join('\n\n'));
+    }
+  }
   if (branch) parts.push(branchAnswer());
-  return parts.join('\n\n');
+  const cards: ChatProductCard[] = matchedProducts.map((p) => ({
+    productId: p.productId,
+    name: p.name,
+    price: p.price,
+    imageUrl: p.imageUrl,
+    reason: null,
+  }));
+  return { answer: parts.join('\n\n'), cards };
 }
 /** Tên thú trùng từ thông dụng chỉ là dấu hiệu sở hữu khi đi sau "bé", "con", "chú", "em" (BR-AI-26). */
 const COMMON_PET_NAMES = ['vàng', 'mít', 'đen', 'nâu', 'trắng', 'xám'] as const;
@@ -1639,18 +1692,28 @@ export function mentionsPet(text: string, name: string): boolean {
   return rx.test(t);
 }
 
-export type PersonalIntent = 'APPOINTMENT_UPCOMING' | 'VACCINATION_SCHEDULE';
+export type PersonalIntent = 'APPOINTMENT_UPCOMING' | 'VACCINATION_SCHEDULE' | 'PRODUCT_RECOMMENDATION' | 'BOARDING_UPCOMING' | 'ORDER_RECENT';
 
 /**
  * BR-AI-26: từ khóa ý định CÙNG dấu hiệu sở hữu. Dấu hiệu mạnh (của tôi, nhà tôi…, hoặc tên thú) đủ một mình; dấu hiệu yếu (sắp tới, quá hạn…) chỉ đủ cho lịch hẹn, không đủ cho tiêm chủng.
  * Câu chứa cụm chỉ giá không là ý định cá nhân. `petNames` rỗng ở endpoint công khai (BR-AI-28a: không có bước so khớp tên thú).
  */
-export function detectPersonalIntent(question: string, petNames: readonly string[]): PersonalIntent | null {
+export function detectPersonalIntent(question: string, petNames: readonly string[], hasActivePet = false): PersonalIntent | null {
   if (hasAny(question, PRICE_BLOCKERS)) return null;
-  const strong = hasAny(question, STRONG_OWNERSHIP) || petNames.some((n) => mentionsPet(question, n));
+  const strong = hasAny(question, STRONG_OWNERSHIP) || petNames.some((n) => mentionsPet(question, n)) || (hasActivePet && hasAny(question, FOLLOWUP_PET_PHRASES));
   const weak = hasAny(question, WEAK_OWNERSHIP);
   if (hasAny(question, APPOINTMENT_PHRASES) && (strong || weak)) return 'APPOINTMENT_UPCOMING';
-  return hasAny(question, VACCINATION_PHRASES) && strong ? 'VACCINATION_SCHEDULE' : null;
+  if (hasAny(question, VACCINATION_PHRASES) && strong) return 'VACCINATION_SCHEDULE';
+  const clean = withoutExcluded(question);
+  const asksPrice = hasAny(clean, BUSINESS_PRICE);
+  if (!asksPrice && hasAny(question, BOARDING_PHRASES) && (strong || weak)) return 'BOARDING_UPCOMING';
+  if (!asksPrice && hasAny(question, ORDER_PHRASES) && !hasPhrase(question, 'chính sách') && (strong || weak || hasAny(question, ORDER_STRONG_PHRASES))) {
+    return 'ORDER_RECENT';
+  }
+  if (!asksPrice && (hasAny(question, PRODUCT_RECO_PHRASES) || (hasAny(question, PRODUCT_RECO_OWNED_PHRASES) && strong))) {
+    return 'PRODUCT_RECOMMENDATION';
+  }
+  return null;
 }
 
 /** BR-AI-12a: email, số điện thoại (`0…`, `+84…`) và dãy 9 hoặc 12 chữ số → `[email]`, `[sđt]`, `[số]`. */
@@ -1673,14 +1736,23 @@ const REPLIES = {
   emergency: 'Đây có thể là tình huống khẩn cấp. Hãy đưa thú tới ngay chi nhánh nhận cấp cứu dưới đây hoặc gọi trước khi đến.',
   emergencyNoBranch: 'Đây có thể là tình huống khẩn cấp. Hãy gọi ngay cho chi nhánh Pet Care gần nhất để được hướng dẫn.',
   needLogin: 'Vui lòng đăng nhập để xem lịch hẹn / lịch tiêm của bạn.',
+  needLoginProduct: 'Vui lòng đăng nhập để mình gợi ý sản phẩm phù hợp với hồ sơ thú cưng của bạn.',
+  needLoginBoarding: 'Vui lòng đăng nhập để xem thông tin đặt chỗ lưu trú của bạn.',
+  needLoginOrder: 'Vui lòng đăng nhập để xem thông tin đơn hàng của bạn.',
   noAppointments: 'Bạn chưa có lịch hẹn sắp tới.',
   noPets: 'Bạn chưa có thú cưng nào còn sống trong hồ sơ. Hãy thêm thú cưng để xem lịch tiêm.',
+  noPetsProduct: 'Bạn chưa có thú cưng nào trong hồ sơ. Hãy thêm thú cưng để nhận gợi ý sản phẩm phù hợp.',
+  noBoarding: 'Bạn chưa có đặt chỗ lưu trú nào sắp tới hoặc đang lưu trú.',
+  noOrder: 'Bạn chưa có đơn hàng online nào.',
   pickPet: 'Bạn muốn xem lịch tiêm của bé nào?',
+  pickPetProduct: 'Bạn muốn gợi ý sản phẩm phù hợp cho bé nào?',
   // T93: chép từ ChatTexts của BE (ADR-0134 "Đã cài ở T90", ADR-0136 "Đã cài ở T92").
   greeting: 'Chào bạn! Mình là trợ lý AI của Pet Care. Bạn cứ hỏi về chăm sóc, dinh dưỡng, vệ sinh hay lịch tiêm của chó mèo nhé.',
   noPrice: 'Mình chưa có dữ liệu giá cho dịch vụ này, bạn xem bảng giá hoặc hỏi lễ tân.',
   priceHeader: 'Giá dịch vụ tại Pet Care:',
   priceNote: 'Giá có thể thay đổi theo từng thú; bạn xem bảng giá hoặc hỏi lễ tân để biết chính xác.',
+  productPriceHeader: 'Giá sản phẩm tại Pet Care:',
+  productPriceNote: 'Bạn có thể bấm vào từng sản phẩm bên dưới để xem chi tiết tại cửa hàng Pet Care.',
   noBranch: 'Mình chưa có dữ liệu chi nhánh lúc này, bạn vui lòng hỏi lễ tân.',
   branchHeader: 'Các chi nhánh Pet Care đang hoạt động:',
   generalPrefix: 'Thông tin tham khảo chung:',
@@ -1695,7 +1767,18 @@ const REPLIES = {
 export function chatResponse(
   result: ChatResult,
   answer: string,
-  extra: { sources?: ChatSource[]; bookingHint?: boolean; emergencyBranches?: EmergencyBranch[]; pets?: PetChoice[]; sourceType?: ChatSourceType | null; disclaimer?: string | null } = {},
+  extra: {
+    sources?: ChatSource[];
+    bookingHint?: boolean;
+    emergencyBranches?: EmergencyBranch[];
+    pets?: PetChoice[];
+    sourceType?: ChatSourceType | null;
+    disclaimer?: string | null;
+    recommendedProducts?: ChatProductCard[];
+    actionLink?: ChatActionLink | null;
+    resolvedPetId?: number | null;
+    petChoiceIntent?: string | null;
+  } = {},
 ): ChatResponse {
   return {
     result,
@@ -1707,6 +1790,10 @@ export function chatResponse(
     emergencyBranches: result === 'EMERGENCY' ? (extra.emergencyBranches ?? []) : [],
     pets: result === 'NEED_PET_CHOICE' ? (extra.pets ?? []) : [],
     sourceType: extra.sourceType !== undefined ? extra.sourceType : sourceTypeOf(result, extra.sources?.length ?? 0),
+    ...(extra.recommendedProducts?.length ? { recommendedProducts: extra.recommendedProducts } : {}),
+    ...(extra.actionLink ? { actionLink: extra.actionLink } : {}),
+    ...(extra.resolvedPetId != null ? { resolvedPetId: extra.resolvedPetId } : {}),
+    ...(extra.petChoiceIntent ? { petChoiceIntent: extra.petChoiceIntent } : {}),
   };
 }
 
@@ -1807,19 +1894,102 @@ function upcomingAppointments(req: MockRequest, pets: PetResponse[], now: number
     .slice(0, aiConfig('ai.personal.appointments_limit'));
 }
 
+function needLoginFor(intent: PersonalIntent): string {
+  if (intent === 'PRODUCT_RECOMMENDATION') return REPLIES.needLoginProduct;
+  if (intent === 'BOARDING_UPCOMING') return REPLIES.needLoginBoarding;
+  if (intent === 'ORDER_RECENT') return REPLIES.needLoginOrder;
+  return REPLIES.needLogin;
+}
+
+function resolvePetChoice(pets: PetResponse[], question: string, activePetId: number | null): { resolved: PetResponse | null; candidates: PetResponse[] } {
+  const named = pets.filter((p) => mentionsPet(question, p.name));
+  if (named.length === 1) return { resolved: named[0], candidates: named };
+  if (named.length > 1) return { resolved: null, candidates: named };
+  if (pets.length === 1) return { resolved: pets[0], candidates: pets };
+  if (activePetId != null) {
+    const remembered = pets.find((p) => p.petId === activePetId);
+    if (remembered) return { resolved: remembered, candidates: [remembered] };
+  }
+  return { resolved: null, candidates: pets };
+}
+
+const STAY_STATUS_LABELS: Record<string, string> = {
+  BOOKED: 'Đã đặt',
+  CHECKED_IN: 'Đang lưu trú',
+  OVERDUE: 'Quá hạn đón',
+  CHECKED_OUT: 'Đã trả thú',
+  CANCELLED: 'Đã hủy',
+  NO_SHOW: 'Không đến',
+};
+
 /** BR-AI-27: câu mẫu, không qua LLM, khách lấy từ token. */
-function personalReply(req: MockRequest, intent: PersonalIntent, question: string, pets: PetResponse[], now: number): ChatResponse {
+function personalReply(req: MockRequest, intent: PersonalIntent, question: string, pets: PetResponse[], now: number, activePetId: number | null): ChatResponse {
   if (intent === 'APPOINTMENT_UPCOMING') {
     const rows = upcomingAppointments(req, pets, now);
     if (!rows.length) return chatResponse('PERSONAL', REPLIES.noAppointments, { bookingHint: true });
     const lines = rows.map((a, i) => `${i + 1}) ${a.petName} — ${a.serviceName} — ${dmy(a.slotDate)} ${a.slotStart} — ${a.branchName} (${a.code})`);
     return chatResponse('PERSONAL', [`Bạn có ${rows.length} lịch hẹn sắp tới:`, ...lines].join('\n'));
   }
+  if (intent === 'BOARDING_UPCOMING') {
+    const emptyLink: ChatActionLink = { label: 'Đặt chỗ lưu trú', path: '/boarding-bookings/new' };
+    const livingIds = new Set(pets.map((p) => p.petId));
+    const list = readAs<{ content: Booking[] }>(boardingRoutes['GET /api/boarding-bookings'], req, {}, { size: '50' })?.content ?? [];
+    const active = list.filter((b) => livingIds.has(b.petId) && (b.status === 'BOOKED' || b.status === 'CHECKED_IN' || b.status === 'OVERDUE')).slice(0, 5);
+    if (!active.length) return chatResponse('PERSONAL', REPLIES.noBoarding, { actionLink: emptyLink });
+    const lines = active.map((b, i) => `${i + 1}) ${b.code} — ${b.petName} — ${b.kennelTypeName} — ${STAY_STATUS_LABELS[b.status] ?? b.status} (${dmy(b.checkInDate)} → ${dmy(b.checkOutDate)}) — ${branchBooking(b.branchId)?.branch.name ?? `Chi nhánh #${b.branchId}`}`);
+    return chatResponse('PERSONAL', [`Bạn có ${active.length} đặt chỗ lưu trú:`, ...lines].join('\n'), {
+      actionLink: { label: 'Xem lưu trú của tôi', path: '/boarding-bookings' },
+    });
+  }
+  if (intent === 'ORDER_RECENT') {
+    const list = readAs<{ content: OnlineOrderSummary[] }>(shopRoutes['GET /api/me/online-orders'], req, {}, { size: '5' })?.content ?? [];
+    if (!list.length) return chatResponse('PERSONAL', REPLIES.noOrder, { actionLink: { label: 'Khám phá cửa hàng', path: '/shop' } });
+    const lines = list.slice(0, 5).map((o, i) => `${i + 1}) ${o.code} — ${ONLINE_ORDER_STATUS_LABELS[o.status] ?? o.status} — ${vnd(o.total)} — ngày ${dmy(o.createdAt.slice(0, 10))}`);
+    return chatResponse('PERSONAL', ['Đơn hàng online gần đây của bạn:', ...lines].join('\n'), {
+      actionLink: { label: 'Xem đơn hàng của tôi', path: '/orders' },
+    });
+  }
+  if (intent === 'PRODUCT_RECOMMENDATION') {
+    if (!pets.length) return chatResponse('PERSONAL', REPLIES.noPetsProduct, { actionLink: { label: 'Thêm thú cưng', path: '/pets' } });
+    const { resolved, candidates } = resolvePetChoice(pets, question, activePetId);
+    if (!resolved) {
+      return chatResponse('NEED_PET_CHOICE', REPLIES.pickPetProduct, {
+        pets: candidates.map((p) => ({ petId: p.petId, name: p.name })),
+        petChoiceIntent: 'PRODUCT_RECOMMENDATION',
+      });
+    }
+    const reco = recommendationsOf(req, resolved, 'PRODUCT', 8);
+    const asksFood = hasAny(question, FOOD_QUERY_PHRASES);
+    const isFood = (item: RecommendedItem) => FOOD_TOKENS.some((t) => foldVi(lowerNfc(item.name)).includes(t));
+    const selected = (asksFood
+      ? [...reco.items.filter(isFood), ...reco.items.filter((x) => !isFood(x))]
+      : reco.items).slice(0, 4);
+    if (!selected.length) {
+      return chatResponse('PERSONAL', `Hiện chưa có sản phẩm phù hợp còn hàng cho ${resolved.name}. Bạn có thể xem thêm tại cửa hàng PetCare.`, {
+        actionLink: { label: 'Xem cửa hàng', path: '/shop' },
+        resolvedPetId: resolved.petId,
+      });
+    }
+    const lines = selected.map((item, i) => `${i + 1}) ${item.name} — ${vnd(item.price)}${item.reasons[0] ? ` (${item.reasons[0]})` : ''}`);
+    const allergenNote = reco.safetyNotes.find((n) => n.code === 'ALLERGEN_MATCH')?.text;
+    const answer = [`Gợi ý sản phẩm phù hợp cho ${resolved.name}:`, ...lines, ...(allergenNote ? ['', `Lưu ý an toàn: ${allergenNote}`] : [])].join('\n');
+    const cards: ChatProductCard[] = selected.map((item) => ({
+      productId: item.itemId,
+      name: item.name,
+      price: item.price,
+      imageUrl: item.imageUrl,
+      reason: item.reasons[0] ?? null,
+    }));
+    return chatResponse('PERSONAL', answer, {
+      recommendedProducts: cards,
+      actionLink: { label: 'Xem tất cả gợi ý', path: '/recommend' },
+      resolvedPetId: resolved.petId,
+    });
+  }
   if (!pets.length) return chatResponse('PERSONAL', REPLIES.noPets, { bookingHint: false });
-  const named = pets.filter((p) => mentionsPet(question, p.name));
-  const candidates = named.length ? named : pets;
-  if (candidates.length === 1) return chatResponse('PERSONAL', vaccinationSummaryOf(req, candidates[0]).message);
-  return chatResponse('NEED_PET_CHOICE', REPLIES.pickPet, { pets: candidates.map((p) => ({ petId: p.petId, name: p.name })) });
+  const { resolved, candidates } = resolvePetChoice(pets, question, activePetId);
+  if (!resolved) return chatResponse('NEED_PET_CHOICE', REPLIES.pickPet, { pets: candidates.map((p) => ({ petId: p.petId, name: p.name })) });
+  return chatResponse('PERSONAL', vaccinationSummaryOf(req, resolved).message, { resolvedPetId: resolved.petId });
 }
 
 const REMEMBERED_PROVIDER_CALLS = 50;
@@ -1834,7 +2004,7 @@ function chat(req: MockRequest, scope: 'public' | 'me'): MockReply {
 
   const b = req.body;
   const previousRaw = isObject(b) ? b.previousQuestions : undefined;
-  if (!isObject(b) || !optString(b.question) || !(previousRaw == null || (Array.isArray(previousRaw) && previousRaw.every((q) => typeof q === 'string')))) return malformed();
+  if (!isObject(b) || !optString(b.question) || !optInt(b.activePetId) || !(previousRaw == null || (Array.isArray(previousRaw) && previousRaw.every((q) => typeof q === 'string')))) return malformed();
   const maxChars = aiConfig('ai.chat.max_question_chars');
   const maxPrevious = aiConfig('ai.chat.max_previous_questions');
   const question = typeof b.question === 'string' ? b.question.trim() : '';
@@ -1857,20 +2027,29 @@ function chat(req: MockRequest, scope: 'public' | 'me'): MockReply {
   }
   const pets = scope === 'me' ? myPets(req).filter((p) => !p.deceasedOn) : [];
   const names = pets.map((p) => p.name);
+  const activePetId = scope === 'me' && typeof b.activePetId === 'number' && pets.some((p) => p.petId === b.activePetId)
+    ? b.activePetId
+    : null;
   // 4. Bệnh án / đơn thuốc của thú cụ thể → từ chối với mọi người dùng (BR-AI-28b).
   if (hasAny(masked, MEDICAL_RECORD_PHRASES) && (hasAny(masked, STRONG_OWNERSHIP) || names.some((n) => mentionsPet(masked, n)))) {
     return ok(chatResponse('MEDICAL_REFUSAL', REPLIES.medicalRecord));
   }
   // 5. Ý định cá nhân: công khai → NEED_LOGIN (BR-AI-28a), /me → PERSONAL / NEED_PET_CHOICE; không nhúng, không LLM, không ghi nội dung.
-  const intent = detectPersonalIntent(masked, names);
-  if (intent) return ok(scope === 'public' ? chatResponse('NEED_LOGIN', REPLIES.needLogin) : personalReply(req, intent, masked, pets, now));
+  const intent = detectPersonalIntent(masked, names, activePetId != null);
+  if (intent) return ok(scope === 'public' ? chatResponse('NEED_LOGIN', needLoginFor(intent)) : personalReply(req, intent, masked, pets, now, activePetId));
 
   // 6. Chỉ ở /me: tên thú → [thú], SAU khi định tuyến ý định (BR-AI-12b).
   const sent = scope === 'me' ? maskPetNames(masked, names) : masked;
-  // 5b. BR-AI-31 (công tắc tắt mặc định): giá dịch vụ và chi nhánh từ dữ liệu, trước hai lớp kiến thức chung và truy hồi; không nhúng, không LLM, không ghi nhật ký nhà cung cấp.
+  // 5b. BR-AI-31 (công tắc tắt mặc định): giá dịch vụ/sản phẩm và chi nhánh từ dữ liệu, trước hai lớp kiến thức chung và truy hồi; không nhúng, không LLM, không ghi nhật ký nhà cung cấp.
   if (aiFlag(BUSINESS_FLAG)) {
     const reply = businessReply(sent);
-    if (reply) return ok(chatResponse('ANSWERED', reply, { sourceType: 'DATABASE', disclaimer: null }));
+    if (reply) {
+      return ok(chatResponse('ANSWERED', reply.answer, {
+        sourceType: 'DATABASE',
+        disclaimer: null,
+        ...(reply.cards.length ? { recommendedProducts: reply.cards, actionLink: { label: 'Xem cửa hàng', path: '/shop' } } : {}),
+      }));
+    }
   }
   // 5c. BR-AI-33 (công tắc tắt mặc định): lời chào và cụm rủi ro y khoa trả câu mẫu tất định, trước nhúng và LLM.
   const general = aiFlag(GENERAL_FLAG);

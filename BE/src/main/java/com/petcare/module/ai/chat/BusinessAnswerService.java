@@ -14,12 +14,18 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
+import com.petcare.module.ai.dto.ChatProductCard;
 import com.petcare.module.branch.api.BranchQueryApi;
 import com.petcare.module.branch.api.BranchQueryApi.BranchStatus;
 import com.petcare.module.branch.api.BranchQueryApi.BranchSummary;
 import com.petcare.module.branch.api.BranchQueryApi.TimeRange;
 import com.petcare.module.catalog.api.CatalogQueryApi;
+import com.petcare.module.catalog.api.CatalogQueryApi.ProductDisplay;
+import com.petcare.module.catalog.api.CatalogQueryApi.ProductInfo;
+import com.petcare.module.catalog.api.CatalogQueryApi.RecommendDisplay;
+import com.petcare.module.catalog.api.CatalogQueryApi.Recommendable;
 import com.petcare.module.catalog.api.CatalogQueryApi.ServiceInfo;
+import com.petcare.module.catalog.api.ProductType;
 
 /**
  * Câu mẫu giá dịch vụ và chi nhánh dựng từ CSDL, không qua embedding hay LLM (BR-AI-31, docs/adr/0134 "Đã cài ở T90").
@@ -52,13 +58,14 @@ class BusinessAnswerService {
         boolean price = BusinessIntents.isPrice(question);
         boolean weak = BusinessIntents.mentionsWeakPrice(question);
         List<ServiceInfo> matched = price || weak ? matchServices(question) : List.of();
+        List<ProductInfo> matchedProducts = price ? matchProducts(question) : List.of();
         boolean asksPrice = price || !matched.isEmpty();
         if (!branch && !asksPrice) {
             return Optional.empty();
         }
         List<String> parts = new ArrayList<>();
         if (asksPrice) {
-            parts.add(priceAnswer(matched));
+            parts.add(priceAnswer(matched, matchedProducts));
         }
         if (branch) {
             parts.add(branchAnswer());
@@ -66,15 +73,47 @@ class BusinessAnswerService {
         return Optional.of(String.join("\n\n", parts));
     }
 
-    private static String priceAnswer(List<ServiceInfo> matched) {
+    List<ChatProductCard> matchedProductCards(String question) {
+        if (!BusinessIntents.isPrice(question)) {
+            return List.of();
+        }
+        List<ProductInfo> matched = matchProducts(question);
         if (matched.isEmpty()) {
+            return List.of();
+        }
+        RecommendDisplay display = catalog.findRecommendDisplay(List.of(),
+                matched.stream().map(ProductInfo::productId).toList());
+        Map<Long, ProductDisplay> displays = display == null || display.products() == null
+                ? Map.of() : display.products();
+        return matched.stream()
+                .map(p -> {
+                    ProductDisplay d = displays.get(p.productId());
+                    return new ChatProductCard(p.productId(), p.name(), p.price(),
+                            d == null ? null : d.imageUrl(), null);
+                })
+                .toList();
+    }
+
+    private static String priceAnswer(List<ServiceInfo> matchedServices, List<ProductInfo> matchedProducts) {
+        if (matchedServices.isEmpty() && matchedProducts.isEmpty()) {
             return ChatTexts.BUSINESS_NO_PRICE;
         }
-        StringBuilder text = new StringBuilder(ChatTexts.BUSINESS_PRICE_HEADER);
-        for (ServiceInfo service : matched) {
-            text.append("\n- ").append(service.name()).append(": ").append(vnd(service.price()));
+        List<String> sections = new ArrayList<>();
+        if (!matchedServices.isEmpty()) {
+            StringBuilder text = new StringBuilder(ChatTexts.BUSINESS_PRICE_HEADER);
+            for (ServiceInfo service : matchedServices) {
+                text.append("\n- ").append(service.name()).append(": ").append(vnd(service.price()));
+            }
+            sections.add(text.append('\n').append(ChatTexts.BUSINESS_PRICE_NOTE).toString());
         }
-        return text.append('\n').append(ChatTexts.BUSINESS_PRICE_NOTE).toString();
+        if (!matchedProducts.isEmpty()) {
+            StringBuilder text = new StringBuilder(ChatTexts.BUSINESS_PRODUCT_PRICE_HEADER);
+            for (ProductInfo product : matchedProducts) {
+                text.append("\n- ").append(product.name()).append(": ").append(vnd(product.price()));
+            }
+            sections.add(text.append('\n').append(ChatTexts.BUSINESS_PRODUCT_PRICE_NOTE).toString());
+        }
+        return String.join("\n\n", sections);
     }
 
     private String branchAnswer() {
@@ -123,6 +162,25 @@ class BusinessAnswerService {
                 .filter(scored -> scored.score() > 0)
                 .sorted(Comparator.comparingDouble(Scored::score).reversed().thenComparing(scored -> scored.service().name()))
                 .limit(MAX_SERVICES).map(Scored::service).toList();
+    }
+
+    /** Tối đa {@value #MAX_SERVICES} sản phẩm {@code GOODS} không kê đơn đang kinh doanh khớp tên. */
+    private List<ProductInfo> matchProducts(String question) {
+        Recommendable rec = catalog.listRecommendable();
+        if (rec == null || rec.products() == null || rec.products().isEmpty()) {
+            return List.of();
+        }
+        Set<String> asked = Set.copyOf(tokens(question));
+        record Scored(ProductInfo product, double score) {}
+        return rec.products().stream()
+                .filter(p -> p.active() && p.type() == ProductType.GOODS && !p.prescription())
+                .map(p -> new Scored(p, score(asked, p.name())))
+                .filter(scored -> scored.score() > 0)
+                .sorted(Comparator.comparingDouble(Scored::score).reversed()
+                        .thenComparing(scored -> scored.product().name()))
+                .limit(MAX_SERVICES)
+                .map(Scored::product)
+                .toList();
     }
 
     /** 0 nếu không khớp; ngược lại tỉ lệ từ của tên có trong câu hỏi (từ đầu của tên có trong câu thì đủ để khớp). */

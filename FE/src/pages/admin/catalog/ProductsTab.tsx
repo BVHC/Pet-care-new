@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { ArrowDown, ArrowUp, Edit, Eye, EyeOff, ImageOff, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Edit, Eye, EyeOff, Plus, Search, Trash2 } from 'lucide-react';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { Card, CardContent } from '../../../components/ui/card';
@@ -21,7 +21,7 @@ import {
 } from '../../../shared/types/catalog';
 import { ActiveBadge, Checkbox, EmptyRow, Field, FormError, NoticeBar, selectClass, type Notice } from '../../../components/admin/form-ui';
 import { Pager } from '../../../components/admin/Pager';
-import { ImageUploadButton } from '../../../components/admin/ImageUploadButton';
+import { ImageThumb, ImageUploadButton } from '../../../components/admin/ImageUploadButton';
 
 const PAGE_SIZE = 20;
 /** Giới hạn ảnh phụ của BE (`galleryUrls`, tối đa 8) và độ dài mỗi đường dẫn (như `imageUrl`). */
@@ -411,7 +411,7 @@ function ProductForm({
       <Field label="Ảnh bìa" hint="Hiện ở thẻ sản phẩm trong cửa hàng, giỏ hàng và gợi ý AI. Tải ảnh lên hoặc dán đường dẫn.">
         {(id) => (
           <div className="flex flex-wrap items-center gap-2">
-            <Thumb key={form.imageUrl.trim()} url={form.imageUrl.trim()} />
+            <ImageThumb key={form.imageUrl.trim()} url={form.imageUrl.trim()} />
             <Input
               id={id}
               className="min-w-0 flex-1"
@@ -427,20 +427,6 @@ function ProductForm({
       <GalleryField urls={form.gallery} onChange={(gallery) => set({ gallery })} onAppend={appendGallery} onBusyChange={onUploadBusy} />
       <FormError message={error} />
     </FormModal>
-  );
-}
-
-/** Ảnh xem trước nhỏ; đường dẫn trống hoặc ảnh tải lỗi thì hiện khung trống (đổi đường dẫn thì thử lại nhờ `key`). */
-function Thumb({ url }: { url: string }) {
-  const [broken, setBroken] = useState(false);
-  return (
-    <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-md border border-(--color-border-default) bg-(--bg-tertiary)">
-      {url && !broken ? (
-        <img src={url} alt="" onError={() => setBroken(true)} className="h-full w-full object-cover" />
-      ) : (
-        <ImageOff className="h-4 w-4 text-(--text-tertiary)" aria-hidden />
-      )}
-    </span>
   );
 }
 
@@ -474,7 +460,7 @@ function GalleryField({
       </div>
       {urls.map((url, i) => (
         <div key={i} className="flex items-center gap-2">
-          <Thumb key={url.trim()} url={url.trim()} />
+          <ImageThumb key={url.trim()} url={url.trim()} />
           <Input
             aria-label={`Đường dẫn ảnh phụ ${i + 1}`}
             value={url}

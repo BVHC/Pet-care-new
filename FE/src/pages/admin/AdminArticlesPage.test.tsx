@@ -287,7 +287,7 @@ describe('soạn và sửa bài', () => {
     const slug = within(form).getByLabelText('Đường dẫn (slug)');
     await user.clear(slug);
     await user.type(slug, 'Sai Slug');
-    await user.type(within(form).getByLabelText('Ảnh bìa (URL https)'), 'http://e.com/a.png');
+    await user.type(within(form).getByLabelText('Ảnh bìa'), 'http://e.com/a.png');
     await submit(user, form, 'Lưu nháp');
 
     expect(within(form).getByText('Đường dẫn chỉ gồm chữ thường không dấu, số và dấu gạch ngang.')).toBeInTheDocument();
@@ -418,7 +418,7 @@ describe('soạn và sửa bài', () => {
     expect(update).toHaveBeenLastCalledWith(1, { title: `${T.royal} (cập nhật)` });
 
     form = await openEdit(user, /\(cập nhật\)$/);
-    await user.clear(within(form).getByLabelText('Ảnh bìa (URL https)'));
+    await user.clear(within(form).getByLabelText('Ảnh bìa'));
     await user.clear(within(form).getByLabelText('Tóm tắt'));
     await submit(user, form, 'Lưu thay đổi');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

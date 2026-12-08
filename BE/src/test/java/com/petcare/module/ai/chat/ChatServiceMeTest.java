@@ -299,6 +299,31 @@ class ChatServiceMeTest {
         assertThat(llm.calls()).isEmpty();
     }
 
+    @Test
+    void aGuestAskingForProductRecommendationsGetsNeedLoginAndNeverCallsLlm() {
+        ChatResponse response = service.ask(new ChatRequest("có sản phẩm nào phù hợp với bé nhà tôi", null));
+
+        assertThat(response.result()).isEqualTo(ChatResult.NEED_LOGIN);
+        assertThat(response.answer()).isEqualTo(ChatTexts.NEED_LOGIN_PRODUCT);
+        assertThat(embeddings.calls()).isZero();
+        assertThat(llm.calls()).isEmpty();
+    }
+
+    @Test
+    void activePetIdIsRememberedAcrossTurnsAndUnownedPetIdIsIgnored() {
+        ChatResponse followUp = service.askAsCustomer(ACCOUNT_MULTI,
+                new ChatRequest("lịch tiêm của bé thì sao", null, 15L));
+
+        assertThat(followUp.result()).isEqualTo(ChatResult.PERSONAL);
+        assertThat(followUp.resolvedPetId()).isEqualTo(15L);
+        verify(vaccinations).summarize(CUSTOMER_MULTI, 15L);
+
+        ChatResponse foreign = service.askAsCustomer(ACCOUNT_MULTI,
+                new ChatRequest("lịch tiêm của bé thì sao", null, 999L));
+
+        assertThat(foreign.result()).isNotEqualTo(ChatResult.PERSONAL);
+    }
+
     // ---- kiểm đầu vào -----------------------------------------------------------------------------------------------
 
     @Test

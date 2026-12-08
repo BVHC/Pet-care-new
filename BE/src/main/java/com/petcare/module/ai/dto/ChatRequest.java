@@ -18,5 +18,12 @@ public record ChatRequest(
 
         @Schema(description = "Tối đa 3 câu hỏi trước **của chính người dùng**, mỗi câu ≤ 500 ký tự. Không có trường cho "
                 + "câu trả lời của trợ lý (BR-AI-08)", example = "[\"Mochi tiêm khi nào?\"]", nullable = true)
-        List<String> previousQuestions) {
+        List<String> previousQuestions,
+
+        @Schema(description = "Id thú cưng đang chọn / được nhắc gần nhất trong phiên chat", nullable = true)
+        Long activePetId) {
+
+    public ChatRequest(String question, List<String> previousQuestions) {
+        this(question, previousQuestions, null);
+    }
 }

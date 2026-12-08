@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -8,12 +8,17 @@ import { apiClient } from '../../shared/api/axios';
 import { MOCK_PASSWORD } from '../../shared/api/mock/identity.mock';
 import { installMockApi } from '../../shared/api/mock/mock-api';
 import { useSession } from '../../shared/stores/session.store';
+import { isUploadConfigured, uploadImage } from '../../shared/utils/cloudinary';
 import PetsPage from './PetsPage';
+
+vi.mock('../../shared/utils/cloudinary', () => ({ isUploadConfigured: vi.fn(), uploadImage: vi.fn() }));
 
 // khach@petcare.vn: Mochi (có bệnh án, hẹn tái khám 24/10/2026), Bim (có mũi tiêm), Tôm.
 
 beforeAll(() => installMockApi(apiClient));
 beforeEach(async () => {
+  vi.mocked(isUploadConfigured).mockReturnValue(true);
+  vi.mocked(uploadImage).mockReset();
   useSession.getState().clear();
   await useSession.getState().login({ email: 'khach@petcare.vn', password: MOCK_PASSWORD });
 });
@@ -90,5 +95,18 @@ describe('PetsPage (UC24, UC25)', () => {
     expect(await within(dialog).findByRole('button', { name: 'Gà' })).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: 'Lưu thay đổi' })).toBeDisabled();
     expect(put).not.toHaveBeenCalled();
+  });
+
+  it('tải ảnh thú cưng lên điền vào ô Ảnh thú cưng', async () => {
+    vi.mocked(uploadImage).mockResolvedValueOnce('https://res.cloudinary.com/demo/image/upload/v1/petcare/pet.jpg');
+    const user = renderPage();
+    await user.click(await screen.findByText('Mochi'));
+    const drawer = await screen.findByRole('dialog', { name: /Mochi/ });
+    await user.click(within(drawer).getByRole('button', { name: /Sửa thông tin/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa thông tin Mochi' });
+    await user.upload(within(dialog).getByLabelText('Tải ảnh lên (chọn tệp)'), new File(['p'], 'pet.png', { type: 'image/png' }));
+    await waitFor(() =>
+      expect(within(dialog).getByLabelText('Ảnh thú cưng')).toHaveValue('https://res.cloudinary.com/demo/image/upload/v1/petcare/pet.jpg'),
+    );
   });
 });

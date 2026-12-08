@@ -21,7 +21,8 @@ public class PersonalIntentRouter {
     private static final String RESOURCE = "ai/ai-personal-intent.txt";
     private static final String PET_MASK = "[thú]";
     private static final List<String> SECTIONS = List.of("STRONG", "WEAK", "APPOINTMENT", "VACCINATION", "PRICE",
-            "RECORD", "COMMON_PET_NAMES", "PET_NAME_PREFIX");
+            "RECORD", "COMMON_PET_NAMES", "PET_NAME_PREFIX", "BOARDING", "ORDER", "ORDER_STRONG",
+            "PRODUCT_RECO", "PRODUCT_RECO_OWNED", "FOLLOWUP_PET");
 
     private final List<String> strong;
     private final List<String> weak;
@@ -31,6 +32,12 @@ public class PersonalIntentRouter {
     private final List<String> record;
     private final List<String> commonPetNames;
     private final List<String> petNamePrefixes;
+    private final List<String> boarding;
+    private final List<String> order;
+    private final List<String> orderStrong;
+    private final List<String> productReco;
+    private final List<String> productRecoOwned;
+    private final List<String> followupPet;
 
     public PersonalIntentRouter() {
         Map<String, List<String>> rules = ResourceLines.readSections(RESOURCE, SECTIONS);
@@ -42,18 +49,43 @@ public class PersonalIntentRouter {
         this.record = rules.get("RECORD");
         this.commonPetNames = rules.get("COMMON_PET_NAMES").stream().map(PhraseMatcher::norm).toList();
         this.petNamePrefixes = rules.get("PET_NAME_PREFIX");
+        this.boarding = rules.get("BOARDING");
+        this.order = rules.get("ORDER");
+        this.orderStrong = rules.get("ORDER_STRONG");
+        this.productReco = rules.get("PRODUCT_RECO");
+        this.productRecoOwned = rules.get("PRODUCT_RECO_OWNED");
+        this.followupPet = rules.get("FOLLOWUP_PET");
     }
 
     public Optional<PersonalIntent> detect(String question, List<String> petNames) {
+        return detect(question, petNames, false);
+    }
+
+    public Optional<PersonalIntent> detect(String question, List<String> petNames, boolean hasActivePet) {
         if (PhraseMatcher.anyPhrase(question, price)) {
             return Optional.empty();
         }
-        boolean strongSign = hasStrongSign(question, petNames);
-        if (PhraseMatcher.anyPhrase(question, appointment) && (strongSign || PhraseMatcher.anyPhrase(question, weak))) {
+        boolean strongSign = hasStrongSign(question, petNames)
+                || (hasActivePet && PhraseMatcher.anyPhrase(question, followupPet));
+        boolean weakSign = PhraseMatcher.anyPhrase(question, weak);
+        if (PhraseMatcher.anyPhrase(question, appointment) && (strongSign || weakSign)) {
             return Optional.of(PersonalIntent.APPOINTMENT_UPCOMING);
         }
         if (PhraseMatcher.anyPhrase(question, vaccination) && strongSign) {
             return Optional.of(PersonalIntent.VACCINATION_SCHEDULE);
+        }
+        boolean asksPrice = BusinessIntents.isPrice(question);
+        if (!asksPrice && PhraseMatcher.anyPhrase(question, boarding) && (strongSign || weakSign)) {
+            return Optional.of(PersonalIntent.BOARDING_UPCOMING);
+        }
+        if (!asksPrice && PhraseMatcher.anyPhrase(question, order)
+                && !PhraseMatcher.anyPhrase(question, List.of("chính sách"))
+                && (strongSign || weakSign || PhraseMatcher.anyPhrase(question, orderStrong))) {
+            return Optional.of(PersonalIntent.ORDER_RECENT);
+        }
+        if (!asksPrice && (PhraseMatcher.anyPhrase(question, productReco)
+                || (PhraseMatcher.anyPhrase(question, productRecoOwned) && strongSign))) {
+            return Optional.of(PersonalIntent.PRODUCT_RECOMMENDATION);
         }
         return Optional.empty();
     }

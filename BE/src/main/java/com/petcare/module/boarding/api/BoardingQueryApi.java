@@ -50,6 +50,14 @@ public interface BoardingQueryApi {
     /** Đặt chỗ BOOKED/CHECKED_IN/OVERDUE của khách — việc dở khi khóa tài khoản khách (BR-QT-11, Q2). */
     List<StaySummary> findActiveStaysByCustomer(Long customerId);
 
+    /** Chi tiết đặt chỗ đang hoạt động (BOOKED/CHECKED_IN/OVERDUE) của khách cho trợ lý AI. */
+    record ActiveStayDetail(Long bookingId, String code, Long branchId, Long petId, Long kennelTypeId,
+                            StayStatus status, LocalDate checkInDate, LocalDate checkOutDate) {}
+
+    default List<ActiveStayDetail> findActiveStayDetailsByCustomer(Long customerId) {
+        return List.of();
+    }
+
     /**
      * Đặt chỗ lưu trú đang giữ thú trong chuồng ({@code CHECKED_IN} hoặc {@code OVERDUE}) — nhập viện từ lưu trú
      * (BR-LT-13b) và chặn nhập từ lượt khám khi thú đang lưu trú (docs/adr/0148). Một thú không có hai đặt chỗ chồng

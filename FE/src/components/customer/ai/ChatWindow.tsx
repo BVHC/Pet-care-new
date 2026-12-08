@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { CalendarClock, CalendarDays, Info, Minimize2, RotateCcw, Send, Sparkles, Stethoscope, Syringe } from 'lucide-react'
+import { CalendarClock, CalendarDays, Info, Minimize2, RotateCcw, Send, ShoppingBag, Sparkles, Stethoscope, Syringe } from 'lucide-react'
 import { AI_LIMITS, AI_PROVIDER_NOTICE } from '../../../shared/types/ai'
 import { ChatEntryView } from './ChatMessages'
 import type { useChat } from './useChat'
@@ -9,6 +9,7 @@ const QUICK_PROMPTS = [
   { icon: Syringe, query: 'Chó con tiêm phòng dại lúc mấy tuần?' },
   { icon: CalendarDays, query: 'Lịch tiêm của bé nhà tôi' },
   { icon: CalendarClock, query: 'Sắp tới tôi có lịch hẹn không?' },
+  { icon: ShoppingBag, query: 'Có sản phẩm nào phù hợp với bé nhà tôi?' },
 ]
 
 // Khung neo ở góc dưới phải nên kéo góc trên trái ra ngoài là phình to. Cỡ không nhớ qua lần đóng / mở (shortcut: dùng lại cỡ cũ khi cần thì lưu localStorage).
@@ -22,6 +23,7 @@ const clampSize = (w: number, h: number) => ({
 /** Cửa sổ chat của mascot: tin nhắn, gợi ý nhanh, ô nhập và dòng thông báo bắt buộc BR-AI-25. Đổi cỡ bằng kéo góc trên trái, phím mũi tên, bấm đúp để về mặc định. */
 export function ChatWindow({ chat, onClose }: { chat: ReturnType<typeof useChat>; onClose: () => void }) {
   const [text, setText] = useState('')
+  const [noticeCollapsed, setNoticeCollapsed] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLElement>(null)
   const drag = useRef<{ x: number; y: number; w: number; h: number } | null>(null)
@@ -116,11 +118,20 @@ export function ChatWindow({ chat, onClose }: { chat: ReturnType<typeof useChat>
         </div>
       </div>
 
-      {/* BR-AI-25: luôn hiện khi còn chạy gói free của nhà cung cấp */}
-      <p className="flex items-start gap-1.5 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-900 border-b border-amber-100">
+      {/* BR-AI-25: luôn hiện khi còn chạy gói free của nhà cung cấp; cho phép thu gọn sau khi đọc. */}
+      <div className="flex items-start gap-1.5 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-900 border-b border-amber-100">
         <Info size={13} className="mt-px shrink-0" aria-hidden />
-        <span>{AI_PROVIDER_NOTICE}</span>
-      </p>
+        <span className="min-w-0 flex-1">
+          {noticeCollapsed ? 'Thông báo về dữ liệu gửi Google AI.' : AI_PROVIDER_NOTICE}
+        </span>
+        <button
+          type="button"
+          onClick={() => setNoticeCollapsed((c) => !c)}
+          className="shrink-0 font-semibold text-amber-800 underline underline-offset-2 hover:text-amber-950"
+        >
+          {noticeCollapsed ? 'Chi tiết' : 'Thu gọn'}
+        </button>
+      </div>
 
       <div role="log" aria-live="polite" className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#fdfbf9] text-xs">
         {chat.entries.map((entry) => (

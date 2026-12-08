@@ -63,6 +63,19 @@ export interface ChatRequest {
   question: string;
   /** Tối đa 3 câu hỏi trước CỦA CHÍNH người dùng; không có chỗ cho câu trả lời của trợ lý (BR-AI-08). */
   previousQuestions?: string[] | null;
+  /** Id thú cưng đang chọn / nhắc gần nhất trong phiên chat. */
+  activePetId?: number | null;
+}
+export interface ChatProductCard {
+  productId: number;
+  name: string;
+  price: number;
+  imageUrl?: string | null;
+  reason?: string | null;
+}
+export interface ChatActionLink {
+  label: string;
+  path: string;
 }
 export interface ChatSource {
   documentId: number;
@@ -90,10 +103,18 @@ export interface ChatResponse {
   bookingHint: boolean;
   /** Chỉ có với EMERGENCY (BR-AI-03). */
   emergencyBranches: EmergencyBranch[];
-  /** Chỉ có với NEED_PET_CHOICE: giao diện cho chọn rồi gọi `getVaccinationSummary` (BR-AI-27). */
+  /** Chỉ có với NEED_PET_CHOICE: giao diện cho chọn rồi gọi endpoint theo ý định (BR-AI-27). */
   pets: PetChoice[];
   /** Nguồn của câu trả lời (BR-AI-34), trường tùy chọn; không có với OUT_OF_SCOPE và UNAVAILABLE. */
   sourceType?: ChatSourceType | null;
+  /** Thẻ sản phẩm gợi ý hoặc khớp giá sản phẩm. */
+  recommendedProducts?: ChatProductCard[];
+  /** Nút điều hướng theo ngữ cảnh trả lời. */
+  actionLink?: ChatActionLink | null;
+  /** Id thú vừa xác định để nhớ qua lượt hỏi kế tiếp. */
+  resolvedPetId?: number | null;
+  /** Ý định đang chờ chọn thú khi NEED_PET_CHOICE. */
+  petChoiceIntent?: string | null;
 }
 
 // ─── Trợ lý theo thú (#3, #4) ───

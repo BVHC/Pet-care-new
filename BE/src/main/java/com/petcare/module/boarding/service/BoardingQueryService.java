@@ -128,6 +128,27 @@ public class BoardingQueryService implements BoardingQueryApi {
                 + " ORDER BY b.id", (rs, n) -> toSummary(rs), customerId);
     }
 
+    @Override
+    public List<ActiveStayDetail> findActiveStayDetailsByCustomer(Long customerId) {
+        if (customerId == null) {
+            return List.of();
+        }
+        return jdbc.query("""
+                SELECT id, code, branch_id, pet_id, kennel_type_id, status, check_in_date, check_out_date
+                FROM boarding_bookings
+                WHERE customer_id = ? AND status IN ('BOOKED', 'CHECKED_IN', 'OVERDUE')
+                ORDER BY check_in_date ASC, id ASC
+                """, (rs, n) -> new ActiveStayDetail(
+                rs.getLong("id"),
+                rs.getString("code"),
+                rs.getLong("branch_id"),
+                rs.getLong("pet_id"),
+                rs.getLong("kennel_type_id"),
+                StayStatus.valueOf(rs.getString("status")),
+                rs.getObject("check_in_date", LocalDate.class),
+                rs.getObject("check_out_date", LocalDate.class)), customerId);
+    }
+
     /** I-7 (UC92): mọi đặt chỗ của thú, mới nhất trước (theo ngày nhận, rồi id). */
     @Override
     public List<StayOfPet> findStaysOfPet(Long petId) {

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Eye, Pencil } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { FormModal, Modal, ModalBody, ModalHeader, ModalTitle } from '../../../components/ui/modal-templates';
@@ -8,7 +7,7 @@ import { fieldErrorsOf, plainMessage, toApiError, type ApiError } from '../../..
 import { articlexApi } from '../../../shared/api/articlex.api';
 import { useArticlexMutation, useMyArticle } from '../../../shared/hooks/useArticlex';
 import { ARTICLEX_LIMITS, type CreateMyArticleRequest, type MyArticle, type UpdateMyArticleRequest } from '../../../shared/types/articlex';
-import { previewDocument } from './preview';
+import { ArticleContentField, ArticleCoverField } from './ArticleFields';
 
 interface Draft {
   categoryId: string;
@@ -107,11 +106,12 @@ export function MyArticleEditor({
 function MyArticleForm({ article, categories, onClose, onSaved }: { article: MyArticle | null; categories: CategoryOption[]; onClose: () => void; onSaved: (text: string) => void }) {
   const [original] = useState(article); // ảnh chụp lúc mở form: "đã đổi" tính theo nó
   const [draft, setDraft] = useState(() => draftOf(original));
-  const [preview, setPreview] = useState(false);
+  const [uploading, setUploading] = useState(0);
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<ApiError | null>(null);
   const create = useArticlexMutation(articlexApi.createMy);
   const update = useArticlexMutation((v: { id: number; patch: UpdateMyArticleRequest }) => articlexApi.updateMy(v.id, v.patch));
+  const onUploadBusy = (busy: boolean) => setUploading((n) => n + (busy ? 1 : -1));
   const set = (change: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...change }));
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([key]) => !(key in change))));
@@ -151,46 +151,43 @@ function MyArticleForm({ article, categories, onClose, onSaved }: { article: MyA
       onSubmit={submit}
       submitText={original ? 'Lưu thay đổi' : 'Lưu nháp'}
       loading={create.isPending || update.isPending}
+      submitDisabled={uploading > 0}
       size="xl"
     >
       <Field label="Tiêu đề" error={shown.title} hint={`${draft.title.length}/${ARTICLEX_LIMITS.title}`}>
         {(id) => <Input id={id} value={draft.title} maxLength={ARTICLEX_LIMITS.title} onChange={(e) => set({ title: e.target.value })} />}
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Chuyên mục" error={shown.categoryId} hint="Bắt buộc khi gửi duyệt.">
-          {(id) => (
-            <select id={id} className={selectClass} value={draft.categoryId} onChange={(e) => set({ categoryId: e.target.value })}>
-              <option value="">— Chọn chuyên mục —</option>
-              {options.map((c) => (
-                <option key={c.categoryId} value={c.categoryId}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="Ảnh bìa (URL https)" error={shown.coverImageUrl} hint="Tùy chọn.">
-          {(id) => <Input id={id} inputMode="url" value={draft.coverImageUrl} maxLength={ARTICLEX_LIMITS.coverImageUrl} onChange={(e) => set({ coverImageUrl: e.target.value })} />}
-        </Field>
-      </div>
+      <Field label="Chuyên mục" error={shown.categoryId} hint="Bắt buộc khi gửi duyệt.">
+        {(id) => (
+          <select id={id} className={selectClass} value={draft.categoryId} onChange={(e) => set({ categoryId: e.target.value })}>
+            <option value="">— Chọn chuyên mục —</option>
+            {options.map((c) => (
+              <option key={c.categoryId} value={c.categoryId}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <ArticleCoverField
+        value={draft.coverImageUrl}
+        error={shown.coverImageUrl}
+        maxLength={ARTICLEX_LIMITS.coverImageUrl}
+        onChange={(coverImageUrl) => set({ coverImageUrl })}
+        onBusyChange={onUploadBusy}
+      />
       <Field label="Tóm tắt" error={shown.summary} hint={`${draft.summary.length}/${ARTICLEX_LIMITS.summary}`}>
         {(id) => <textarea id={id} className="input" rows={3} value={draft.summary} maxLength={ARTICLEX_LIMITS.summary} onChange={(e) => set({ summary: e.target.value })} />}
       </Field>
-      <Field label="Nội dung (HTML)" error={shown.content}>
-        {(id) => (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs text-(--text-tertiary)">Link và ảnh chỉ nhận https. Thẻ ngoài danh sách cho phép, script và thuộc tính sự kiện bị bỏ khi lưu.</p>
-              <Button type="button" size="sm" variant="outline" onClick={() => setPreview((p) => !p)}>
-                {preview ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                {preview ? 'Tiếp tục soạn' : 'Xem trước'}
-              </Button>
-            </div>
-            <textarea id={id} hidden={preview} className="input min-h-64 font-mono text-sm" rows={12} spellCheck={false} value={draft.content} onChange={(e) => set({ content: e.target.value })} />
-            {preview && <iframe title="Xem trước bài viết" sandbox="" srcDoc={previewDocument(draft.content)} className="h-80 w-full rounded-lg border border-(--border-color) bg-white" />}
-          </div>
-        )}
-      </Field>
+      <ArticleContentField
+        value={draft.content}
+        error={shown.content}
+        onChange={(content) => set({ content })}
+        onTitleHint={(hint) => {
+          if (!draft.title.trim()) set({ title: hint.slice(0, ARTICLEX_LIMITS.title) });
+        }}
+        onBusyChange={onUploadBusy}
+      />
       <FormError message={generic} />
     </FormModal>
   );

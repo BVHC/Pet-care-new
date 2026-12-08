@@ -789,6 +789,15 @@ body {
   justify-content: space-between;
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Fallback alias for legacy font-bayon classes to use Baloo 2 */
 .font-bayon {
   font-family: var(--font-friendly), sans-serif;

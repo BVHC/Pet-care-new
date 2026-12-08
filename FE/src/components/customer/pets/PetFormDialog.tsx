@@ -6,6 +6,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Checkbox, Field, FormError, selectClass } from '@/components/admin/form-ui';
+import { ImageThumb, ImageUploadButton } from '@/components/admin/ImageUploadButton';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -123,6 +124,7 @@ function PetForm(props: Props) {
   const [allergyDraft, setAllergyDraft] = useState<PetAllergyInput[] | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
+  const [uploading, setUploading] = useState(false);
   const addForCustomer = useAddPetForCustomer(forCustomer ?? 0);
   const addMine = useAddMyPet();
   const update = useUpdatePet(editing?.petId ?? 0);
@@ -266,8 +268,21 @@ function PetForm(props: Props) {
           )}
         </Field>
         <div className="sm:col-span-2">
-          <Field label="Đường dẫn ảnh" error={errors.photoUrl} hint="Chưa có tải ảnh lên, dán đường dẫn ảnh (customer-v1 Q1).">
-            {(id) => <Input id={id} value={draft.photoUrl} maxLength={500} onChange={(e) => set('photoUrl', e.target.value)} />}
+          <Field label="Ảnh thú cưng" error={errors.photoUrl} hint="Tải ảnh từ máy lên (tối đa 5 MB) hoặc dán đường dẫn ảnh; để trống nếu chưa có.">
+            {(id) => (
+              <div className="flex flex-wrap items-center gap-2">
+                <ImageThumb key={draft.photoUrl.trim()} url={draft.photoUrl.trim()} />
+                <Input
+                  id={id}
+                  className="min-w-0 flex-1"
+                  value={draft.photoUrl}
+                  maxLength={500}
+                  placeholder="https://…"
+                  onChange={(e) => set('photoUrl', e.target.value)}
+                />
+                <ImageUploadButton label="Tải ảnh lên" onUploaded={([url]) => set('photoUrl', url)} onBusyChange={setUploading} />
+              </div>
+            )}
           </Field>
         </div>
       </div>
@@ -282,7 +297,7 @@ function PetForm(props: Props) {
         <Button type="button" variant="outline" onClick={() => props.onOpenChange(false)}>
           Hủy
         </Button>
-        <Button type="submit" disabled={pending || !allergiesReady}>
+        <Button type="submit" disabled={pending || uploading || !allergiesReady}>
           {pending ? 'Đang lưu…' : editing ? 'Lưu thay đổi' : 'Thêm thú cưng'}
         </Button>
       </div>
