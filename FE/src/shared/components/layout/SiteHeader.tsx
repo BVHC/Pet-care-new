@@ -180,9 +180,9 @@ export function SiteHeader({ cartCount = 0, onNav }: SiteHeaderProps) {
         </div>
 
         {/* Right: Search + Auth + User + Bell + Cart */}
-        <div className="flex items-center justify-end gap-4 flex-1 min-w-0">
+        <div className="flex items-center justify-end gap-3 xl:gap-4 flex-1 min-w-0">
           {/* Search */}
-          <form onSubmit={handleSearch} className="relative flex items-center w-[220px] lg:w-[270px] xl:w-[320px] shrink-0">
+          <form onSubmit={handleSearch} className="relative flex items-center flex-1 min-w-0 max-w-[230px] 2xl:max-w-[320px]">
             <input
               type="text"
               value={searchQuery}
@@ -298,7 +298,7 @@ export function SiteHeader({ cartCount = 0, onNav }: SiteHeaderProps) {
         {/* Mini logo (visible on scroll) */}
         <div
           className={`shrink-0 cursor-pointer font-friendly font-black text-xl text-[#202945] tracking-tight flex items-center gap-1.5 transition-all duration-300 ${
-            isScrolled ? 'w-[160px] lg:w-[180px] opacity-100 overflow-visible' : 'w-0 opacity-0 overflow-hidden pointer-events-none'
+            isScrolled ? 'w-[128px] lg:w-[140px] opacity-100 overflow-visible' : 'w-0 opacity-0 overflow-hidden pointer-events-none'
           }`}
           onClick={() => onNav('home')}
         >
@@ -307,7 +307,7 @@ export function SiteHeader({ cartCount = 0, onNav }: SiteHeaderProps) {
         </div>
 
         {/* Main nav */}
-        <nav className="flex-1 flex justify-center items-center h-full gap-5 lg:gap-7 min-w-0">
+        <nav className="flex-1 flex justify-center items-center h-full gap-4 xl:gap-6 min-w-0">
           {MAIN_NAV.map((l) => (
             <div key={l.label} className="group relative flex items-center h-full whitespace-nowrap">
               <a
@@ -348,10 +348,10 @@ export function SiteHeader({ cartCount = 0, onNav }: SiteHeaderProps) {
         {/* Right: Search mini + User + Bell + Cart */}
         <div
           className={`flex items-center justify-end gap-3.5 sm:gap-4 transition-all duration-300 shrink-0 ${
-            isScrolled ? 'w-auto min-w-[280px] sm:min-w-[340px] opacity-100 pr-2 overflow-visible' : 'w-0 opacity-0 pr-0 overflow-hidden pointer-events-none'
+            isScrolled ? 'w-auto opacity-100 pr-2 overflow-visible' : 'w-0 opacity-0 pr-0 overflow-hidden pointer-events-none'
           }`}
         >
-          <form onSubmit={handleSearch} className="relative flex items-center w-[170px] sm:w-[210px] lg:w-[230px] shrink-0">
+          <form onSubmit={handleSearch} className="relative flex items-center w-[160px] sm:w-[180px] lg:w-[200px] xl:w-[210px] shrink-0">
             <input
               type="text"
               value={searchQuery}
