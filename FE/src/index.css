@@ -195,6 +195,13 @@
 /* ===================== */
 /* BASE STYLES            */
 /* ===================== */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
 body {
   font-family: var(--font-professional);
   color: var(--text-primary);
