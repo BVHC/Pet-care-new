@@ -1,0 +1,78 @@
+# ===========================================
+# Pet Care — compose override cho performance test k6 (ADR-0166, BE/scripts/perf/README.md)
+# ===========================================
+# Chồng lên docker-compose.yml với project riêng `petcare-perf` (volume, network, tên container riêng; không đụng stack
+# dev `pet-care-new` hay smoke `petcare-smoke`):
+#   docker compose -p petcare-perf -f docker-compose.yml -f BE/scripts/perf/docker-compose.perf.yml up -d --build \
+#     postgres redis mailpit backend prometheus grafana
+# BE/scripts/perf/run.ps1 tự chạy lệnh này. Cần Docker Compose >= 2.24 (`!reset`).
+#
+# Cấu hình đo (D4): PERF_POOL_SIZE (Hikari, mặc định 10 như application-docker.yml), BACKEND_CPUS / BACKEND_MEM_LIMIT
+# (trần container, mặc định 2 / 1280m như docker-compose.yml). Rate limit tắt mặc định (D5): PERF_RATE_LIMIT_ENABLED=true
+# chỉ cho kịch bản S6. Cron giữ mặc định (D2); tắt job: đặt các biến *_CRON="-" trước khi `up` (run.ps1 -JobsOff).
+
+services:
+  postgres:
+    container_name: petcare-perf-postgres
+    # Không publish cổng: seed_perf.py truy vấn qua `docker exec … psql`.
+    ports: !reset []
+
+  redis:
+    container_name: petcare-perf-redis
+    ports: !reset []
+
+  mailpit:
+    container_name: petcare-perf-mailpit
+    ports: !reset []
+
+  backend:
+    # Image riêng build từ cây mã hiện tại: không ghi đè `pet-care-new-backend:latest` của stack dev.
+    build:
+      context: ./BE
+      dockerfile: Dockerfile
+    image: pet-care-new-backend:perf
+    container_name: petcare-perf-api
+    environment:
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: ${PERF_POOL_SIZE:-10}
+      RATE_LIMIT_ENABLED: ${PERF_RATE_LIMIT_ENABLED:-false}
+      # Không gọi Gemini khi đo tải (D17): chat trả UNAVAILABLE, job ST22 không nhúng.
+      AI_PROVIDER: "off"
+      AI_INDEXING_ENABLED: "false"
+      GEMINI_API_KEY: ""
+      PAYMENT_GATEWAY: FAKE
+    ports: !override
+      - "${PERF_API_PORT:-8083}:8080"
+
+  prometheus:
+    container_name: petcare-perf-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.enable-lifecycle
+      # k6 đẩy số liệu phía máy khách vào đây (`k6 run --out experimental-prometheus-rw`, D6).
+      - --web.enable-remote-write-receiver
+      - --enable-feature=native-histograms
+    volumes: !override
+      - ./BE/scripts/perf/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports: !override
+      - "127.0.0.1:${PERF_PROMETHEUS_PORT:-9092}:9090"
+    # Lưu số liệu k6 (nhiều series hơn stack dev).
+    mem_limit: 512m
+
+  grafana:
+    container_name: petcare-perf-grafana
+    environment:
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/perf-dashboards/petcare-perf.json
+    volumes: !override
+      - ./BE/scripts/perf/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./BE/scripts/perf/grafana/dashboards:/var/lib/grafana/perf-dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports: !override
+      - "127.0.0.1:${PERF_GRAFANA_PORT:-3002}:3000"
+
+networks:
+  default:
+    name: petcare-perf-network

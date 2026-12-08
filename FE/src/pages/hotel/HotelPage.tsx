@@ -1,212 +1,251 @@
-import { useState } from 'react';
+/**
+ * Khách sạn thú cưng (trang công khai) — UC58 phía công khai. Loại chuồng = dịch vụ nhóm BOARDING (catalog-v1 #19) kèm loài, cân nặng tối đa,
+ * giá đêm và các chi nhánh đang bật; chi nhánh từ branch-v1 #20. Không có số liệu cứng và không gọi `boarding-availability` (cần đăng nhập):
+ * xem chỗ trống từng đêm ở bước đặt chỗ. Khách chưa đăng nhập bấm "Đặt chỗ lưu trú" sẽ được đưa tới đăng nhập rồi quay lại.
+ */
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, Dog, Cat, Home, Wifi, Car, Coffee, Shield, Star, Check } from 'lucide-react';
-import { toast } from 'sonner';
-import { StayPriceCalculator } from '@/components/customer/StayPriceCalculator';
+import { Bed, Bell, CalendarRange, CalendarX, ClipboardList, Clock, MapPin, Phone, RefreshCw, Stethoscope, Syringe } from 'lucide-react';
+import { SPECIES_LABEL } from '@/domains/pets/types';
+import { plainMessage, toApiError } from '@/shared/api/api-error';
+import { usePublicBranches } from '@/shared/hooks/useAppointments';
+import { BOARDING_CFG } from '@/shared/types/boarding';
+import { formatWeight, vnd } from '@/pages/customer/boarding/format';
+import { usePublicKennelTypes } from '@/pages/customer/boarding/hooks';
+import { branchIdsWithBoarding, type KennelOption } from '@/pages/customer/boarding/rules';
+import { serviceImage } from '@/shared/utils/service-image';
+import { StayCalculator } from './StayCalculator';
+import styles from './HotelPage.module.css';
 
-const ROOMS = [
-  { id: 1, name: 'Phòng Standard', desc: 'Phòng nhỏ cho thú cưng đơn lẻ', price: 150000, icon: Home, image: 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=600', features: ['Giường êm', 'Bát ăn uống', 'TV'] },
-  { id: 2, name: 'Phòng Deluxe', desc: 'Phòng rộng với không gian chơi', price: 250000, icon: Home, popular: true, image: 'https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=600', features: ['Giường đôi', 'Khu vực chơi', 'Camera 24/7', 'Bữa ăn sáng'] },
-  { id: 3, name: 'Phòng VIP', desc: 'Suite cao cấp với dịch vụ đặc biệt', price: 400000, icon: Star, image: 'https://images.unsplash.com/photo-1601758228041-f3b2795255f1?w=600', features: ['Phòng riêng lớn', 'Spa miễn phí', 'Camera 24/7', 'Bữa ăn cao cấp', 'Dịch vụ dắt đi dạo'] },
-];
+// Ảnh theo tên loại chuồng (nhỏ / vừa / lớn / phòng mèo); loài khác dùng ảnh chung.
+const kennelImage = (name: string, species: string) => (species === 'OTHER' ? '/imgs/hero-dog-clean.png' : serviceImage(name, 'BOARDING'));
 
-const SERVICES = [
-  { name: 'Dắt đi dạo', price: '30.000đ/lần', icon: Dog },
-  { name: 'Spa & tắm', price: '100.000đ', icon: Coffee },
-  { name: 'Chăm sóc lông', price: '80.000đ', icon: Cat },
-  { name: 'Khám sức khỏe', price: '150.000đ', icon: Shield },
-];
+function KennelCard({ kennel, branchNames, active, onToggle }: { kennel: KennelOption; branchNames: string[]; active: boolean; onToggle: () => void }) {
+  const { species, maxWeightKg } = kennel.kennelType;
+  return (
+    <article aria-label={kennel.name} className={`${styles.roomCard} ${active ? styles.roomCardActive : ''}`}>
+      <div className={styles.roomCardMedia}>
+        <img src={kennelImage(kennel.name, species)} alt={kennel.name} loading="lazy" />
+      </div>
+      <div className={styles.roomCardBody}>
+        <h3 className={styles.roomName}>{kennel.name}</h3>
+        <p className={styles.roomDesc}>{kennel.description || `Chuồng riêng cho ${SPECIES_LABEL[species].toLowerCase()} từ nhỏ đến ${formatWeight(maxWeightKg)}.`}</p>
+        <div className={styles.roomFeatures}>
+          <span className={styles.roomFeature}>{`${SPECIES_LABEL[species]}, tối đa ${formatWeight(maxWeightKg)}`}</span>
+          {branchNames.length > 0 && <span className={styles.roomFeature}>{`Có tại ${branchNames.join(', ')}`}</span>}
+        </div>
+        <div className={styles.roomFooter}>
+          <p className={styles.roomPrice}>
+            {kennel.priceIsFrom ? 'Từ ' : ''}
+            {vnd.format(kennel.price)}
+            <span className={styles.roomPriceNight}>/đêm</span>
+          </p>
+          <button type="button" aria-pressed={active} onClick={onToggle} className={`${styles.roomSelectBtn} ${active ? styles.roomSelectBtnActive : ''}`}>
+            {active ? 'Đang chọn' : 'Chọn loại này'}
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
 
 export function HotelPage() {
-  const [checkIn, setCheckIn] = useState('');
-  const [checkOut, setCheckOut] = useState('');
-  const [petType, setPetType] = useState<'dog' | 'cat'>('dog');
-  const [selectedRoom, setSelectedRoom] = useState<number | null>(null);
+  const kennelTypes = usePublicKennelTypes();
+  const branches = usePublicBranches();
+  const [pickedId, setPickedId] = useState<number | null>(null);
+  const calcRef = useRef<HTMLDivElement>(null);
 
-  const handleBook = () => {
-    if (!checkIn || !checkOut || !selectedRoom) {
-      toast.error('Vui lòng chọn đầy đủ thông tin!');
-      return;
-    }
-    toast.success('Đặt phòng thành công! Chúng tôi sẽ liên hệ xác nhận.');
-  };
+  const types = kennelTypes.data ?? [];
+  const offered = branchIdsWithBoarding(types);
+  const branchList = (branches.data ?? []).filter((b) => offered.includes(b.branchId));
+  // Chỉ một loại chuồng thì chọn sẵn cho máy tính tiền.
+  const selectedId = types.some((t) => t.serviceId === pickedId) ? pickedId : types.length === 1 ? types[0].serviceId : null;
+  const namesOf = (kennel: KennelOption) => branchList.filter((b) => kennel.branchIds.includes(b.branchId)).map((b) => b.name);
 
   return (
-    <div>
-      {/* Hero */}
-      <section className="relative bg-gradient-to-br from-[#843122] to-[#5c2116] px-6 py-20 text-white">
-        <div className="mx-auto max-w-[1000px] text-center">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/20 px-4 py-2 text-sm font-bold">
-            <Home size={16} /> Khách sạn thú cưng
+    <div className="bg-(--color-surface-page) pb-24">
+      {/* ====== Hero ====== */}
+      <section className={styles.hero}>
+        <img src="/imgs/cat-boarding.png" alt="" className={styles.heroBg} aria-hidden loading="eager" />
+        <div className={styles.heroOverlay} aria-hidden />
+        <div className={styles.heroNoise} aria-hidden />
+
+        <div className={`${styles.heroContent} mx-auto max-w-[1280px] px-5 sm:px-8`}>
+          <nav aria-label="Đường dẫn" className="mb-5 text-[12.5px] text-white/50">
+            <Link to="/" className="underline-offset-4 transition-colors hover:text-white hover:underline">
+              Trang chủ
+            </Link>
+            <span className="mx-1.5">/</span>
+            <span className="font-semibold text-white/85">Khách sạn thú cưng</span>
+          </nav>
+
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <div className="min-w-0">
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-[12.5px] font-bold text-white/80 backdrop-blur-sm">
+                <Bed size={14} aria-hidden />
+                Khách sạn thú cưng
+              </div>
+              <h1 className="font-friendly font-extrabold text-[clamp(30px,4.5vw,58px)] leading-[1.05] text-white">
+                Nơi nghỉ ngơi tuyệt vời
+                <br />
+                cho boss yêu
+              </h1>
+              <p className="mt-4 max-w-[50ch] text-[15px] leading-relaxed text-white/65">
+                Chuồng riêng theo loài và cân nặng, nhật ký chăm sóc mỗi ngày gửi về tài khoản của bạn.
+              </p>
+            </div>
+
+            <Link
+              to={pickedId != null ? `/boarding-bookings/new?kennelTypeId=${pickedId}` : '/boarding-bookings/new'}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-6 py-3 text-[13.5px] font-bold whitespace-nowrap text-accent transition-colors hover:bg-white/90"
+            >
+              <Bed size={16} aria-hidden />
+              Đặt chỗ lưu trú
+            </Link>
           </div>
-          <h1 className="font-[var(--font-friendly)] text-4xl font-extrabold sm:text-5xl">
-            Khách sạn 5 sao<br />cho thú cưng của bạn
-          </h1>
-          <p className="mt-6 text-lg opacity-90">
-            Để thú cưng của bạn tận hưởng kỳ nghỉ tuyệt vời khi bạn vắng nhà.
-            Dịch vụ cao cấp, đội ngũ chăm sóc tận tâm 24/7.
-          </p>
-          <Link
-            to="/booking"
-            className="mt-8 inline-flex items-center gap-2 rounded-full bg-white px-8 py-3 font-bold text-[#843122] hover:bg-gray-100 transition-colors"
-          >
-            <Calendar size={20} /> Đặt phòng ngay
-          </Link>
         </div>
       </section>
 
-      {/* Booking Form */}
-      <section className="mx-auto max-w-[1000px] -mt-8 px-4 sm:px-6">
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
-          <h2 className="mb-4 font-[var(--font-friendly)] text-xl font-bold text-gray-900">Đặt phòng</h2>
-          <div className="grid gap-4 sm:grid-cols-4">
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-gray-700">Loại thú cưng</label>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setPetType('dog')}
-                  className={`flex-1 flex items-center justify-center gap-2 rounded-lg border py-3 font-semibold transition-colors ${
-                    petType === 'dog' ? 'border-[#843122] bg-[#843122]/10 text-[#843122]' : 'border-gray-200'
-                  }`}
-                >
-                  <Dog size={20} /> Chó
-                </button>
-                <button
-                  onClick={() => setPetType('cat')}
-                  className={`flex-1 flex items-center justify-center gap-2 rounded-lg border py-3 font-semibold transition-colors ${
-                    petType === 'cat' ? 'border-[#843122] bg-[#843122]/10 text-[#843122]' : 'border-gray-200'
-                  }`}
-                >
-                  <Cat size={20} /> Mèo
-                </button>
-              </div>
+      {/* ====== Máy tính tiền ====== */}
+      <div ref={calcRef} className="mx-auto max-w-[1280px] px-5 sm:px-8">
+        <StayCalculator types={types} selectedId={selectedId} onSelect={setPickedId} loading={kennelTypes.isPending} />
+      </div>
+
+      {/* ====== Loại chuồng ====== */}
+      <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
+        <section className={styles.section}>
+          <p className={styles.sectionLabel}>Chọn chuồng</p>
+          <h2 className={styles.sectionTitle}>Loại chuồng và giá theo đêm</h2>
+
+          {kennelTypes.isPending && (
+            <div role="status" aria-label="Đang tải loại chuồng" className={styles.roomsGrid}>
+              {[0, 1, 2].map((i) => (
+                <span key={i} className={styles.skeleton} />
+              ))}
             </div>
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-gray-700">Ngày nhận phòng</label>
-              <input
-                type="date"
-                value={checkIn}
-                onChange={(e) => setCheckIn(e.target.value)}
-                min={new Date().toISOString().split('T')[0]}
-                className="w-full rounded-lg border border-gray-200 px-4 py-3 focus:border-[#843122] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-gray-700">Ngày trả phòng</label>
-              <input
-                type="date"
-                value={checkOut}
-                onChange={(e) => setCheckOut(e.target.value)}
-                min={checkIn || new Date().toISOString().split('T')[0]}
-                className="w-full rounded-lg border border-gray-200 px-4 py-3 focus:border-[#843122] focus:outline-none"
-              />
-            </div>
-            <div className="flex items-end">
-              <button
-                onClick={handleBook}
-                className="w-full rounded-lg bg-[#843122] py-3 font-bold text-white hover:bg-[#6a2517] transition-colors"
-              >
-                Tìm phòng
+          )}
+          {kennelTypes.isError && (
+            <div role="alert" className={styles.errorBox}>
+              <span className="min-w-0">{plainMessage(toApiError(kennelTypes.error))}</span>
+              <button type="button" onClick={() => kennelTypes.refetch()} className={styles.retryBtn}>
+                <RefreshCw size={13} className="mr-1.5 inline" aria-hidden /> Thử lại
               </button>
             </div>
+          )}
+          {kennelTypes.isSuccess && types.length === 0 && <p className={styles.notice}>Hiện chưa có chi nhánh nào mở dịch vụ lưu trú.</p>}
+          {types.length > 0 && (
+            <div className={styles.roomsGrid}>
+              {types.map((kennel) => (
+                <KennelCard
+                  key={kennel.serviceId}
+                  kennel={kennel}
+                  branchNames={namesOf(kennel)}
+                  active={selectedId === kennel.serviceId}
+                  onToggle={() => {
+                    const nextId = selectedId === kennel.serviceId && types.length > 1 ? null : kennel.serviceId;
+                    setPickedId(nextId);
+                    if (nextId !== null) calcRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* ====== Khi gửi thú ====== */}
+      <section className={styles.infoSection}>
+        <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
+          <h2 className={styles.sectionTitle}>Khi gửi thú ở PetCare</h2>
+          <div className={styles.infoGrid}>
+            <div className={styles.infoCard}>
+              <h3 className={styles.infoCardTitle}>Trong thời gian lưu trú</h3>
+              <ul className={styles.infoList}>
+                <li className={styles.infoItem}>
+                  <span className={styles.infoIcon}>
+                    <ClipboardList size={15} aria-hidden />
+                  </span>
+                  <span>Nhật ký chăm sóc mỗi ngày: ăn uống, vệ sinh, vận động, có thể kèm ảnh. Bạn xem trong mục Lưu trú của tôi.</span>
+                </li>
+                <li className={styles.infoItem}>
+                  <span className={styles.infoIcon}>
+                    <Bell size={15} aria-hidden />
+                  </span>
+                  <span>Thú có dấu hiệu bất thường, bạn và lễ tân chi nhánh được báo ngay.</span>
+                </li>
+                <li className={styles.infoItem}>
+                  <span className={styles.infoIcon}>
+                    <Stethoscope size={15} aria-hidden />
+                  </span>
+                  <span>
+                    Khám hoặc tắm trong lúc lưu trú là dịch vụ riêng, tính theo bảng giá dịch vụ.{' '}
+                    <Link to="/services" className={styles.infoLink}>
+                      Xem dịch vụ
+                    </Link>
+                  </span>
+                </li>
+              </ul>
+            </div>
+            <div className={styles.infoCard}>
+              <h3 className={styles.infoCardTitle}>Quy định cần biết</h3>
+              <ul className={styles.infoList}>
+                <li className={styles.infoItem}>
+                  <span className={styles.infoIcon}>
+                    <CalendarRange size={15} aria-hidden />
+                  </span>
+                  <span>
+                    Đặt online trước ngày nhận ít nhất {BOARDING_CFG.minLeadDays} ngày, xa nhất {BOARDING_CFG.maxAdvanceDays} ngày; mỗi lần lưu trú {BOARDING_CFG.minNights} đến{' '}
+                    {BOARDING_CFG.maxNights} đêm.
+                  </span>
+                </li>
+                <li className={styles.infoItem}>
+                  <span className={styles.infoIcon}>
+                    <Syringe size={15} aria-hidden />
+                  </span>
+                  <span>Thú cần tiêm đủ các mũi bắt buộc tại PetCare khi nhận. Mũi tiêm ở nơi khác không được tính.</span>
+                </li>
+                <li className={styles.infoItem}>
+                  <span className={styles.infoIcon}>
+                    <CalendarX size={15} aria-hidden />
+                  </span>
+                  <span>Hủy khi còn dưới {BOARDING_CFG.lateCancelHours} giờ trước 00:00 ngày nhận là hủy muộn, tính vào hạn chế đặt online.</span>
+                </li>
+                <li className={styles.infoItem}>
+                  <span className={styles.infoIcon}>
+                    <Clock size={15} aria-hidden />
+                  </span>
+                  <span>Giờ trả thú là {BOARDING_CFG.checkoutTime}. Trả sau giờ này tính thêm 1 đêm.</span>
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Interactive Stay Price Calculator */}
-      <section className="mx-auto max-w-[1000px] px-4 pt-14 sm:px-6">
-        <StayPriceCalculator />
-      </section>
-
-      {/* Rooms */}
-      <section className="mx-auto max-w-[1000px] px-4 py-12 sm:px-6">
-        <h2 className="mb-8 text-center font-[var(--font-friendly)] text-3xl font-bold text-gray-900">Loại phòng</h2>
-        <div className="grid gap-6 lg:grid-cols-3">
-          {ROOMS.map((room) => (
-            <div
-              key={room.id}
-              className={`overflow-hidden rounded-2xl border-2 bg-white shadow-sm transition-all ${
-                selectedRoom === room.id ? 'border-[#843122] shadow-lg' : 'border-transparent'
-              }`}
-              onClick={() => setSelectedRoom(room.id === selectedRoom ? null : room.id)}
-            >
-              {room.popular && (
-                <div className="bg-[#843122] px-4 py-1.5 text-center text-xs font-bold text-white flex items-center justify-center gap-1.5">
-                  <Star size={13} className="fill-amber-300 text-amber-300" />
-                  <span>Phổ biến nhất</span>
-                </div>
-              )}
-              <div className="aspect-[4/3] bg-gray-100">
-                <img src={room.image} alt={room.name} className="h-full w-full object-cover" />
-              </div>
-              <div className="p-6">
-                <div className="flex items-center gap-2">
-                  <room.icon size={20} className="text-[#843122]" />
-                  <h3 className="font-bold text-gray-900">{room.name}</h3>
-                </div>
-                <p className="mt-2 text-sm text-gray-600">{room.desc}</p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {room.features.map((f) => (
-                    <span key={f} className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-1 text-xs text-gray-600">
-                      <Check size={10} /> {f}
-                    </span>
-                  ))}
-                </div>
-                <div className="mt-4 flex items-center justify-between">
-                  <div>
-                    <span className="font-bold text-[#843122]">{room.price.toLocaleString('vi-VN')}đ</span>
-                    <span className="text-sm text-gray-500">/đêm</span>
-                  </div>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); setSelectedRoom(room.id); toast.info(`Đã chọn ${room.name}`); }}
-                    className="rounded-lg bg-[#843122] px-4 py-2 text-sm font-bold text-white hover:bg-[#6a2517] transition-colors"
-                  >
-                    Chọn
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
+      {/* ====== Chi nhánh nhận lưu trú ====== */}
+      {kennelTypes.isSuccess && branchList.length > 0 && (
+        <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
+          <section aria-label="Chi nhánh nhận lưu trú" className={styles.section}>
+            <h2 className={styles.sectionTitle}>Nơi nhận lưu trú</h2>
+            <ul className={styles.branchGrid}>
+              {branchList.map((b) => (
+                <li key={b.branchId} className={styles.branchCard}>
+                  <h3 className={styles.branchName}>{b.name}</h3>
+                  <p className={styles.branchMeta}>
+                    <MapPin size={15} className="mt-0.5 shrink-0" aria-hidden /> <span className="min-w-0">{b.address}</span>
+                  </p>
+                  <p className={styles.branchMeta}>
+                    <Phone size={15} className="mt-0.5 shrink-0" aria-hidden /> <span className="min-w-0">{b.phone}</span>
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <Link to="/branches" className={styles.branchLink}>
+              Xem tất cả chi nhánh
+            </Link>
+          </section>
         </div>
-      </section>
-
-      {/* Services */}
-      <section className="bg-gray-50 px-4 py-12 sm:px-6">
-        <div className="mx-auto max-w-[1000px]">
-          <h2 className="mb-8 text-center font-[var(--font-friendly)] text-3xl font-bold text-gray-900">Dịch vụ thêm</h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {SERVICES.map((service) => (
-              <div key={service.name} className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-4">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#843122]/10">
-                  <service.icon size={24} className="text-[#843122]" />
-                </div>
-                <div>
-                  <div className="font-semibold text-gray-900">{service.name}</div>
-                  <div className="text-sm text-[#843122]">{service.price}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Amenities */}
-      <section className="mx-auto max-w-[1000px] px-4 py-12 sm:px-6">
-        <h2 className="mb-8 text-center font-[var(--font-friendly)] text-3xl font-bold text-gray-900">Tiện nghi</h2>
-        <div className="flex flex-wrap justify-center gap-6">
-          {[
-            { icon: Wifi, label: 'Wifi miễn phí' },
-            { icon: Car, label: 'Bãi đỗ xe' },
-            { icon: Coffee, label: 'Khu vực chờ' },
-            { icon: Shield, label: 'Camera 24/7' },
-          ].map((item) => (
-            <div key={item.label} className="flex items-center gap-3 text-gray-600">
-              <item.icon size={24} className="text-[#843122]" />
-              <span className="font-semibold">{item.label}</span>
-            </div>
-          ))}
-        </div>
-      </section>
+      )}
     </div>
   );
 }

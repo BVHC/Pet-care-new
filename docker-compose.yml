@@ -1,24 +1,42 @@
 # ===========================================
 # Pet-care Docker Compose
 # ===========================================
-
-version: '3.8'
+# Giới hạn tài nguyên (mem_limit / cpus) đo cho laptop 16 GB RAM, 4 nhân / 8 luồng, VM Docker 6 GB / 6 CPU (.wslconfig).
+# Đổi qua .env (*_MEM_LIMIT, *_CPUS; chỉ postgres / backend). Các service chạy lâu, kể cả giám sát và ngrok, có tổng trần ~2,8 GB (2 896 MB; dừng ngrok: 2 832 MB).
+# Phần còn lại của VM
+# dành cho Testcontainers (*IT) và cho lúc build image (maven / npm chạy trong BuildKit, không bị các giới hạn này ràng buộc).
+# cpus là trần, không phải phần giữ chỗ: tổng các trần vượt số CPU cũng không sao.
 
 services:
   # ===========================================
   # PostgreSQL Database
   # ===========================================
   postgres:
-    image: postgres:17
+    # Ảnh có extension pgvector cho phân hệ AI (docs/adr/0110, ADR-0109 D3). Cùng bản chính 17 với postgres:17 nhưng
+    # nền Debian cũ hơn (glibc 2.36): volume do postgres:17 tạo từ trước báo "collation version mismatch" khi mở bằng ảnh
+    # này. DB đang có dữ liệu: tốt nhất pg_dump -Fc rồi pg_restore vào container mới (volume mới). Buộc giữ volume cũ thì
+    # chạy trong từng DB (đã kiểm trên volume tạm): REINDEX DATABASE <db>; ALTER DATABASE <db> REFRESH COLLATION VERSION;
+    # (ADR-0110 mục 2).
+    image: pgvector/pgvector:pg17
     container_name: petcare-postgres
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: 123456
-      POSTGRES_DB: petcare
+      # Chỉ có hiệu lực khi volume postgres_data được tạo mới
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-123456}
+      POSTGRES_DB: ${DB_NAME:-petcare}
     ports:
-      - "5432:5432"
+      # Cổng host lấy từ .env (DB_PORT, mặc định 5432). Máy đã có Postgres cài sẵn chiếm 5432 (vd dịch vụ Windows) thì đặt
+      # DB_PORT=5434: nếu không, kết nối tới localhost:5432 vào nhầm Postgres đó thay vì container này.
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    # Cấu hình Postgres để mặc định (giống Testcontainers của *IT, kế hoạch truy vấn không lệch). Phần lớn bộ nhớ là page
+    # cache, kernel thu hồi được. /dev/shm mặc định của Docker chỉ 64 MB, truy vấn song song có thể báo "could not resize
+    # shared memory segment", nên tăng lên 128 MB.
+    shm_size: 128m
+    mem_limit: ${POSTGRES_MEM_LIMIT:-1g}
+    mem_reservation: 256m
+    cpus: ${POSTGRES_CPUS:-2}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
@@ -31,10 +49,16 @@ services:
   redis:
     image: redis:7-alpine
     container_name: petcare-redis
+    # Redis giữ bộ đếm rate limit (ADR-0100) và cache API công khai / tra phiên (ADR-0173). Key bộ đếm và bản cache có
+    # TTL; key số phiên bản cache (pc:v:*) không TTL nên volatile-ttl không bao giờ bỏ chúng. Trần 128 MB bên trong,
+    # 160 MB cho cả container (chừa chỗ cho fork lúc BGSAVE).
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-ttl"]
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
+    mem_limit: 160m
+    cpus: 0.25
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -42,49 +66,280 @@ services:
       retries: 5
 
   # ===========================================
+  # Mailpit — SMTP giả cho dev (docs/adr/0012)
+  # ===========================================
+  # Nhận mọi email worker ST20 gửi, xem ở http://localhost:8025. Dùng SMTP thật thì đặt MAIL_* trong .env.
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: petcare-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    # Mailpit rảnh khoảng 25 MB: 48 MB là gấp đôi.
+    mem_limit: 48m
+    cpus: 0.25
+
+  # ===========================================
   # Backend API
   # ===========================================
   backend:
-    build:
-      context: ./BE
-      dockerfile: Dockerfile
+    # build:
+    #   context: ./BE
+    #   dockerfile: Dockerfile
+    image: pet-care-new-backend:latest
     container_name: petcare-api
     environment:
       SPRING_PROFILES_ACTIVE: docker
+      # Múi giờ mặc định của JVM = giờ Việt Nam, giống Surefire / Failsafe (-Duser.timezone): pgjdbc đặt TimeZone của
+      # phiên Postgres theo đó, log in giờ VN. Logic nghiệp vụ vẫn chỉ dùng Clock + BUSINESS_ZONE (ADR-0159 D9).
+      # Đặt ở đây chứ không trong JAVA_TOOL_OPTIONS để BACKEND_JAVA_OPTS không ghi đè mất.
+      TZ: Asia/Ho_Chi_Minh
+      # JVM tự đọc trần cgroup. Heap tối đa = 60% mem_limit (1280m → ~768 MB). 40% còn lại cho metaspace, code cache,
+      # ~200 thread và buffer. Với 2 CPU và < 1792 MB, JVM tự chọn SerialGC (gọn, hợp heap nhỏ). Hết bộ nhớ thì JVM thoát
+      # hẳn, không treo nửa sống nửa chết.
+      JAVA_TOOL_OPTIONS: ${BACKEND_JAVA_OPTS:--XX:MaxRAMPercentage=60 -XX:InitialRAMPercentage=25 -XX:+ExitOnOutOfMemoryError}
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_NAME: petcare
-      DB_USERNAME: postgres
-      DB_PASSWORD: 123456
+      DB_NAME: ${DB_NAME:-petcare}
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-123456}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      JWT_SECRET: ${JWT_SECRET:-petcare-256-bit-secret-key-for-jwt-signing-min-32-chars}
+      # Không có mặc định (application-docker.yml cũng vậy): thiếu thì compose dừng ngay.
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET chưa đặt - sao chép .env.example thành .env}
+      # SMTP của worker ST20 (docs/adr/0012). Mặc định Mailpit; Gmail / nhà cung cấp thật: đặt MAIL_* trong .env.
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@petcare.local}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+      # Lịch job dọn phiên (docs/adr/0008); mặc định trùng application.yml.
+      APP_JOBS_SESSION_CLEANUP_CRON: ${SESSION_CLEANUP_CRON:-0 0 3 * * *}
+      # Lịch ST02 dọn tài khoản PENDING quá hạn (docs/adr/0013); mặc định trùng application.yml.
+      PENDING_ACCOUNT_CLEANUP_CRON: ${PENDING_ACCOUNT_CLEANUP_CRON:-0 */15 * * * *}
+      # Lịch ST05 chuyển lịch hẹn quá giờ sang NO_SHOW (docs/adr/0053); mặc định trùng application.yml.
+      NO_SHOW_CRON: ${NO_SHOW_CRON:-0 */5 * * * *}
+      # Lịch ST03 nhắc lịch hẹn (docs/adr/0056); mặc định trùng application.yml (lệch phút với ST05 / ST02).
+      APPOINTMENT_REMINDER_CRON: ${APPOINTMENT_REMINDER_CRON:-0 2/5 * * * *}
+      # Lịch ST04 nhắc tái chủng / tái khám (docs/adr/0082); mặc định trùng application.yml.
+      VACCINE_REMINDER_CRON: ${VACCINE_REMINDER_CRON:-30 10 7-20 * * *}
+      FOLLOW_UP_REMINDER_CRON: ${FOLLOW_UP_REMINDER_CRON:-30 40 7-20 * * *}
+      # Lịch ST18 Care Task quá hạn tái chủng (docs/adr/0083); mặc định trùng application.yml.
+      VACCINE_OVERDUE_CRON: ${VACCINE_OVERDUE_CRON:-30 25 7-20 * * *}
+      # Lịch ST13 tự chốt ca thu ngân và báo Order PENDING quá hạn (docs/adr/0064); mặc định trùng application.yml.
+      CASHIER_SHIFT_AUTO_CLOSE_CRON: ${CASHIER_SHIFT_AUTO_CLOSE_CRON:-0 4/5 * * * *}
+      PENDING_ORDER_DIGEST_CRON: ${PENDING_ORDER_DIGEST_CRON:-0 50 23 * * *}
+      # Lịch ST05 cho lưu trú (docs/adr/0065); mặc định trùng application.yml (phút 3, 8, 13…).
+      BOARDING_NO_SHOW_CRON: ${BOARDING_NO_SHOW_CRON:-0 3/5 * * * *}
+      BOARDING_OVERDUE_CRON: ${BOARDING_OVERDUE_CRON:-0 1/5 * * * *}
+      # ST08 cảnh báo tồn kho (docs/adr/0087); mặc định trùng application.yml (07:00 hằng ngày).
+      STOCK_ALERT_DIGEST_CRON: ${STOCK_ALERT_DIGEST_CRON:-0 0 7 * * *}
+      # Lịch ba luồng ST20: email HIGH, NORMAL (docs/adr/0012), IN_APP (docs/adr/0014); mặc định trùng application.yml.
+      NOTIFICATION_OUTBOX_CRON: ${NOTIFICATION_OUTBOX_CRON:-*/10 * * * * *}
+      NOTIFICATION_OUTBOX_PRIORITY_CRON: ${NOTIFICATION_OUTBOX_PRIORITY_CRON:-*/5 * * * * *}
+      NOTIFICATION_IN_APP_CRON: ${NOTIFICATION_IN_APP_CRON:-*/5 * * * * *}
+      # Gửi OTP / mật khẩu tạm ngay sau commit (docs/adr/0154); mặc định trùng application.yml.
+      NOTIFICATION_KICK_ENABLED: ${NOTIFICATION_KICK_ENABLED:-true}
+      # Lịch dọn notification_outbox đã xử lý (docs/adr/0016); mặc định trùng application.yml.
+      NOTIFICATION_OUTBOX_CLEANUP_CRON: ${NOTIFICATION_OUTBOX_CLEANUP_CRON:-0 40 3 * * *}
+      # Lịch dọn refresh token hết hạn (docs/adr/0114, D054); mặc định trùng application.yml.
+      REFRESH_TOKEN_CLEANUP_CRON: ${REFRESH_TOKEN_CLEANUP_CRON:-11 10 3 * * *}
+      # Lịch dọn mã OTP hết hạn (docs/adr/0111, D012); mặc định trùng application.yml.
+      OTP_TOKEN_CLEANUP_CRON: ${OTP_TOKEN_CLEANUP_CRON:-17 20 3 * * *}
+      # Lịch dọn thông báo trong app (docs/adr/0112, D023); mặc định trùng application.yml.
+      NOTIFICATION_CLEANUP_CRON: ${NOTIFICATION_CLEANUP_CRON:-23 50 3 * * *}
+      # ST24 dọn feedback quá hạn lưu (docs/adr/0122, 0131; BR-DG-05); mặc định trùng application.yml. "-" để tắt.
+      FEEDBACK_CLEANUP_CRON: ${FEEDBACK_CLEANUP_CRON:-31 30 3 * * *}
+      # Giới hạn tần suất theo IP cho login / register / password (docs/adr/0100, D011); mặc định trùng application.yml.
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      RATE_LIMIT_BREAKER_SECONDS: ${RATE_LIMIT_BREAKER_SECONDS:-10}
+      RATE_LIMIT_LOGIN_MAX: ${RATE_LIMIT_LOGIN_MAX:-30}
+      RATE_LIMIT_LOGIN_WINDOW_SECONDS: ${RATE_LIMIT_LOGIN_WINDOW_SECONDS:-60}
+      RATE_LIMIT_REGISTER_MAX: ${RATE_LIMIT_REGISTER_MAX:-10}
+      RATE_LIMIT_REGISTER_WINDOW_SECONDS: ${RATE_LIMIT_REGISTER_WINDOW_SECONDS:-60}
+      RATE_LIMIT_PASSWORD_MAX: ${RATE_LIMIT_PASSWORD_MAX:-10}
+      RATE_LIMIT_PASSWORD_WINDOW_SECONDS: ${RATE_LIMIT_PASSWORD_WINDOW_SECONDS:-60}
+      # Chatbot AI (docs/adr/0110, BR-AI-09): 10 câu / phút rồi 60 câu / giờ theo IP; mặc định trùng application.yml.
+      RATE_LIMIT_AI_MAX: ${RATE_LIMIT_AI_MAX:-10}
+      RATE_LIMIT_AI_WINDOW_SECONDS: ${RATE_LIMIT_AI_WINDOW_SECONDS:-60}
+      RATE_LIMIT_AI_HOUR_MAX: ${RATE_LIMIT_AI_HOUR_MAX:-60}
+      RATE_LIMIT_AI_HOUR_WINDOW_SECONDS: ${RATE_LIMIT_AI_HOUR_WINDOW_SECONDS:-3600}
+      # Cache Redis cho API công khai + tra phiên (docs/adr/0173); mặc định trùng application-docker.yml.
+      CACHE_ENABLED: ${CACHE_ENABLED:-true}
+      CACHE_TTL: ${CACHE_TTL:-3m}
+      CACHE_HMAC_SECRET: ${CACHE_HMAC_SECRET:-}
+      # Nhà cung cấp AI (docs/adr/0109, 0130; BR-AI-25): khóa chỉ qua biến môi trường, để trống thì chatbot trả UNAVAILABLE.
+      AI_PROVIDER: ${AI_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_LLM_MODEL: ${OPENAI_LLM_MODEL:-gpt-6-luna}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+      # Đăng nhập Google (docs/adr/0152): OAuth client ID loại Web; trống thì POST /api/auth/google trả 503.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # Cổng thanh toán online (task 127, ADR-0137 D4; BR-TG-07): FAKE mặc định (không gọi mạng); VNPAY cần mã website + khóa.
+      # Sandbox VNPay: docs/payment-gateway-setup.md §3–4; IPN công khai đi qua service ngrok bên dưới (ADR-0159).
+      PAYMENT_GATEWAY: ${PAYMENT_GATEWAY:-FAKE}
+      PAYMENT_MERCHANT_CODE: ${PAYMENT_MERCHANT_CODE:-}
+      PAYMENT_SECRET: ${PAYMENT_SECRET:-}
+      PAYMENT_BASE_URL: ${PAYMENT_BASE_URL:-}
+      PAYMENT_RETURN_URL: ${PAYMENT_RETURN_URL:-http://localhost:5173/checkout/result}
+      PAYMENT_IPN_URL: ${PAYMENT_IPN_URL:-}
+      VIETQR_BANK_BIN: ${VIETQR_BANK_BIN:-}
+      VIETQR_BANK_NAME: ${VIETQR_BANK_NAME:-}
+      VIETQR_ACCOUNT_NO: ${VIETQR_ACCOUNT_NO:-}
+      VIETQR_ACCOUNT_NAME: ${VIETQR_ACCOUNT_NAME:-}
+      VIETQR_TEMPLATE: ${VIETQR_TEMPLATE:-compact2}
+      SEPAY_WEBHOOK_API_KEY: ${SEPAY_WEBHOOK_API_KEY:-}
+      # ST22 nạp chỉ mục tri thức, ST23 dọn nhật ký hỏi đáp (docs/adr/0130) và ST25 dọn sự kiện gợi ý (docs/adr/0167); mặc định trùng application.yml.
+      KNOWLEDGE_INDEX_CRON: ${KNOWLEDGE_INDEX_CRON:-45 */5 * * * *}
+      CHAT_LOG_CLEANUP_CRON: ${CHAT_LOG_CLEANUP_CRON:-29 0 4 * * *}
+      RECO_EVENT_CLEANUP_CRON: ${RECO_EVENT_CLEANUP_CRON:-43 10 4 * * *}
+      # ST10 hủy đơn online quá hạn thanh toán và ST12 tự xác nhận đã nhận (docs/adr/0146); mặc định trùng application.yml.
+      ONLINE_ORDER_PAYMENT_EXPIRY_CRON: ${ONLINE_ORDER_PAYMENT_EXPIRY_CRON:-20 6/15 * * * *}
+      ONLINE_ORDER_AUTO_CONFIRM_CRON: ${ONLINE_ORDER_AUTO_CONFIRM_CRON:-40 12 * * * *}
+      # ST11 giao dịch quá hạn và trần ST14 (docs/adr/0161); mặc định trùng application.yml.
+      PAYMENT_TXN_EXPIRY_CRON: ${PAYMENT_TXN_EXPIRY_CRON:-35 1/5 * * * *}
+      PAYMENT_TXN_EXPIRY_GRACE: ${PAYMENT_TXN_EXPIRY_GRACE:-10m}
+      # Cổng management (actuator, /actuator/prometheus) — chỉ trong mạng docker, không publish (docs/adr/0155).
+      MANAGEMENT_PORT: 9091
     ports:
       - "8080:8080"
+    expose:
+      - "9091"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+    # Lúc chạy rảnh khoảng 500 MB. Lúc khởi động (Flyway + Hibernate) tốn CPU nhất: 2 CPU là đủ, phần còn lại để cho Postgres.
+    mem_limit: ${BACKEND_MEM_LIMIT:-1280m}
+    mem_reservation: 512m
+    cpus: ${BACKEND_CPUS:-2}
     healthcheck:
-      test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://localhost:8080/actuator/health || exit 1"]
+      # Actuator ở cổng management 9091 (docs/adr/0155); health vẫn gồm db / redis như trước.
+      test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://localhost:9091/actuator/health || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 60s
+      # Đã giới hạn CPU nên khởi động chậm hơn trên CPU tiết kiệm điện, cho thêm thời gian.
+      start_period: 90s
 
   # ===========================================
   # Frontend Web
   # ===========================================
   frontend:
+    # Build từ FE/Dockerfile rồi gắn tên image dưới đây. Biến VITE_* nhúng lúc build: đổi giá trị thì phải build lại
+    # (docker compose build frontend). API gọi cùng origin qua nginx (FE/nginx.conf: /api/ → backend:8080).
     build:
       context: ./FE
       dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${FE_API_URL:-/}
+        VITE_API_MOCK: "false"
+        # Đường dẫn BE chưa có vẫn trả bằng mock (cú pháp: FE/.env.example). Trống = mọi đường dẫn gọi BE thật.
+        VITE_API_MOCK_ONLY: ${FE_API_MOCK_ONLY:-}
+        # Cùng OAuth client ID với BE (docs/adr/0152); trống thì ẩn nút Google.
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+        VITE_CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+        VITE_CLOUDINARY_UPLOAD_PRESET: ${CLOUDINARY_UPLOAD_PRESET:-}
+    image: pet-care-new-frontend:latest
     container_name: petcare-web
     ports:
-      - "3000:80"
+      - "5173:5173"
     depends_on:
       - backend
+    # nginx chỉ phát file tĩnh, rảnh thì dưới 10 MB.
+    mem_limit: 64m
+    cpus: 0.5
+
+  # ===========================================
+  # ngrok — đường hầm công khai tới backend (IPN VNPay sandbox, ADR-0159; docs/payment-gateway-setup.md §4)
+  # ===========================================
+  # Chạy cùng `docker compose up -d`, nằm trong mạng petcare-network và chuyển tiếp thẳng tới backend:8080 (không qua cổng
+  # host). Cần NGROK_AUTHTOKEN trong .env; thiếu hoặc sai thì container này thử lại 3 lần rồi dừng, các service khác vẫn chạy.
+  # Địa chỉ công khai: NGROK_DOMAIN (tên miền trong https://dashboard.ngrok.com/domains, không có https://). Để trống thì
+  # ngrok cấp địa chỉ tạm dạng <hex>-<IP>.ngrok-free.app, ĐỔI sau mỗi lần khởi động lại (đo 29/11/2026, kể cả với
+  # `--url https://`), nên không dùng để đăng ký IPN. IPN đăng ký với VNPay (một URL duy nhất) =
+  # PAYMENT_IPN_URL = https://<NGROK_DOMAIN>/api/public/payment-gateway/callback. Tên miền không thuộc tài khoản: ngrok
+  # báo lỗi và dừng (xem `docker logs petcare-ngrok`). Địa chỉ đang dùng: http://localhost:4040.
+  # Toàn bộ API của backend ra internet qua địa chỉ này (actuator ở cổng 9091 thì không); giới hạn tần suất theo IP
+  # (ADR-0100) thấy mọi request đi qua ngrok là cùng một IP. Không cần thì: docker compose stop ngrok.
+  ngrok:
+    image: ngrok/ngrok:${NGROK_IMAGE_TAG:-latest}
+    container_name: petcare-ngrok
+    # sh -c để chỉ thêm --url khi NGROK_DOMAIN có giá trị (compose thay ${NGROK_DOMAIN:+…} trước khi chạy). Thay entrypoint
+    # của image nên phải tự trỏ --config tới file mặc định của image (web_addr 0.0.0.0:4040, để host mở được :4040);
+    # authtoken ngrok tự đọc từ biến NGROK_AUTHTOKEN.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - exec ngrok http backend:8080 --config=/var/lib/ngrok/ngrok.yml --log=stdout ${NGROK_DOMAIN:+--url=https://$NGROK_DOMAIN}
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+      NGROK_DOMAIN: ${NGROK_DOMAIN:-}
+    ports:
+      - "127.0.0.1:${NGROK_INSPECT_PORT:-4040}:4040"
+    depends_on:
+      backend:
+        condition: service_healthy
+    # Agent ngrok rảnh khoảng 20–30 MB.
+    mem_limit: 64m
+    cpus: 0.25
+    # Mất mạng thì agent tự nối lại, không thoát; chỉ lỗi khởi động (token) mới làm container thoát.
+    restart: on-failure:3
+
+  # ===========================================
+  # Giám sát (docs/adr/0155, 0160) — luôn chạy cùng `docker compose up -d`. Chỉ đọc số liệu của BE (không exporter).
+  # Máy thiếu RAM thì tắt riêng:  docker compose stop prometheus grafana
+  # Grafana http://localhost:3001 · Prometheus http://localhost:9090 (chỉ máy này). Hướng dẫn: monitoring/README.md
+  # ===========================================
+  prometheus:
+    image: prom/prometheus:${PROMETHEUS_IMAGE_TAG:-v3.1.0}
+    container_name: petcare-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-7d}
+      - --web.enable-lifecycle
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      # Chỉ localhost: Prometheus không có đăng nhập. Grafana là cửa xem số liệu.
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    # 2 target (backend, chính Prometheus): rảnh dưới 100 MB. Thời gian giữ số liệu tốn đĩa, không tốn RAM.
+    mem_limit: 192m
+    cpus: 0.5
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana-oss:${GRAFANA_IMAGE_TAG:-11.4.0}
+    container_name: petcare-grafana
+    environment:
+      # Mặc định chỉ hợp cho demo trên máy cá nhân (cổng bind 127.0.0.1). Máy thật: đặt GRAFANA_ADMIN_PASSWORD mạnh trong
+      # .env và GRAFANA_BIND=0.0.0.0 sau reverse proxy có TLS (monitoring/README.md).
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-petcare-grafana}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/petcare-overview.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_BIND:-127.0.0.1}:${GRAFANA_PORT:-3001}:3000"
+    depends_on:
+      - prometheus
+    # 1 dashboard nạp từ file (Pet Care · Hệ thống BE): rảnh khoảng 100 MB.
+    mem_limit: 160m
+    cpus: 0.5
+    restart: unless-stopped
 
 # ===========================================
 # Volumes
@@ -92,6 +347,8 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  prometheus_data:
+  grafana_data:
 
 # ===========================================
 # Networks

@@ -1,889 +1,983 @@
-# Pet Care Catalog API v1 — OpenAPI 3.1 (derived strictly from docs/)
-#
-# Source of truth: docs/01-business-operations.md (01#5),
-# docs/02-business-rules.md (RULE-05-01..07), docs/04-glossary.md (05),
-# docs/05-domain-model.md (4.5),
-# docs/06-erd.md (services/service_required_resources/products/store_products/store_services).
-# No dedicated FSM (N/A CONFIRMED). No DELETE endpoints: hard-delete of products
-# with transactions is forbidden (RULE-05-02). Override rows are system-created
-# on ActivateStore (RULE-05-07); only PUT updates exist. Owner of
-# ConfigureServiceAvailability (settles org-store-v1 Q8 here).
-#
-# Traceability legend: CONFIRMED = in docs / ASSUMPTION (A#) = least invention /
-# TBD (Q#) = needs PO (see ../catalog-v1.md section E). No `servers` (TBD Q1).
-# Error envelope follows docs/convention/backend/04-exception-handling. No 422.
+# Pet Care Catalog API v1 — OpenAPI 3.1, sinh từ khai báo; không sửa tay, sửa khai báo rồi sinh lại.
+# Module SP (và phần sản phẩm / dịch vụ của CK) · owner BE-2
+# Nguồn: 01 UC15, UC16, UC28–UC31; 02 BR-SP-01…07, BR-CK-01…03; 04 §4; 05 §4 (product_categories, products, services, kennel_types, vaccine_types, vaccination_protocols)
+# Truy vết: CONFIRMED = có trong docs · ASSUMPTION (A#) · TBD (Q#) — xem file .md cùng tên.
 
-openapi: 3.1.0
+openapi: "3.1.0"
 info:
-  title: Pet Care Catalog API v1
-  version: 1.0.0
-  description: >-
-    Strictly derived from docs/ (01#5 operations, RULE-05-01..07). The
-    organization owns master products and services; stores only override price
-    and availability without touching master rows. Overrides are auto-created
-    when a store activates. Deactivation replaces deletion.
+  title: "Pet Care Catalog API v1"
+  version: "1.0.0"
+  description: "Module SP (và phần sản phẩm / dịch vụ của CK) · owner BE-2. Nguồn: 01 UC15, UC16, UC28–UC31; 02 BR-SP-01…07, BR-CK-01…03; 04 §4; 05 §4 (product_categories, products, services, kennel_types, vaccine_types, vaccination_protocols). Chi tiết và truy vết: ../catalog-v1.md"
+servers:
+  - url: "/api"
+    description: "Mọi path bên dưới nằm sau tiền tố /api"
 tags:
+  - name: "Product categories"
+    description: "Danh mục sản phẩm (UC28)"
   - name: Products
-    description: Organization product masters (ManageProduct).
+    description: "Sản phẩm, thuốc, vaccine (UC29)"
   - name: Services
-    description: Organization service masters plus required resources (ManageService).
-  - name: StoreOverrides
-    description: Per-store price and availability overrides (Configure*Price, ConfigureServiceAvailability).
-  - name: Storefront
-    description: Effective catalog views for customers and staff (ViewProduct, ViewService).
+    description: "Dịch vụ và loại chuồng (UC30)"
+  - name: Vaccines
+    description: "Loại vaccine và phác đồ (UC31)"
+  - name: Public
+    description: "Dịch vụ, sản phẩm cho khách xem (UC15, UC16)"
 paths:
-  /products:
+  "/product-categories":
+    get:
+      tags: ["Product categories"]
+      summary: "Danh mục sản phẩm"
+      description: "UC28 · —. Actor: A04–A08. Quyền: Mọi nhân viên. Chuyển trạng thái: —."
+      operationId: listProductCategories
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: isActive
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ProductCategory"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: ["Product categories"]
+      summary: "Tạo danh mục"
+      description: "UC28 · —. Actor: A04. Quyền: Chỉ SUPER_MANAGER. Chuyển trạng thái: —."
+      operationId: createProductCategory
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ProductCategoryRequest"
+      responses:
+        "201":
+          description: "Đã tạo"
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ProductCategory"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "Tên trùng"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/product-categories/{categoryId}":
+    patch:
+      tags: ["Product categories"]
+      summary: "Sửa / ẩn danh mục"
+      description: "UC28 · —. Actor: A04. Quyền: Chỉ SUPER_MANAGER. Chuyển trạng thái: —."
+      operationId: updateProductCategory
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CategoryId"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/UpdateProductCategoryRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ProductCategory"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  "/products":
+    get:
+      tags: [Products]
+      summary: "Danh sách sản phẩm"
+      description: "UC29, UC66 · BR-SP-01. Actor: A04–A08. Quyền: Mọi nhân viên. Chuyển trạng thái: —."
+      operationId: listProducts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+          description: "Tên hoặc SKU"
+        - name: categoryId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+        - name: productType
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [GOODS, DRUG, VACCINE]
+        - name: vaccineTypeId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+        - name: isActive
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: retailOnly
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: "Bỏ thuốc kê đơn, dùng ở POS (A4)"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: "#/components/schemas/PageMeta"
+                      - type: object
+                        required: [content]
+                        properties:
+                          content:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/Product"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     post:
       tags: [Products]
-      summary: Create product master (ManageProduct)
-      description: CONFIRMED (RULE-05-01/02). SKU unique per organization.
+      summary: "Tạo sản phẩm"
+      description: "UC29 · BR-SP-01, 05, 07. Actor: A04. Quyền: Chỉ SUPER_MANAGER. Chuyển trạng thái: —."
       operationId: createProduct
       security:
         - bearerAuth: []
       requestBody:
         required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              $ref: '#/components/schemas/CreateProductRequest'
+              $ref: "#/components/schemas/CreateProductRequest"
       responses:
-        '201':
-          description: Product created.
+        "201":
+          description: "Đã tạo"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/ProductResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside own organization (CONFIRMED code ACCESS_DENIED_SCOPE_MISMATCH, RULE-02-01).
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Product"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "SKU trùng · `BR-SP-01` cờ kê đơn trên loại khác DRUG · `BR-SP-05` thuốc kê đơn / vaccine tắt quản lý hạn dùng · `BR-SP-07` vaccine chưa gắn loại vaccine · `VALIDATION_FAILED` `galleryUrls` quá 8 phần tử, phần tử rỗng / null hoặc quá 500 ký tự (A5)"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '409':
-          description: Duplicate SKU in organization (ERD UNIQUE organization_id plus sku).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/products/{productId}":
     get:
       tags: [Products]
-      summary: List products of own organization
-      description: Scope-filtered listing. Pagination and filters PROPOSED.
-      operationId: listProducts
+      summary: "Chi tiết sản phẩm"
+      description: "UC29 · —. Actor: A04–A08. Quyền: Mọi nhân viên. Chuyển trạng thái: —."
+      operationId: getProduct
       security:
         - bearerAuth: []
       parameters:
-        - name: page
+        - $ref: "#/components/parameters/ProductId"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Product"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [Products]
+      summary: "Sửa sản phẩm / đổi giá / ngừng kinh doanh"
+      description: "UC29 · BR-SP-01, 05, 07, BR-BH-03, BR-QT-15. Actor: A04. Quyền: Chỉ SUPER_MANAGER. Chuyển trạng thái: —. Đổi giá ghi audit, không ảnh hưởng dòng Order đã có. `galleryUrls`: vắng / null = không đổi, `[]` = xóa hết, mảng = thay cả danh sách (A5); đổi ảnh không ghi audit."
+      operationId: updateProduct
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/UpdateProductRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Product"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-SP-05` tắt quản lý hạn dùng khi còn tồn ở bất kỳ chi nhánh nào · `BR-SP-01`, `BR-SP-07` như khi tạo · `VALIDATION_FAILED` `galleryUrls` như khi tạo (A5)"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  "/services":
+    get:
+      tags: [Services]
+      summary: "Danh sách dịch vụ"
+      description: "UC30 · BR-SP-04, 06. Actor: A04–A08. Quyền: Mọi nhân viên. Chuyển trạng thái: —."
+      operationId: listServices
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: group
           in: query
           required: false
           schema:
-            type: integer
-            minimum: 1
-            default: 1
-        - name: pageSize
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 20
-        - name: category
-          in: query
-          required: false
-          schema:
-            $ref: '#/components/schemas/ProductCategory'
-        - name: activeOnly
+            type: string
+            enum: [MEDICAL, GROOMING, BOARDING]
+        - name: isActive
           in: query
           required: false
           schema:
             type: boolean
       responses:
-        '200':
-          description: Page of products.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/ProductPage'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /products/{id}:
-    get:
-      tags: [Products]
-      summary: Get product detail
-      description: Path/shape PROPOSED.
-      operationId: getProduct
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/ProductId'
-      responses:
-        '200':
-          description: Product detail.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ProductResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside own organization (CONFIRMED code ACCESS_DENIED_SCOPE_MISMATCH, RULE-02-01).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-    patch:
-      tags: [Products]
-      summary: Update or deactivate product (ManageProduct)
-      description: CONFIRMED (RULE-05-02). Deactivation replaces deletion; SKU immutable (PROPOSED, TBD Q3/Q8 in md).
-      operationId: updateProduct
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/ProductId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateProductRequest'
-      responses:
-        '200':
-          description: Product updated.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ProductResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside own organization (CONFIRMED code ACCESS_DENIED_SCOPE_MISMATCH, RULE-02-01).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /services:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Service"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     post:
       tags: [Services]
-      summary: Create service master (ManageService)
-      description: CONFIRMED (RULE-05-03). Required resources declared inline (ASSUMPTION A1).
+      summary: "Tạo dịch vụ / loại chuồng"
+      description: "UC30 · BR-SP-04, 06. Actor: A04. Quyền: Chỉ SUPER_MANAGER. Chuyển trạng thái: —."
       operationId: createService
       security:
         - bearerAuth: []
       requestBody:
         required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              $ref: '#/components/schemas/CreateServiceRequest'
+              $ref: "#/components/schemas/CreateServiceRequest"
       responses:
-        '201':
-          description: Service created.
+        "201":
+          description: "Đã tạo"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/ServiceResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside own organization (CONFIRMED code ACCESS_DENIED_SCOPE_MISMATCH, RULE-02-01).
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Service"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-SP-06` nhóm MEDICAL chưa chọn loại · `BR-SP-04` loại chuồng thiếu loài hoặc giá ≤ 0 · tên trùng"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '409':
-          description: Duplicate service code in organization (ASSUMPTION A5; ERD states no explicit UNIQUE).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/services/{serviceId}":
     get:
       tags: [Services]
-      summary: List services of own organization
-      description: Scope-filtered listing. Pagination and filters PROPOSED.
-      operationId: listServices
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: page
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            default: 1
-        - name: pageSize
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 20
-        - name: category
-          in: query
-          required: false
-          schema:
-            $ref: '#/components/schemas/ServiceCategory'
-        - name: activeOnly
-          in: query
-          required: false
-          schema:
-            type: boolean
-      responses:
-        '200':
-          description: Page of services.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ServicePage'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /services/{id}:
-    get:
-      tags: [Services]
-      summary: Get service detail with required resources
-      description: Path/shape PROPOSED.
+      summary: "Chi tiết dịch vụ"
+      description: "UC30 · —. Actor: A04–A08. Quyền: Mọi nhân viên. Chuyển trạng thái: —."
       operationId: getService
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/ServiceId'
+        - $ref: "#/components/parameters/ServiceId"
       responses:
-        '200':
-          description: Service detail.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/ServiceResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside own organization (CONFIRMED code ACCESS_DENIED_SCOPE_MISMATCH, RULE-02-01).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Service"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
     patch:
       tags: [Services]
-      summary: Update service (ManageService)
-      description: CONFIRMED (01#5). Required resources replaced as a whole (ASSUMPTION A1).
+      summary: "Sửa dịch vụ / đổi giá / ngừng"
+      description: "UC30 · BR-SP-04, 06, BR-BH-03, BR-QT-15, BR-LT-18. Actor: A04. Quyền: Chỉ SUPER_MANAGER. Chuyển trạng thái: —. Đổi giá ghi audit; giá đêm đã snapshot ở đặt chỗ lưu trú không đổi (BR-LT-02)."
       operationId: updateService
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/ServiceId'
+        - $ref: "#/components/parameters/ServiceId"
       requestBody:
         required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              $ref: '#/components/schemas/UpdateServiceRequest'
+              $ref: "#/components/schemas/UpdateServiceRequest"
       responses:
-        '200':
-          description: Service updated.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/ServiceResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside own organization (CONFIRMED code ACCESS_DENIED_SCOPE_MISMATCH, RULE-02-01).
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Service"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-SP-06`, `BR-SP-04` như khi tạo · đổi nhóm (A1) · `BR-LT-18` đổi loại dịch vụ sang hoặc khỏi nội trú (tạo dịch vụ mới)"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /stores/{id}/products/{pid}/price:
-    put:
-      tags: [StoreOverrides]
-      summary: Configure product price at store (ConfigureProductPrice)
-      description: CONFIRMED (RULE-05-05/07). Idempotent. Policy price-frame enforcement TBD Q7 in md.
-      operationId: configureProductPrice
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/StoreId'
-        - name: pid
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PriceRequest'
-      responses:
-        '200':
-          description: Price overridden.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PriceResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside own store (CONFIRMED code ACCESS_DENIED_SCOPE_MISMATCH, RULE-02-01).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: Store, product, or uninitialized override (PROPOSED code OVERRIDE_NOT_INITIALIZED when the store never activated).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /stores/{id}/services/{sid}/price:
-    put:
-      tags: [StoreOverrides]
-      summary: Configure service price at store (ConfigureServicePrice)
-      description: CONFIRMED (RULE-05-05/07). Idempotent.
-      operationId: configureServicePrice
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/StoreId'
-        - name: sid
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PriceRequest'
-      responses:
-        '200':
-          description: Price overridden.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PriceResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside own store (CONFIRMED code ACCESS_DENIED_SCOPE_MISMATCH, RULE-02-01).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: Store, service, or uninitialized override (PROPOSED code OVERRIDE_NOT_INITIALIZED).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /stores/{id}/services/{sid}/availability:
-    put:
-      tags: [StoreOverrides]
-      summary: Configure service availability at store (ConfigureServiceAvailability)
-      description: CONFIRMED (RULE-05-04). Toggles only the store override, never the master flag. This endpoint also settles org-store-v1 Q8 as the single owner.
-      operationId: configureServiceAvailability
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/StoreId'
-        - name: sid
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AvailabilityRequest'
-      responses:
-        '200':
-          description: Availability overridden.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AvailabilityResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside own store (CONFIRMED code ACCESS_DENIED_SCOPE_MISMATCH, RULE-02-01).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: Store, service, or uninitialized override (PROPOSED code OVERRIDE_NOT_INITIALIZED).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /stores/{id}/products:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  "/vaccine-types":
     get:
-      tags: [Storefront]
-      summary: Effective product list at store (ViewProduct)
-      description: CONFIRMED (RULE-05-06). Effective price per override-or-master rule. Customers see active items only (server-filtered); staff see all by default (ASSUMPTION A4).
-      operationId: listStoreProducts
+      tags: [Vaccines]
+      summary: "Danh sách loại vaccine"
+      description: "UC31, UC49 · BR-SP-07. Actor: A04–A08. Quyền: Mọi nhân viên. Chuyển trạng thái: —."
+      operationId: listVaccineTypes
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/StoreId'
-        - name: page
+        - name: species
           in: query
           required: false
           schema:
-            type: integer
-            minimum: 1
-            default: 1
-        - name: pageSize
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 20
-        - name: category
-          in: query
-          required: false
-          schema:
-            $ref: '#/components/schemas/ProductCategory'
-        - name: activeOnly
+            type: string
+            enum: [DOG, CAT, OTHER]
+        - name: isActive
           in: query
           required: false
           schema:
             type: boolean
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/VaccineType"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Vaccines]
+      summary: "Tạo loại vaccine"
+      description: "UC31 · BR-SP-07. Actor: A04. Quyền: Chỉ SUPER_MANAGER. Chuyển trạng thái: —."
+      operationId: createVaccineType
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/VaccineTypeRequest"
+      responses:
+        "201":
+          description: "Đã tạo"
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/VaccineType"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "Trùng tên trong cùng loài"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/vaccine-types/{vaccineTypeId}":
+    patch:
+      tags: [Vaccines]
+      summary: "Sửa / ngừng loại vaccine"
+      description: "UC31 · BR-SP-07. Actor: A04. Quyền: Chỉ SUPER_MANAGER. Chuyển trạng thái: —."
+      operationId: updateVaccineType
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/VaccineTypeId"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/UpdateVaccineTypeRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/VaccineType"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Vaccines]
+      summary: "Xóa loại vaccine chưa dùng"
+      description: "UC31 · BR-SP-07. Actor: A04. Quyền: Chỉ SUPER_MANAGER. Chuyển trạng thái: —."
+      operationId: deleteVaccineType
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/VaccineTypeId"
+      responses:
+        "204":
+          description: "Không có nội dung"
+        "400":
+          description: "`BR-SP-07` đã có phác đồ, sản phẩm hoặc mũi tiêm — chỉ ngừng sử dụng"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  "/vaccination-protocols":
+    get:
+      tags: [Vaccines]
+      summary: "Phác đồ tiêm chủng"
+      description: "UC31, UC49 · BR-SP-02. Actor: A04–A08. Quyền: Mọi nhân viên. Chuyển trạng thái: —."
+      operationId: listVaccinationProtocols
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: species
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [DOG, CAT, OTHER]
+        - name: vaccineTypeId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+        - name: isActive
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/VaccinationProtocol"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Vaccines]
+      summary: "Thêm dòng phác đồ"
+      description: "UC31 · BR-SP-02, 07. Actor: A04. Quyền: Chỉ SUPER_MANAGER. Chuyển trạng thái: —."
+      operationId: createVaccinationProtocol
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/CreateProtocolRequest"
+      responses:
+        "201":
+          description: "Đã tạo"
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/VaccinationProtocol"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-SP-02` thiếu trường hoặc khoảng cách ≤ 0 · trùng (loài, loại vaccine, mũi) · loài khác loài của loại vaccine"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/vaccination-protocols/{protocolId}":
+    patch:
+      tags: [Vaccines]
+      summary: "Sửa dòng phác đồ"
+      description: "UC31 · BR-SP-02, 03. Actor: A04. Quyền: Chỉ SUPER_MANAGER. Chuyển trạng thái: —. Ngày tái chủng đã tính giữ nguyên (BR-SP-03)."
+      operationId: updateVaccinationProtocol
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProtocolId"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/UpdateProtocolRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/VaccinationProtocol"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  "/public/services":
+    get:
+      tags: [Public]
+      summary: "Dịch vụ công khai"
+      description: "UC15 · BR-CK-01, 02, BR-SP-04. Actor: A01, A02. Quyền: Public. Chuyển trạng thái: —. Chỉ dịch vụ đang kinh doanh và bật ở ≥ 1 chi nhánh ACTIVE; không gồm loại `INPATIENT` (BR-LT-18)."
+      operationId: listPublicServices
+      security: []
+      parameters:
+        - name: group
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [MEDICAL, GROOMING, BOARDING]
+        - name: branchId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PublicService"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  "/public/product-categories":
+    get:
+      tags: [Public]
+      summary: "Danh mục sản phẩm công khai"
+      description: "UC16 · BR-CK-01. Actor: A01, A02. Quyền: Public. Chuyển trạng thái: —."
+      operationId: listPublicProductCategories
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ProductCategory"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  "/public/products":
+    get:
+      tags: [Public]
+      summary: "Xem & tìm sản phẩm"
+      description: "UC16 · BR-CK-01, 02, 03, BR-SP-01. Actor: A01, A02. Quyền: Public. Chuyển trạng thái: —."
+      operationId: listPublicProducts
+      security: []
+      parameters:
         - name: q
           in: query
           required: false
           schema:
             type: string
+        - name: categoryId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+        - name: branchId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+          description: "Chỉ sản phẩm còn hàng tại chi nhánh"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
       responses:
-        '200':
-          description: Page of effective products.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/EffectiveProductPage'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Store outside caller organization (CONFIRMED code ACCESS_DENIED_SCOPE_MISMATCH, RULE-02-01).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /stores/{id}/services:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: "#/components/schemas/PageMeta"
+                      - type: object
+                        required: [content]
+                        properties:
+                          content:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/PublicProduct"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  "/public/products/{productId}":
     get:
-      tags: [Storefront]
-      summary: Effective service list at store (ViewService)
-      description: CONFIRMED (RULE-05-06). Same visibility rule as products.
-      operationId: listStoreServices
-      security:
-        - bearerAuth: []
+      tags: [Public]
+      summary: "Chi tiết sản phẩm công khai"
+      description: "UC16 · BR-CK-01, 03, BR-SP-01. Actor: A01, A02. Quyền: Public. Chuyển trạng thái: —. Thuốc kê đơn hoặc ngừng kinh doanh trả 404."
+      operationId: getPublicProduct
+      security: []
       parameters:
-        - $ref: '#/components/parameters/StoreId'
-        - name: page
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            default: 1
-        - name: pageSize
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 20
-        - name: category
-          in: query
-          required: false
-          schema:
-            $ref: '#/components/schemas/ServiceCategory'
-        - name: activeOnly
-          in: query
-          required: false
-          schema:
-            type: boolean
-        - name: q
-          in: query
-          required: false
-          schema:
-            type: string
+        - $ref: "#/components/parameters/ProductId"
       responses:
-        '200':
-          description: Page of effective services.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/EffectiveServicePage'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Store outside caller organization (CONFIRMED code ACCESS_DENIED_SCOPE_MISMATCH, RULE-02-01).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PublicProduct"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: JWT
-      description: JWT/Session Token (RULE-01-01 CONFIRMED existence; Bearer transport ASSUMPTION A2 in auth-v1).
+      description: "Access token trả về từ POST /auth/login, gắn với một phiên (sessions). Phiên bị hủy thì token hết hiệu lực ngay (BR-TK-11, 13, 14)."
   parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+      description: "Số trang, bắt đầu từ 0"
+    Size:
+      name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    CategoryId:
+      name: categoryId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
     ProductId:
-      name: id
+      name: productId
       in: path
       required: true
       schema:
-        type: string
-        format: uuid
+        type: integer
+        format: int64
     ServiceId:
-      name: id
+      name: serviceId
       in: path
       required: true
       schema:
-        type: string
-        format: uuid
-    StoreId:
-      name: id
+        type: integer
+        format: int64
+    VaccineTypeId:
+      name: vaccineTypeId
       in: path
       required: true
       schema:
-        type: string
-        format: uuid
+        type: integer
+        format: int64
+    ProtocolId:
+      name: protocolId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
   schemas:
-    Money:
-      type: string
-      pattern: '^-?\d+\.\d{2}$'
-      example: "199000.00"
-      description: Decimal string, 2 fractional digits, matching DB DECIMAL(12,2) (docs/06-erd.md) — sent/received as string to avoid IEEE-754 float rounding. Parse server-side as BigDecimal, not double.
-    ProductCategory:
-      type: string
-      enum: [FOOD, MEDICINE, ACCESSORY, HYGIENE]
-      description: CONFIRMED (ERD products).
-    ProductUnit:
-      type: string
-      enum: [ITEM, BOX, BOTTLE, BAG]
-      description: CONFIRMED (ERD products).
-    ServiceCategory:
-      type: string
-      enum: [CLINICAL, VACCINATION, GROOMING, SPA]
-      description: CONFIRMED (ERD services).
-    ResourceType:
-      type: string
-      enum: [CLINIC_ROOM, GROOMING_TABLE, ULTRASOUND_MACHINE, XRAY_MACHINE]
-      description: CONFIRMED (ERD plus 05 domain 4.3).
-    ProductResponse:
-      type: object
-      required: [productId, organizationId, sku, name, category, unit, basePrice, isActive]
-      properties:
-        productId:
-          type: string
-          format: uuid
-        organizationId:
-          type: string
-          format: uuid
-        sku:
-          type: string
-        barcode:
-          type: string
-        name:
-          type: string
-        category:
-          $ref: '#/components/schemas/ProductCategory'
-        unit:
-          $ref: '#/components/schemas/ProductUnit'
-        basePrice:
-          $ref: '#/components/schemas/Money'
-        costPrice:
-          $ref: '#/components/schemas/Money'
-        isActive:
-          type: boolean
-    ProductPage:
-      type: object
-      required: [items, page, pageSize, total]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/ProductResponse'
-        page:
-          type: integer
-        pageSize:
-          type: integer
-        total:
-          type: integer
-    CreateProductRequest:
-      type: object
-      required: [sku, name, category, unit, basePrice]
-      properties:
-        sku:
-          type: string
-        barcode:
-          type: string
-        name:
-          type: string
-        category:
-          $ref: '#/components/schemas/ProductCategory'
-        unit:
-          $ref: '#/components/schemas/ProductUnit'
-        basePrice:
-          $ref: '#/components/schemas/Money'
-        costPrice:
-          $ref: '#/components/schemas/Money'
-        isActive:
-          type: boolean
-          default: true
-    UpdateProductRequest:
-      type: object
-      properties:
-        name:
-          type: string
-        barcode:
-          type: string
-        category:
-          $ref: '#/components/schemas/ProductCategory'
-        unit:
-          $ref: '#/components/schemas/ProductUnit'
-        basePrice:
-          $ref: '#/components/schemas/Money'
-        costPrice:
-          $ref: '#/components/schemas/Money'
-        isActive:
-          type: boolean
-      description: SKU is immutable (PROPOSED).
-    RequiredResource:
-      type: object
-      required: [resourceType, quantityRequired]
-      properties:
-        resourceType:
-          $ref: '#/components/schemas/ResourceType'
-        quantityRequired:
-          type: integer
-          minimum: 1
-          default: 1
-    ServiceResponse:
-      type: object
-      required: [serviceId, organizationId, code, name, category, basePrice, durationMinutes, isActive]
-      properties:
-        serviceId:
-          type: string
-          format: uuid
-        organizationId:
-          type: string
-          format: uuid
-        code:
-          type: string
-        name:
-          type: string
-        category:
-          $ref: '#/components/schemas/ServiceCategory'
-        basePrice:
-          $ref: '#/components/schemas/Money'
-        durationMinutes:
-          type: integer
-        isActive:
-          type: boolean
-        requiredResources:
-          type: array
-          items:
-            $ref: '#/components/schemas/RequiredResource'
-    ServicePage:
-      type: object
-      required: [items, page, pageSize, total]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/ServiceResponse'
-        page:
-          type: integer
-        pageSize:
-          type: integer
-        total:
-          type: integer
-    CreateServiceRequest:
-      type: object
-      required: [code, name, category, basePrice]
-      properties:
-        code:
-          type: string
-        name:
-          type: string
-        category:
-          $ref: '#/components/schemas/ServiceCategory'
-        basePrice:
-          $ref: '#/components/schemas/Money'
-        durationMinutes:
-          type: integer
-          minimum: 1
-          default: 30
-        isActive:
-          type: boolean
-          default: true
-        requiredResources:
-          type: array
-          items:
-            $ref: '#/components/schemas/RequiredResource'
-          description: Declared inline with the service (ASSUMPTION A1).
-    UpdateServiceRequest:
-      type: object
-      properties:
-        name:
-          type: string
-        category:
-          $ref: '#/components/schemas/ServiceCategory'
-        basePrice:
-          $ref: '#/components/schemas/Money'
-        durationMinutes:
-          type: integer
-          minimum: 1
-        isActive:
-          type: boolean
-        requiredResources:
-          type: array
-          items:
-            $ref: '#/components/schemas/RequiredResource'
-          description: Replaced as a whole (ASSUMPTION A1).
-    PriceRequest:
-      type: object
-      required: [price]
-      properties:
-        price:
-          $ref: '#/components/schemas/Money'
-    PriceResponse:
-      type: object
-      required: [storeId, price]
-      properties:
-        storeId:
-          type: string
-          format: uuid
-        price:
-          $ref: '#/components/schemas/Money'
-    AvailabilityRequest:
-      type: object
-      required: [isActive]
-      properties:
-        isActive:
-          type: boolean
-    AvailabilityResponse:
-      type: object
-      required: [storeId, isActive]
-      properties:
-        storeId:
-          type: string
-          format: uuid
-        serviceId:
-          type: string
-          format: uuid
-        isActive:
-          type: boolean
-    EffectiveProductPage:
-      type: object
-      required: [items, page, pageSize, total]
-      properties:
-        items:
-          type: array
-          items:
-            type: object
-            required: [productId, name, price, isActive]
-            properties:
-              productId:
-                type: string
-                format: uuid
-              name:
-                type: string
-              price:
-                allOf:
-                  - $ref: '#/components/schemas/Money'
-                description: Override price, else master base_price (CONFIRMED RULE-05-05/07).
-              isActive:
-                type: boolean
-        page:
-          type: integer
-        pageSize:
-          type: integer
-        total:
-          type: integer
-    EffectiveServicePage:
-      type: object
-      required: [items, page, pageSize, total]
-      properties:
-        items:
-          type: array
-          items:
-            type: object
-            required: [serviceId, name, price, isActive]
-            properties:
-              serviceId:
-                type: string
-                format: uuid
-              name:
-                type: string
-              price:
-                $ref: '#/components/schemas/Money'
-              isActive:
-                type: boolean
-                description: Store override flag (CONFIRMED RULE-05-04).
-              durationMinutes:
-                type: integer
-        page:
-          type: integer
-        pageSize:
-          type: integer
-        total:
-          type: integer
     Error:
       type: object
-      required: [success, errorCode, message, statusCode, timestamp]
+      description: "Envelope lỗi duy nhất, do GlobalExceptionHandler (platform/exception) sinh. Vi phạm business rule: errorCode = BUSINESS_RULE_VIOLATION, message kết thúc bằng mã rule, ví dụ \"… (BR-LH-05)\"."
+      required: [success, errorCode, message, statusCode, timestamp, traceId]
       properties:
         success:
           type: boolean
-          example: false
+          enum: [false]
         errorCode:
           type: string
-          description: ACCESS_DENIED_SCOPE_MISMATCH is CONFIRMED (RULE-02-01, 403); VALIDATION_FAILED, BUSINESS_RULE_VIOLATION, INVALID_STATE_TRANSITION, RESOURCE_NOT_FOUND follow docs/convention/backend/04-exception-handling; OVERRIDE_NOT_INITIALIZED is PROPOSED.
+          enum: [BUSINESS_RULE_VIOLATION, INVALID_STATE_TRANSITION, RESOURCE_NOT_FOUND, ACCESS_DENIED_SCOPE_MISMATCH, CONCURRENCY_CONFLICT, VALIDATION_FAILED, MALFORMED_REQUEST, METHOD_NOT_ALLOWED, UNSUPPORTED_MEDIA_TYPE, UNAUTHENTICATED, ACCESS_DENIED, TOO_MANY_REQUESTS, SERVICE_UNAVAILABLE, INTERNAL_ERROR]
+          description: platform/exception/ErrorCode
         message:
           type: string
+          description: "Thông điệp tiếng Việt hiển thị được; với BUSINESS_RULE_VIOLATION kết thúc bằng \" (BR-…)\""
         statusCode:
           type: integer
         timestamp:
@@ -891,25 +985,459 @@ components:
           format: date-time
         traceId:
           type: string
-        details:
-          type: object
-          additionalProperties: true
+    PageMeta:
+      type: object
+      required: [page, size, totalElements, totalPages]
+      properties:
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    Species:
+      type: string
+      enum: [DOG, CAT, OTHER]
+    ServiceGroup:
+      type: string
+      enum: [MEDICAL, GROOMING, BOARDING]
+      description: "Khám/Tiêm, Thẩm mỹ, Lưu trú (05 §0)"
+    MedicalType:
+      type: string
+      enum: [EXAM, VACCINE, INPATIENT]
+      description: "Chỉ nhóm MEDICAL (BR-SP-06). `INPATIENT`: dịch vụ nội trú, giá theo ngày, chỉ dùng qua nhập viện (BR-LT-18, ADR-0148)"
+    ProductType:
+      type: string
+      enum: [GOODS, DRUG, VACCINE]
+    ProductCategory:
+      type: object
+      required: [categoryId, name, isActive]
+      properties:
+        categoryId:
+          type: integer
+          format: int64
+        name:
+          type: string
+          maxLength: 100
+        isActive:
+          type: boolean
+    ProductCategoryRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+    UpdateProductCategoryRequest:
+      type: object
+      properties:
+        name:
+          type: [string, "null"]
+          maxLength: 100
+        isActive:
+          type: [boolean, "null"]
+    Product:
+      type: object
+      required: [productId, categoryId, sku, name, productType, isPrescription, tracksExpiry, unit, price, galleryUrls, isActive]
+      properties:
+        productId:
+          type: integer
+          format: int64
+        categoryId:
+          type: integer
+          format: int64
+        sku:
+          type: string
+          maxLength: 50
+        name:
+          type: string
+          maxLength: 200
+        productType:
+          $ref: "#/components/schemas/ProductType"
+        isPrescription:
+          type: boolean
+        tracksExpiry:
+          type: boolean
+        vaccineTypeId:
+          type: [integer, "null"]
+          format: int64
+        unit:
+          type: string
+          maxLength: 20
+        price:
+          type: integer
+          format: int64
+          minimum: 0
+          description: VND
+        description:
+          type: [string, "null"]
+        imageUrl:
+          type: [string, "null"]
+          maxLength: 500
+        galleryUrls:
+          type: array
+          maxItems: 8
+          items:
+            type: string
+            maxLength: 500
+          description: "Ảnh phụ có thứ tự đã chuẩn hóa (trim, bỏ trùng); sản phẩm chưa có ảnh phụ trả `[]`, không bao giờ null. Ảnh bìa là `imageUrl`"
+        isActive:
+          type: boolean
+    CreateProductRequest:
+      type: object
+      required: [categoryId, sku, name, productType, isPrescription, tracksExpiry, unit, price]
+      properties:
+        categoryId:
+          type: integer
+          format: int64
+        sku:
+          type: string
+          maxLength: 50
+        name:
+          type: string
+          maxLength: 200
+        productType:
+          $ref: "#/components/schemas/ProductType"
+        isPrescription:
+          type: boolean
+          description: "Chỉ DRUG (BR-SP-01)"
+        tracksExpiry:
+          type: boolean
+          description: "Bắt buộc true với thuốc kê đơn và vaccine (BR-SP-05)"
+        vaccineTypeId:
+          type: [integer, "null"]
+          format: int64
+          description: "Bắt buộc với VACCINE (BR-SP-07)"
+        unit:
+          type: string
+          maxLength: 20
+        price:
+          type: integer
+          format: int64
+          minimum: 0
+          description: VND
+        description:
+          type: [string, "null"]
+        imageUrl:
+          type: [string, "null"]
+          maxLength: 500
+        galleryUrls:
+          type: [array, "null"]
+          maxItems: 8
+          items:
+            type: string
+            maxLength: 500
+          description: "Ảnh phụ CÓ THỨ TỰ, tối đa 8 phần tử; mỗi URL không rỗng, tối đa 500 ký tự, không kiểm giao thức (như `imageUrl`). `imageUrl` vẫn là ảnh bìa; ảnh ở trang chi tiết = `[imageUrl, ...galleryUrls]` (bỏ rỗng và trùng). Chuẩn hóa khi lưu: `trim()` từng URL rồi bỏ trùng, giữ lần xuất hiện đầu (không báo lỗi). Kiểm số lượng và độ dài chạy TRƯỚC chuẩn hóa, nên 9 phần tử trùng nhau còn 8 vẫn là 400. Vắng hoặc null = `[]`"
+    UpdateProductRequest:
+      type: object
+      properties:
+        categoryId:
+          type: [integer, "null"]
+          format: int64
+        name:
+          type: [string, "null"]
+          maxLength: 200
+        isPrescription:
+          type: [boolean, "null"]
+        tracksExpiry:
+          type: [boolean, "null"]
+        vaccineTypeId:
+          type: [integer, "null"]
+          format: int64
+        unit:
+          type: [string, "null"]
+          maxLength: 20
+        price:
+          type: [integer, "null"]
+          format: int64
+          minimum: 0
+          description: VND
+        description:
+          type: [string, "null"]
+        imageUrl:
+          type: [string, "null"]
+          maxLength: 500
+        galleryUrls:
+          type: [array, "null"]
+          maxItems: 8
+          items:
+            type: string
+            maxLength: 500
+          description: "Ảnh phụ CÓ THỨ TỰ, tối đa 8 phần tử; mỗi URL không rỗng, tối đa 500 ký tự, không kiểm giao thức (như `imageUrl`). `imageUrl` vẫn là ảnh bìa; ảnh ở trang chi tiết = `[imageUrl, ...galleryUrls]` (bỏ rỗng và trùng). Chuẩn hóa khi lưu: `trim()` từng URL rồi bỏ trùng, giữ lần xuất hiện đầu (không báo lỗi). Kiểm số lượng và độ dài chạy TRƯỚC chuẩn hóa, nên 9 phần tử trùng nhau còn 8 vẫn là 400. Vắng hoặc null = KHÔNG đổi; `[]` = xóa hết ảnh phụ; mảng khác = THAY cả danh sách (giữ thứ tự gửi)"
+        isActive:
+          type: [boolean, "null"]
+          description: "false = ngừng kinh doanh (A2)"
+    KennelTypeSpec:
+      type: object
+      description: "Chỉ với dịch vụ nhóm BOARDING (BR-SP-04)"
+      required: [species, maxWeightKg]
+      properties:
+        species:
+          $ref: "#/components/schemas/Species"
+        maxWeightKg:
+          type: number
+          description: "> 0"
+    Service:
+      type: object
+      required: [serviceId, name, group, price, priceIsFrom, isActive]
+      properties:
+        serviceId:
+          type: integer
+          format: int64
+        name:
+          type: string
+          maxLength: 150
+        group:
+          $ref: "#/components/schemas/ServiceGroup"
+        medicalType:
+          $ref: "#/components/schemas/MedicalType"
+        price:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "Với BOARDING là giá theo đêm"
+        priceIsFrom:
+          type: boolean
+          description: "Hiển thị \"Từ X đ\" (BR-CK-02)"
+        description:
+          type: [string, "null"]
+        isActive:
+          type: boolean
+        kennelType:
+          $ref: "#/components/schemas/KennelTypeSpec"
+    CreateServiceRequest:
+      type: object
+      required: [name, group, price]
+      properties:
+        name:
+          type: string
+          maxLength: 150
+        group:
+          $ref: "#/components/schemas/ServiceGroup"
+        medicalType:
+          $ref: "#/components/schemas/MedicalType"
+        price:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "> 0 với BOARDING (BR-SP-04)"
+        priceIsFrom:
+          type: [boolean, "null"]
+        description:
+          type: [string, "null"]
+        kennelType:
+          $ref: "#/components/schemas/KennelTypeSpec"
+    UpdateServiceRequest:
+      type: object
+      properties:
+        name:
+          type: [string, "null"]
+          maxLength: 150
+        medicalType:
+          $ref: "#/components/schemas/MedicalType"
+        price:
+          type: [integer, "null"]
+          format: int64
+          minimum: 0
+          description: VND
+        priceIsFrom:
+          type: [boolean, "null"]
+        description:
+          type: [string, "null"]
+        isActive:
+          type: [boolean, "null"]
+          description: "false = ngừng (A2)"
+        kennelType:
+          $ref: "#/components/schemas/KennelTypeSpec"
+    VaccineType:
+      type: object
+      required: [vaccineTypeId, name, species, isActive]
+      properties:
+        vaccineTypeId:
+          type: integer
+          format: int64
+        name:
+          type: string
+          maxLength: 100
+        species:
+          $ref: "#/components/schemas/Species"
+        isActive:
+          type: boolean
+    VaccineTypeRequest:
+      type: object
+      required: [name, species]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        species:
+          $ref: "#/components/schemas/Species"
+    UpdateVaccineTypeRequest:
+      type: object
+      properties:
+        name:
+          type: [string, "null"]
+          maxLength: 100
+        isActive:
+          type: [boolean, "null"]
+    VaccinationProtocol:
+      type: object
+      required: [protocolId, species, vaccineTypeId, doseNumber, intervalDays, minAgeWeeks, requiredForBoarding, isActive]
+      properties:
+        protocolId:
+          type: integer
+          format: int64
+        species:
+          $ref: "#/components/schemas/Species"
+        vaccineTypeId:
+          type: integer
+          format: int64
+        doseNumber:
+          type: integer
+          format: int32
+        intervalDays:
+          type: integer
+          format: int32
+          description: "Khoảng cách tới mũi kế (ngày)"
+        minAgeWeeks:
+          type: integer
+          format: int32
+        requiredForBoarding:
+          type: boolean
+        isActive:
+          type: boolean
+    CreateProtocolRequest:
+      type: object
+      required: [species, vaccineTypeId, doseNumber, intervalDays, minAgeWeeks, requiredForBoarding]
+      properties:
+        species:
+          $ref: "#/components/schemas/Species"
+        vaccineTypeId:
+          type: integer
+          format: int64
+        doseNumber:
+          type: integer
+          format: int32
+          description: "≥ 1"
+        intervalDays:
+          type: integer
+          format: int32
+          description: "> 0 (BR-SP-02)"
+        minAgeWeeks:
+          type: integer
+          format: int32
+          description: "≥ 0"
+        requiredForBoarding:
+          type: boolean
+    UpdateProtocolRequest:
+      type: object
+      description: "Chỉ áp dụng cho mũi tiêm sau thời điểm sửa (BR-SP-03)"
+      properties:
+        intervalDays:
+          type: [integer, "null"]
+          format: int32
+        minAgeWeeks:
+          type: [integer, "null"]
+          format: int32
+        requiredForBoarding:
+          type: [boolean, "null"]
+        isActive:
+          type: [boolean, "null"]
+    PublicService:
+      type: object
+      required: [serviceId, name, group, price, priceIsFrom, branchIds]
+      properties:
+        serviceId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        group:
+          $ref: "#/components/schemas/ServiceGroup"
+        price:
+          type: integer
+          format: int64
+          minimum: 0
+          description: VND
+        priceIsFrom:
+          type: boolean
+        description:
+          type: [string, "null"]
+        kennelType:
+          $ref: "#/components/schemas/KennelTypeSpec"
+        branchIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: "Chi nhánh ACTIVE đang bật dịch vụ (BR-CK-01)"
+    PublicProduct:
+      type: object
+      required: [productId, name, categoryId, categoryName, price, unit, galleryUrls, purchasableOnline, inStockBranchIds]
+      properties:
+        productId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        categoryId:
+          type: integer
+          format: int64
+        categoryName:
+          type: string
+        price:
+          type: integer
+          format: int64
+          minimum: 0
+          description: VND
+        unit:
+          type: string
+        description:
+          type: [string, "null"]
+        imageUrl:
+          type: [string, "null"]
+          maxLength: 500
+        galleryUrls:
+          type: array
+          maxItems: 8
+          items:
+            type: string
+            maxLength: 500
+          description: "Ảnh phụ có thứ tự (tối đa 8); ảnh hiển thị ở trang chi tiết = `[imageUrl, ...galleryUrls]` (bỏ rỗng và trùng). Cùng một DTO cho danh sách và chi tiết; chưa có ảnh phụ trả `[]`"
+        purchasableOnline:
+          type: boolean
+          description: "`true` khi sản phẩm bỏ vào giỏ online được: chỉ hàng hóa GOODS (BR-BH-07); thuốc không kê đơn và vaccine là `false` (chỉ bán tại quầy). Cờ suy ra, không lộ loại sản phẩm (A6). Cùng một DTO cho danh sách và chi tiết"
+        inStockBranchIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: "Chi nhánh có tồn khả dụng > 0, không kèm số lượng (BR-CK-03)"
   responses:
     BadRequest:
-      description: Validation failed.
+      description: "VALIDATION_FAILED / MALFORMED_REQUEST: dữ liệu không hợp lệ · BUSINESS_RULE_VIOLATION: vi phạm rule, message kết thúc bằng mã rule \"(BR-…)\"."
       content:
-        application/json:
+        "application/json":
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"
     Unauthorized:
-      description: Missing or invalid authentication.
+      description: "UNAUTHENTICATED: chưa đăng nhập hoặc phiên đã hết hạn / bị hủy."
       content:
-        application/json:
+        "application/json":
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: "ACCESS_DENIED: sai vai trò · ACCESS_DENIED_SCOPE_MISMATCH: ngoài phạm vi (chi nhánh, chủ sở hữu). Message chung, không lộ cấu trúc phân quyền."
+      content:
+        "application/json":
+          schema:
+            $ref: "#/components/schemas/Error"
     NotFound:
-      description: Resource not found.
+      description: "Không tìm thấy (RESOURCE_NOT_FOUND)."
       content:
-        application/json:
+        "application/json":
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"

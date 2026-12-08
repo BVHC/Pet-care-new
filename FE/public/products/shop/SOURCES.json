@@ -1,0 +1,116 @@
+[
+  {
+    "sku": "WIPE-80",
+    "mode": "fill",
+    "match": "similar",
+    "main": "wipe-80-1.jpg",
+    "gallery": [],
+    "crawled_id": 182,
+    "crawled_name": "Bông Khăn Lau Mắt Lau Tai Cho Chó Mèo SOS Hộp 100 Miếng",
+    "source_url": "https://shopvatnuoi.vn/bong-khan-lau-mat-lau-tai-cho-cho-meo-sos-hop-100-mieng/"
+  },
+  {
+    "sku": "AO-THUN-S",
+    "mode": "replace",
+    "match": "exact",
+    "main": "ao-thun-s-1.jpg",
+    "gallery": [
+      "ao-thun-s-2.jpg",
+      "ao-thun-s-3.jpg",
+      "ao-thun-s-4.jpg"
+    ],
+    "crawled_id": 6,
+    "crawled_name": "Áo Thun Áo Phông Ba Lỗ Cho Chó Mèo QA002",
+    "source_url": "https://shopvatnuoi.vn/ao-thun-ao-phong-ba-lo-cho-cho-meo-qa002/"
+  },
+  {
+    "sku": "TH-WOUND-SPRAY-50",
+    "mode": "fill",
+    "match": "similar",
+    "main": "th-wound-spray-50-1.jpg",
+    "gallery": [],
+    "crawled_id": 1,
+    "crawled_name": "Alusol Thuốc Phun Xịt Chống Nhiễm Trùng Mau Lành Vết Thương 150g",
+    "source_url": "https://shopvatnuoi.vn/alusol-thuoc-phun-xit-chong-nhiem-trung-mau-lanh-vet-thuong-150g/"
+  },
+  {
+    "sku": "NAIL-CLIPPER",
+    "mode": "replace",
+    "match": "exact",
+    "main": "nail-clipper-1.jpg",
+    "gallery": [
+      "nail-clipper-2.jpg",
+      "nail-clipper-3.jpg",
+      "nail-clipper-4.jpg"
+    ],
+    "crawled_id": 174,
+    "crawled_name": "Bộ Kìm Cắt Và Dũa Móng Cho Chó Mèo KBM007",
+    "source_url": "https://shopvatnuoi.vn/bo-kim-cat-va-dua-mong-cho-cho-meo-kbm007/"
+  },
+  {
+    "sku": "EYE-CLEAN-50",
+    "mode": "fill",
+    "match": "similar",
+    "main": "eye-clean-50-1.jpg",
+    "gallery": [],
+    "crawled_id": 181,
+    "crawled_name": "Bông Khăn Lau Mắt Lau Tai Cho Chó Mèo Eyes Cleansing Q8 Hộp 100 miếng",
+    "source_url": "https://shopvatnuoi.vn/bong-khan-lau-mat-lau-tai-cho-cho-meo-eyes-cleansing-q8-hop-100-mieng/"
+  },
+  {
+    "sku": "BAT-AN-INOX",
+    "mode": "replace",
+    "match": "exact",
+    "main": "bat-an-inox-1.jpg",
+    "gallery": [
+      "bat-an-inox-2.jpg",
+      "bat-an-inox-3.jpg",
+      "bat-an-inox-4.jpg"
+    ],
+    "crawled_id": 38,
+    "crawled_name": "Bát Ăn Uống Inox Trắng Họa Tiết Bàn Chân Thú BIN001",
+    "source_url": "https://shopvatnuoi.vn/bat-an-uong-inox-trang-hoa-tiet-ban-chan-thu-bin001/"
+  },
+  {
+    "sku": "BALO-PHI-HANH",
+    "mode": "replace",
+    "match": "exact",
+    "main": "balo-phi-hanh-1.jpg",
+    "gallery": [
+      "balo-phi-hanh-2.jpg",
+      "balo-phi-hanh-3.jpg",
+      "balo-phi-hanh-4.jpg"
+    ],
+    "crawled_id": 10,
+    "crawled_name": "Ba Lô Phi Hành Gia Trong Suốt Tai Mèo LVC021",
+    "source_url": "https://shopvatnuoi.vn/ba-lo-phi-hanh-gia-trong-suot-tai-meo-lvc021/"
+  },
+  {
+    "sku": "TOOTH-KIT",
+    "mode": "replace",
+    "match": "exact",
+    "main": "tooth-kit-1.jpg",
+    "gallery": [
+      "tooth-kit-2.jpg",
+      "tooth-kit-3.jpg",
+      "tooth-kit-4.jpg"
+    ],
+    "crawled_id": 167,
+    "crawled_name": "Bộ Đánh Răng Kem Đánh Răng Bàn Chải Đánh Răng Chó Mèo Pet Dental Kit",
+    "source_url": "https://shopvatnuoi.vn/bo-danh-rang-kem-danh-rang-ban-chai-danh-rang-cho-meo-pet-dental-kit/"
+  },
+  {
+    "sku": "TOY-SCRATCH-BOARD",
+    "mode": "replace",
+    "match": "exact",
+    "main": "toy-scratch-board-1.jpg",
+    "gallery": [
+      "toy-scratch-board-2.jpg",
+      "toy-scratch-board-3.jpg",
+      "toy-scratch-board-4.jpg"
+    ],
+    "crawled_id": 16,
+    "crawled_name": "Bàn Cào Móng Carton Hình Tròn Cho Mèo BCM006",
+    "source_url": "https://shopvatnuoi.vn/ban-cao-mong-carton-hinh-tron-cho-meo-bcm006/"
+  }
+]

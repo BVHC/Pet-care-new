@@ -1,0 +1,34 @@
+package com.petcare.module.customer.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+import org.junit.jupiter.api.Test;
+
+/**
+ * Placeholder tầng 3 của customer (T55c, docs/06 §6b hàng 3, 14, 15; docs/adr/0117): {@link CustomerMergedEvent} chỉ khai báo.
+ */
+class CustomerApiTier3PlaceholderTest {
+
+    @Test
+    void customerMergedEventCarriesSourceAndTarget() {
+        CustomerMergedEvent event = new CustomerMergedEvent(10L, 20L);
+
+        assertThat(event.sourceId()).isEqualTo(10L);
+        assertThat(event.targetId()).isEqualTo(20L);
+    }
+
+    @Test
+    void petProfileKnowsWhetherThePetIsDeceased() {
+        PetQueryApi.PetProfile alive = new PetQueryApi.PetProfile(1L, 2L, Species.DOG, "Poodle", LocalDate.of(2020, 1, 1),
+                BigDecimal.valueOf(4.5), null, Sex.MALE, true);
+        PetQueryApi.PetProfile gone = new PetQueryApi.PetProfile(1L, 2L, Species.CAT, null, null, null, LocalDate.of(2026, 10, 1),
+                Sex.UNKNOWN, null);
+
+        assertThat(alive.deceased()).isFalse();
+        assertThat(gone.deceased()).isTrue();
+        assertThat(new PetQueryApi.LivingPet(1L, "Mochi").name()).isEqualTo("Mochi");
+    }
+}

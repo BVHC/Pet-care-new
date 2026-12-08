@@ -1,988 +1,805 @@
-# Pet Care Inventory API v1 — OpenAPI 3.1 (derived strictly from docs/)
-#
-# Source of truth: docs/01-business-operations.md (01#12),
-# docs/02-business-rules.md (RULE-12-01..13 plus discrepancy invariant),
-# docs/03-state-machines.md (FSM-11), docs/04-glossary.md (12),
-# docs/05-domain-model.md (4.12),
-# docs/06-erd.md (inventory_items/reservations/adjustments/stock_transfers/lines).
-# Low-stock and expiry alerts are background jobs (no endpoints). Reservations
-# are an internal Module 14 effect (no endpoints). General batch storage is TBD.
-# The central warehouse reuses these endpoints through its store id.
-#
-# Traceability legend: CONFIRMED = in docs / ASSUMPTION (A#) = least invention /
-# TBD (Q#) = needs PO (see ../inventory-v1.md section E). No `servers` (TBD Q1).
-# Error envelope follows docs/convention/backend/04-exception-handling. No 422.
+# Pet Care Inventory API v1 — OpenAPI 3.1, sinh từ khai báo; không sửa tay, sửa khai báo rồi sinh lại.
+# Module KO (tầng 2) · owner BE-2
+# Nguồn: 01 UC73–UC76; 02 BR-KO-01…07, BR-SP-05, BR-QT-15; 03 #9 Phiếu nhập kho; 04 §9; 05 §9 (suppliers, inventory_items, stock_lots, stock_receipts, stock_receipt_lines, stock_adjustments, stock_adjustment_lines, stock_movements)
+# Truy vết: CONFIRMED = có trong docs · ASSUMPTION (A#) · TBD (Q#) — xem file .md cùng tên.
 
-openapi: 3.1.0
+openapi: "3.1.0"
 info:
-  title: Pet Care Inventory API v1
-  version: 1.0.0
-  description: >-
-    Strictly derived from docs/ (01#12 operations, RULE-12-01..13, FSM-11
-    REQUESTED->APPROVED->IN_TRANSIT->RECEIVED with discrepancy handling).
-    Physical and available quantities stay consistent per store, adjustments and
-    transfers pass maker-checker, and every transfer discrepancy balances the
-    shipped-equals-received-plus-damaged-plus-lost equation.
+  title: "Pet Care Inventory API v1"
+  version: "1.0.0"
+  description: "Module KO (tầng 2) · owner BE-2. Nguồn: 01 UC73–UC76; 02 BR-KO-01…07, BR-SP-05, BR-QT-15; 03 #9 Phiếu nhập kho; 04 §9; 05 §9 (suppliers, inventory_items, stock_lots, stock_receipts, stock_receipt_lines, stock_adjustments, stock_adjustment_lines, stock_movements). Chi tiết và truy vết: ../inventory-v1.md"
+servers:
+  - url: "/api"
+    description: "Mọi path bên dưới nằm sau tiền tố /api"
 tags:
-  - name: Stock
-    description: Stock levels, receipts, issues, counts, batch tracking (Receive/Issue/Track/CountInventory).
+  - name: Suppliers
+    description: "Nhà cung cấp (UC73)"
+  - name: "Stock receipts"
+    description: "Phiếu nhập kho (UC74)"
+  - name: Inventory
+    description: "Tồn kho, lô, tồn tối thiểu (UC75)"
   - name: Adjustments
-    description: Maker-checker stock adjustments (AdjustInventory, ApproveInventoryAdjustment).
-  - name: Transfers
-    description: Two-step inter-store transfers with discrepancy handling (FSM-11).
+    description: "Điều chỉnh tồn (UC76)"
 paths:
-  /stores/{id}/inventory:
+  "/suppliers":
     get:
-      tags: [Stock]
-      summary: Track inventory (TrackInventory)
-      description: CONFIRMED (RULE-12-01). Available equals physical minus reserved. Filters PROPOSED.
-      operationId: trackInventory
+      tags: [Suppliers]
+      summary: "Danh sách nhà cung cấp"
+      description: "UC73, UC74 · BR-KO-02. Actor: A05. Quyền: BRANCH_MANAGER. Chuyển trạng thái: —."
+      operationId: listSuppliers
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/StoreId'
-        - name: productId
-          in: query
-          required: false
-          schema:
-            type: string
-            format: uuid
-        - name: lowOnly
+        - name: isActive
           in: query
           required: false
           schema:
             type: boolean
-          description: Available at or below min_stock_level (CONFIRMED ERD threshold).
-        - name: page
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            default: 1
-        - name: pageSize
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 20
-      responses:
-        '200':
-          description: Page of stock rows.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/StockPage'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside scope.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /stores/{id}/inventory/receive:
-    post:
-      tags: [Stock]
-      summary: Receive stock (ReceiveInventory)
-      description: Increases physical and available quantities. Batch fields are PROPOSED (storage TBD Q9 in md).
-      operationId: receiveInventory
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/StoreId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ReceiveRequest'
-      responses:
-        '200':
-          description: Stock increased.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/StockRow'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Inventory staff of the store only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /stores/{id}/inventory/issue:
-    post:
-      tags: [Stock]
-      summary: Issue stock (IssueInventory)
-      description: CONFIRMED guards (RULE-12-05). Never beyond available, never expired or damaged goods.
-      operationId: issueInventory
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/StoreId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/IssueRequest'
-      responses:
-        '200':
-          description: Stock decreased.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/StockRow'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Inventory staff of the store only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Insufficient available quantity or expired goods (CONFIRMED RULE-12-05).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /stores/{id}/inventory/count:
-    post:
-      tags: [Stock]
-      summary: Count stock (CountInventory)
-      description: CONFIRMED (RULE-12-02). A variance opens a COUNT_VARIANCE adjustment for approval (ASSUMPTION A2 in md).
-      operationId: countInventory
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/StoreId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CountRequest'
-      responses:
-        '200':
-          description: Count recorded with variance result.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CountResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Inventory staff of the store only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /stores/{id}/inventory-batches:
-    get:
-      tags: [Stock]
-      summary: Track batches and expiries (TrackBatch, TrackExpiry, read)
-      description: Read side of RULE-12-11 FEFO tracking. Shape PROPOSED and storage TBD Q9 in md.
-      operationId: trackBatches
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/StoreId'
-        - name: productId
+        - name: q
           in: query
           required: false
           schema:
             type: string
-            format: uuid
-        - name: expiredOnly
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Supplier"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Suppliers]
+      summary: "Thêm nhà cung cấp"
+      description: "UC73 · BR-KO-02. Actor: A05. Quyền: BRANCH_MANAGER (A1). Chuyển trạng thái: —."
+      operationId: createSupplier
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/SupplierRequest"
+      responses:
+        "201":
+          description: "Đã tạo"
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Supplier"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/suppliers/{supplierId}":
+    patch:
+      tags: [Suppliers]
+      summary: "Sửa / ngừng hợp tác nhà cung cấp"
+      description: "UC73 · BR-KO-02. Actor: A05. Quyền: BRANCH_MANAGER (A1). Chuyển trạng thái: —. Ngừng hợp tác thì không chọn được ở phiếu nhập mới."
+      operationId: updateSupplier
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/SupplierId"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/UpdateSupplierRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Supplier"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Suppliers]
+      summary: "Xóa nhà cung cấp chưa có phiếu nhập"
+      description: "UC73 · BR-KO-02. Actor: A05. Quyền: BRANCH_MANAGER (A1). Chuyển trạng thái: —."
+      operationId: deleteSupplier
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/SupplierId"
+      responses:
+        "204":
+          description: "Không có nội dung"
+        "400":
+          description: "`BR-KO-02` đã có phiếu nhập — chỉ ngừng hợp tác"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  "/stock-receipts":
+    get:
+      tags: ["Stock receipts"]
+      summary: "Danh sách phiếu nhập"
+      description: "UC74 · BR-KO-03. Actor: A05. Quyền: BRANCH_MANAGER chi nhánh. Chuyển trạng thái: —."
+      operationId: listStockReceipts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
           in: query
           required: false
           schema:
-            type: boolean
-        - name: expiringBefore
+            type: string
+            enum: [DRAFT, CONFIRMED, CANCELLED]
+        - name: from
           in: query
           required: false
           schema:
             type: string
             format: date
-      responses:
-        '200':
-          description: Batch rows (shape PROPOSED).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BatchList'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside scope.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /stores/{id}/inventory-adjustments:
-    post:
-      tags: [Adjustments]
-      summary: Adjust stock (AdjustInventory)
-      description: CONFIRMED (RULE-12-02). Opens a PENDING slip with a mandatory valid reason.
-      operationId: adjustInventory
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/StoreId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AdjustRequest'
-      responses:
-        '201':
-          description: Adjustment pending approval.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AdjustmentResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Inventory staff of the store only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-    get:
-      tags: [Adjustments]
-      summary: List adjustments
-      description: Derived listing for approval worklists. Filters PROPOSED.
-      operationId: listAdjustments
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/StoreId'
-        - name: status
+        - name: to
           in: query
           required: false
           schema:
-            $ref: '#/components/schemas/AdjustmentStatus'
+            type: string
+            format: date
+        - name: supplierId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
       responses:
-        '200':
-          description: Adjustment list.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/AdjustmentList'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside scope.
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: "#/components/schemas/PageMeta"
+                      - type: object
+                        required: [content]
+                        properties:
+                          content:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/StockReceiptSummary"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: ["Stock receipts"]
+      summary: "Tạo phiếu nhập nháp"
+      description: "UC74 · BR-KO-03. Actor: A05. Quyền: BRANCH_MANAGER chi nhánh. Chuyển trạng thái: — → DRAFT (Phiếu nhập#1). Chưa ảnh hưởng tồn."
+      operationId: createStockReceipt
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/StockReceiptRequest"
+      responses:
+        "201":
+          description: "Đã tạo"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /inventory-adjustments/{id}/approve:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/StockReceipt"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  "/stock-receipts/{receiptId}":
+    get:
+      tags: ["Stock receipts"]
+      summary: "Chi tiết phiếu nhập"
+      description: "UC74 · BR-KO-03. Actor: A05. Quyền: BRANCH_MANAGER chi nhánh. Chuyển trạng thái: —."
+      operationId: getStockReceipt
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ReceiptId"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/StockReceipt"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: ["Stock receipts"]
+      summary: "Sửa phiếu nháp"
+      description: "UC74 · BR-KO-03. Actor: A05. Quyền: BRANCH_MANAGER chi nhánh. Chuyển trạng thái: —. A2."
+      operationId: updateStockReceipt
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ReceiptId"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/StockReceiptRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/StockReceipt"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "Phiếu không còn DRAFT"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/stock-receipts/{receiptId}/confirm":
+    post:
+      tags: ["Stock receipts"]
+      summary: "Xác nhận phiếu nhập"
+      description: "UC74 · BR-KO-02, 03, BR-SP-05. Actor: A05. Quyền: BRANCH_MANAGER chi nhánh. Chuyển trạng thái: DRAFT → CONFIRMED (Phiếu nhập#2). Cộng tồn theo lô; cùng số lô và hạn thì cộng vào lô cũ."
+      operationId: confirmStockReceipt
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ReceiptId"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/StockReceipt"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-KO-02` nhà cung cấp ngừng hợp tác · `BR-KO-03` dòng số lượng ≤ 0 / thiếu giá nhập / thiếu số lô, hạn dùng hoặc hạn không sau ngày nhập"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "Phiếu không còn DRAFT"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/stock-receipts/{receiptId}/cancel":
+    post:
+      tags: ["Stock receipts"]
+      summary: "Hủy phiếu nhập"
+      description: "UC74 · BR-KO-03, 04, 06, BR-QT-15. Actor: A05. Quyền: BRANCH_MANAGER chi nhánh. Chuyển trạng thái: DRAFT → CANCELLED (Phiếu nhập#3) · CONFIRMED → CANCELLED (Phiếu nhập#4). Phiếu CONFIRMED: trừ lại tồn, ghi audit. Không xóa cứng phiếu."
+      operationId: cancelStockReceipt
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ReceiptId"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/CancelReceiptRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/StockReceipt"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-KO-04` tồn hiện tại của lô không đủ để trừ lại — dùng phiếu điều chỉnh (BR-KO-06)"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "Phiếu đã CANCELLED"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/inventory":
+    get:
+      tags: [Inventory]
+      summary: "Xem tồn kho chi nhánh"
+      description: "UC75 · BR-KO-01, 07. Actor: A05, A06, A07, A08. Quyền: Nhân viên chi nhánh (chỉ BRANCH_MANAGER sửa). Chuyển trạng thái: —."
+      operationId: listInventory
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+          description: "Tên hoặc SKU"
+        - name: productType
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [GOODS, DRUG, VACCINE]
+        - name: belowMin
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: expiringWithinDays
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+          description: "Có lô sắp hết hạn trong N ngày"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: "#/components/schemas/PageMeta"
+                      - type: object
+                        required: [content]
+                        properties:
+                          content:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/InventoryItem"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/inventory/{productId}":
+    get:
+      tags: [Inventory]
+      summary: "Tồn của một sản phẩm"
+      description: "UC75, UC66, UC48 · BR-KO-01. Actor: A05, A06, A07, A08. Quyền: Nhân viên chi nhánh. Chuyển trạng thái: —. Dùng ở POS / kê đơn / tiêm để xem tồn khả dụng."
+      operationId: getInventoryItem
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/InventoryItem"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  "/inventory/{productId}/lots":
+    get:
+      tags: [Inventory]
+      summary: "Tồn theo lô, hạn dùng"
+      description: "UC75, UC76 · BR-KO-01, 05. Actor: A05, A06. Quyền: Nhân viên chi nhánh. Chuyển trạng thái: —. Sắp theo hạn dùng tăng dần (thứ tự FEFO)."
+      operationId: listStockLots
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/StockLot"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  "/inventory/{productId}/min-quantity":
+    put:
+      tags: [Inventory]
+      summary: "Đặt tồn tối thiểu"
+      description: "UC75 · BR-KO-07. Actor: A05. Quyền: BRANCH_MANAGER chi nhánh. Chuyển trạng thái: —."
+      operationId: setMinQuantity
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/SetMinQuantityRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/InventoryItem"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  "/stock-adjustments":
     post:
       tags: [Adjustments]
-      summary: Approve adjustment (ApproveInventoryAdjustment)
-      description: CONFIRMED maker-checker (RULE-12-03). Approval posts to the books immediately.
-      operationId: approveAdjustment
+      summary: "Lập phiếu điều chỉnh tồn"
+      description: "UC76 · BR-KO-01, 06, BR-QT-15. Actor: A05. Quyền: BRANCH_MANAGER chi nhánh. Chuyển trạng thái: —. Hiệu lực ngay, ghi movement ADJUSTMENT và audit. A4."
+      operationId: createStockAdjustment
       security:
         - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/AdjustmentId'
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/StockAdjustmentRequest"
       responses:
-        '200':
-          description: Adjustment approved and posted.
+        "201":
+          description: "Đã tạo"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/AdjustmentResponse'
-        '400':
-          description: Maker-checker violation — approver is the same actor who created the adjustment (CONFIRMED code MAKER_CHECKER_VIOLATION, RULE-12-03, BusinessRuleViolationException per convention 04).
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/StockAdjustment"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-KO-06` thiếu lý do / ghi chú khi OTHER · giảm quá tồn của lô · `BR-KO-01` tồn âm"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside scope (CONFIRMED code ACCESS_DENIED_SCOPE_MISMATCH, RULE-02-01).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Adjustment is no longer PENDING.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /inventory-adjustments/{id}/reject:
-    post:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    get:
       tags: [Adjustments]
-      summary: Reject adjustment
-      description: Symmetric counterpart of approval.
-      operationId: rejectAdjustment
+      summary: "Danh sách phiếu điều chỉnh"
+      description: "UC76 · BR-KO-06. Actor: A05. Quyền: BRANCH_MANAGER chi nhánh. Chuyển trạng thái: —."
+      operationId: listStockAdjustments
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/AdjustmentId'
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RejectRequest'
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
       responses:
-        '200':
-          description: Adjustment rejected.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/AdjustmentResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside scope.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Adjustment is no longer PENDING.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /stock-transfers:
-    post:
-      tags: [Transfers]
-      summary: Create transfer (CreateStockTransfer)
-      description: CONFIRMED (RULE-12-04). Both ends in one organization. Transfer numbers are server-generated (ASSUMPTION A3 in md).
-      operationId: createStockTransfer
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateTransferRequest'
-      responses:
-        '201':
-          description: Transfer requested.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TransferResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Cross-organization transfer (CONFIRMED boundary, RULE-12-04).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /stock-transfers/{id}/approve:
-    post:
-      tags: [Transfers]
-      summary: Approve transfer (ApproveStockTransfer)
-      description: CONFIRMED maker-checker at the origin store (RULE-12-06).
-      operationId: approveStockTransfer
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: "#/components/schemas/PageMeta"
+                      - type: object
+                        required: [content]
+                        properties:
+                          content:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/StockAdjustment"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/stock-adjustments/{adjustmentId}":
+    get:
+      tags: [Adjustments]
+      summary: "Chi tiết phiếu điều chỉnh"
+      description: "UC76 · BR-KO-06. Actor: A05. Quyền: BRANCH_MANAGER chi nhánh. Chuyển trạng thái: —."
+      operationId: getStockAdjustment
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TransferId'
+        - $ref: "#/components/parameters/AdjustmentId"
       responses:
-        '200':
-          description: Transfer approved.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/TransferResponse'
-        '400':
-          description: Maker-checker violation — approver is the same actor who requested the transfer (CONFIRMED code MAKER_CHECKER_VIOLATION, RULE-12-06, BusinessRuleViolationException per convention 04).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside origin scope (CONFIRMED code ACCESS_DENIED_SCOPE_MISMATCH, RULE-02-01).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Transfer is no longer REQUESTED.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /stock-transfers/{id}/reject:
-    post:
-      tags: [Transfers]
-      summary: Reject transfer (RejectStockTransfer)
-      description: CONFIRMED (RULE-12-06).
-      operationId: rejectStockTransfer
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/TransferId'
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RejectRequest'
-      responses:
-        '200':
-          description: Transfer rejected.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TransferResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside origin scope.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Transfer is no longer REQUESTED.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /stock-transfers/{id}/cancel:
-    post:
-      tags: [Transfers]
-      summary: Cancel transfer (CancelStockTransfer)
-      description: CONFIRMED (RULE-12-10). Creator only, REQUESTED only, before shipping.
-      operationId: cancelStockTransfer
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/TransferId'
-      responses:
-        '200':
-          description: Transfer cancelled.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TransferResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Creator only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Already approved or shipped.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /stock-transfers/{id}/ship:
-    post:
-      tags: [Transfers]
-      summary: Ship transfer (ShipStockTransfer)
-      description: CONFIRMED (RULE-12-05/07). Deducts origin availability; goods ride as IN_TRANSIT, invisible to destination availability.
-      operationId: shipStockTransfer
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/TransferId'
-      responses:
-        '200':
-          description: Transfer in transit.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TransferResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Origin staff only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Not APPROVED, short on availability, or expired goods (CONFIRMED RULE-12-05).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /stock-transfers/{id}/receive:
-    post:
-      tags: [Transfers]
-      summary: Receive intact transfer (ReceiveStockTransfer)
-      description: CONFIRMED (RULE-12-08). Full and intact receipt raises destination availability at once.
-      operationId: receiveStockTransfer
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/TransferId'
-      responses:
-        '200':
-          description: Transfer received.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TransferResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Destination staff only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Not IN_TRANSIT.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /stock-transfers/{id}/receive-discrepancy:
-    post:
-      tags: [Transfers]
-      summary: Receive with discrepancy (ReceiveStockTransferWithDiscrepancy)
-      description: CONFIRMED equation shipped equals received plus damaged plus lost (RULE-12-08/09). Intact goods stock in at once; damaged goods are quarantined.
-      operationId: receiveTransferDiscrepancy
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/TransferId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DiscrepancyRequest'
-      responses:
-        '200':
-          description: Discrepancy recorded.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TransferResponse'
-        '400':
-          description: Line totals do not balance the shipped equation.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Destination staff only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Not IN_TRANSIT.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /stock-transfers/{id}/resolve-discrepancy:
-    post:
-      tags: [Transfers]
-      summary: Resolve discrepancy (ResolveStockTransferDiscrepancy)
-      description: CONFIRMED (RULE-12-09). Needs an APPROVED TRANSIT_VARIANCE adjustment balancing the books first.
-      operationId: resolveTransferDiscrepancy
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/TransferId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ResolveDiscrepancyRequest'
-      responses:
-        '200':
-          description: Transfer received after balancing.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TransferResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Destination manager only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Adjustment not approved, or transfer not in discrepancy.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/StockAdjustment"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: JWT
-      description: JWT/Session Token (RULE-01-01 CONFIRMED existence; Bearer transport ASSUMPTION A2 in auth-v1).
+      description: "Access token trả về từ POST /auth/login, gắn với một phiên (sessions). Phiên bị hủy thì token hết hiệu lực ngay (BR-TK-11, 13, 14)."
   parameters:
-    StoreId:
-      name: id
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+      description: "Số trang, bắt đầu từ 0"
+    Size:
+      name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    SupplierId:
+      name: supplierId
       in: path
       required: true
       schema:
-        type: string
-        format: uuid
+        type: integer
+        format: int64
+    ReceiptId:
+      name: receiptId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    ProductId:
+      name: productId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
     AdjustmentId:
-      name: id
+      name: adjustmentId
       in: path
       required: true
       schema:
-        type: string
-        format: uuid
-    TransferId:
-      name: id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
+        type: integer
+        format: int64
   schemas:
-    TransferStatus:
-      type: string
-      enum: [REQUESTED, APPROVED, REJECTED, IN_TRANSIT, RECEIVED, DISCREPANCY_RECORDED, CANCELLED]
-      description: CONFIRMED (FSM-11, 04 glossary).
-    AdjustmentStatus:
-      type: string
-      enum: [PENDING, APPROVED, REJECTED]
-      description: CONFIRMED (ERD inventory_adjustments).
-    AdjustmentReason:
-      type: string
-      enum: [DAMAGE, EXPIRY, THEFT, COUNT_VARIANCE, TRANSIT_VARIANCE]
-      description: CONFIRMED (RULE-12-02).
-    StockRow:
-      type: object
-      required: [storeId, productId, quantityPhysical, quantityReserved, quantityAvailable, minStockLevel]
-      properties:
-        storeId:
-          type: string
-          format: uuid
-        productId:
-          type: string
-          format: uuid
-        sku:
-          type: string
-        quantityPhysical:
-          type: integer
-        quantityReserved:
-          type: integer
-        quantityAvailable:
-          type: integer
-          description: Physical minus reserved (CONFIRMED RULE-12-05).
-        minStockLevel:
-          type: integer
-    StockPage:
-      type: object
-      required: [items, page, pageSize, total]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/StockRow'
-        page:
-          type: integer
-        pageSize:
-          type: integer
-        total:
-          type: integer
-    ReceiveRequest:
-      type: object
-      required: [productId, quantity]
-      properties:
-        productId:
-          type: string
-          format: uuid
-        quantity:
-          type: integer
-          minimum: 1
-        batchNumber:
-          type: string
-          description: PROPOSED (batch storage TBD Q9 in md).
-        expiryDate:
-          type: string
-          format: date
-          description: PROPOSED (batch storage TBD Q9 in md).
-    IssueRequest:
-      type: object
-      required: [productId, quantity]
-      properties:
-        productId:
-          type: string
-          format: uuid
-        quantity:
-          type: integer
-          minimum: 1
-        reason:
-          type: string
-    CountRequest:
-      type: object
-      required: [productId, countedQuantity]
-      properties:
-        productId:
-          type: string
-          format: uuid
-        countedQuantity:
-          type: integer
-          minimum: 0
-    CountResponse:
-      type: object
-      required: [storeId, productId, countedQuantity, variance]
-      properties:
-        storeId:
-          type: string
-          format: uuid
-        productId:
-          type: string
-          format: uuid
-        countedQuantity:
-          type: integer
-        variance:
-          type: integer
-        adjustmentId:
-          type: string
-          format: uuid
-          nullable: true
-          description: Opened COUNT_VARIANCE adjustment when nonzero (ASSUMPTION A2 in md).
-    BatchRow:
-      type: object
-      required: [productId]
-      properties:
-        productId:
-          type: string
-          format: uuid
-        batchNumber:
-          type: string
-        expiryDate:
-          type: string
-          format: date
-        quantity:
-          type: integer
-    BatchList:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/BatchRow'
-    AdjustRequest:
-      type: object
-      required: [productId, quantityAdjusted, reason]
-      properties:
-        productId:
-          type: string
-          format: uuid
-        quantityAdjusted:
-          type: integer
-          description: Signed delta, never zero.
-        reason:
-          $ref: '#/components/schemas/AdjustmentReason'
-    AdjustmentResponse:
-      type: object
-      required: [adjustmentId, storeId, productId, quantityAdjusted, reason, status]
-      properties:
-        adjustmentId:
-          type: string
-          format: uuid
-        storeId:
-          type: string
-          format: uuid
-        productId:
-          type: string
-          format: uuid
-        quantityAdjusted:
-          type: integer
-        reason:
-          $ref: '#/components/schemas/AdjustmentReason'
-        status:
-          $ref: '#/components/schemas/AdjustmentStatus'
-        createdBy:
-          type: string
-          format: uuid
-        approvedBy:
-          type: string
-          format: uuid
-          nullable: true
-    AdjustmentList:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/AdjustmentResponse'
-    RejectRequest:
-      type: object
-      properties:
-        reason:
-          type: string
-    TransferLine:
-      type: object
-      required: [productId, quantity]
-      properties:
-        productId:
-          type: string
-          format: uuid
-        quantity:
-          type: integer
-          minimum: 1
-    CreateTransferRequest:
-      type: object
-      required: [fromStoreId, toStoreId, lines]
-      properties:
-        fromStoreId:
-          type: string
-          format: uuid
-        toStoreId:
-          type: string
-          format: uuid
-        lines:
-          type: array
-          minItems: 1
-          items:
-            $ref: '#/components/schemas/TransferLine'
-    TransferResponse:
-      type: object
-      required: [transferId, transferNumber, fromStoreId, toStoreId, status]
-      properties:
-        transferId:
-          type: string
-          format: uuid
-        transferNumber:
-          type: string
-        fromStoreId:
-          type: string
-          format: uuid
-        toStoreId:
-          type: string
-          format: uuid
-        status:
-          $ref: '#/components/schemas/TransferStatus'
-        shippedAt:
-          type: string
-          format: date-time
-          nullable: true
-        receivedAt:
-          type: string
-          format: date-time
-          nullable: true
-    DiscrepancyLine:
-      type: object
-      required: [productId, receivedQuantity, damagedQuantity, lostQuantity]
-      properties:
-        productId:
-          type: string
-          format: uuid
-        receivedQuantity:
-          type: integer
-          minimum: 0
-        damagedQuantity:
-          type: integer
-          minimum: 0
-        lostQuantity:
-          type: integer
-          minimum: 0
-    DiscrepancyRequest:
-      type: object
-      required: [lines]
-      properties:
-        lines:
-          type: array
-          minItems: 1
-          items:
-            $ref: '#/components/schemas/DiscrepancyLine'
-    ResolveDiscrepancyRequest:
-      type: object
-      required: [adjustmentId]
-      properties:
-        adjustmentId:
-          type: string
-          format: uuid
-          description: APPROVED TRANSIT_VARIANCE adjustment (CONFIRMED RULE-12-09).
     Error:
       type: object
-      required: [success, errorCode, message, statusCode, timestamp]
+      description: "Envelope lỗi duy nhất, do GlobalExceptionHandler (platform/exception) sinh. Vi phạm business rule: errorCode = BUSINESS_RULE_VIOLATION, message kết thúc bằng mã rule, ví dụ \"… (BR-LH-05)\"."
+      required: [success, errorCode, message, statusCode, timestamp, traceId]
       properties:
         success:
           type: boolean
-          example: false
+          enum: [false]
         errorCode:
           type: string
-          description: MAKER_CHECKER_VIOLATION is CONFIRMED (RULE-12-03/06, 400, BusinessRuleViolationException); ACCESS_DENIED_SCOPE_MISMATCH is CONFIRMED (RULE-02-01, 403); VALIDATION_FAILED, BUSINESS_RULE_VIOLATION, INVALID_STATE_TRANSITION, RESOURCE_NOT_FOUND, CONCURRENCY_CONFLICT follow docs/convention/backend/04-exception-handling.
+          enum: [BUSINESS_RULE_VIOLATION, INVALID_STATE_TRANSITION, RESOURCE_NOT_FOUND, ACCESS_DENIED_SCOPE_MISMATCH, CONCURRENCY_CONFLICT, VALIDATION_FAILED, MALFORMED_REQUEST, METHOD_NOT_ALLOWED, UNSUPPORTED_MEDIA_TYPE, UNAUTHENTICATED, ACCESS_DENIED, TOO_MANY_REQUESTS, SERVICE_UNAVAILABLE, INTERNAL_ERROR]
+          description: platform/exception/ErrorCode
         message:
           type: string
+          description: "Thông điệp tiếng Việt hiển thị được; với BUSINESS_RULE_VIOLATION kết thúc bằng \" (BR-…)\""
         statusCode:
           type: integer
         timestamp:
@@ -990,25 +807,382 @@ components:
           format: date-time
         traceId:
           type: string
-        details:
-          type: object
-          additionalProperties: true
+    PageMeta:
+      type: object
+      required: [page, size, totalElements, totalPages]
+      properties:
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    Supplier:
+      type: object
+      required: [supplierId, name, phone, isActive]
+      properties:
+        supplierId:
+          type: integer
+          format: int64
+        name:
+          type: string
+          maxLength: 200
+        phone:
+          type: string
+          pattern: "^0[0-9]{9,10}$"
+          maxLength: 15
+        address:
+          type: [string, "null"]
+          maxLength: 300
+        isActive:
+          type: boolean
+          description: "false = ngừng hợp tác (BR-KO-02)"
+    SupplierRequest:
+      type: object
+      required: [name, phone]
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        phone:
+          type: string
+          pattern: "^0[0-9]{9,10}$"
+          maxLength: 15
+        address:
+          type: [string, "null"]
+          maxLength: 300
+    UpdateSupplierRequest:
+      type: object
+      properties:
+        name:
+          type: [string, "null"]
+          maxLength: 200
+        phone:
+          type: [string, "null"]
+          pattern: "^0[0-9]{9,10}$"
+          maxLength: 15
+        address:
+          type: [string, "null"]
+          maxLength: 300
+        isActive:
+          type: [boolean, "null"]
+    ReceiptLineRequest:
+      type: object
+      required: [productId, quantity, unitCost]
+      properties:
+        productId:
+          type: integer
+          format: int64
+        quantity:
+          type: integer
+          format: int32
+          description: "> 0"
+        unitCost:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "Giá nhập"
+        lotNumber:
+          type: [string, "null"]
+          maxLength: 50
+          description: "Bắt buộc nếu sản phẩm quản lý hạn dùng (BR-SP-05)"
+        expiryDate:
+          type: [string, "null"]
+          format: date
+          description: "Bắt buộc nếu quản lý hạn dùng, sau ngày nhập"
+    StockReceiptRequest:
+      type: object
+      required: [supplierId, receiptDate, lines]
+      properties:
+        supplierId:
+          type: integer
+          format: int64
+          description: "Đang hợp tác"
+        receiptDate:
+          type: string
+          format: date
+        note:
+          type: [string, "null"]
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReceiptLineRequest"
+    ReceiptLine:
+      type: object
+      required: [lineId, productId, productName, quantity, unitCost]
+      properties:
+        lineId:
+          type: integer
+          format: int64
+        productId:
+          type: integer
+          format: int64
+        productName:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+        unitCost:
+          type: integer
+          format: int64
+          minimum: 0
+          description: VND
+        lotNumber:
+          type: [string, "null"]
+        expiryDate:
+          type: [string, "null"]
+          format: date
+        stockLotId:
+          type: [integer, "null"]
+          format: int64
+          description: "Gán khi xác nhận"
+    StockReceipt:
+      type: object
+      required: [receiptId, code, branchId, supplierId, supplierName, receiptDate, status, lines, createdBy]
+      properties:
+        receiptId:
+          type: integer
+          format: int64
+        code:
+          type: string
+          description: "Dãy số liên tục"
+        branchId:
+          type: integer
+          format: int64
+        supplierId:
+          type: integer
+          format: int64
+        supplierName:
+          type: string
+        receiptDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [DRAFT, CONFIRMED, CANCELLED]
+        note:
+          type: [string, "null"]
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReceiptLine"
+        createdBy:
+          type: integer
+          format: int64
+        confirmedBy:
+          type: [integer, "null"]
+          format: int64
+        confirmedAt:
+          type: [string, "null"]
+          format: date-time
+        cancelledBy:
+          type: [integer, "null"]
+          format: int64
+        cancelledAt:
+          type: [string, "null"]
+          format: date-time
+        cancelReason:
+          type: [string, "null"]
+    StockReceiptSummary:
+      type: object
+      required: [receiptId, code, supplierName, receiptDate, status, lineCount, totalCost]
+      properties:
+        receiptId:
+          type: integer
+          format: int64
+        code:
+          type: string
+        supplierName:
+          type: string
+        receiptDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [DRAFT, CONFIRMED, CANCELLED]
+        lineCount:
+          type: integer
+          format: int32
+        totalCost:
+          type: integer
+          format: int64
+          minimum: 0
+          description: VND
+    CancelReceiptRequest:
+      type: object
+      properties:
+        reason:
+          type: [string, "null"]
+          maxLength: 300
+    InventoryItem:
+      type: object
+      required: [productId, productName, sku, unit, productType, tracksExpiry, totalQuantity, availableQuantity, minQuantity, belowMin, expiredQuantity, expiringSoon]
+      properties:
+        productId:
+          type: integer
+          format: int64
+        productName:
+          type: string
+        sku:
+          type: string
+        unit:
+          type: string
+        productType:
+          type: string
+          enum: [GOODS, DRUG, VACCINE]
+        tracksExpiry:
+          type: boolean
+        totalQuantity:
+          type: integer
+          format: int32
+          description: "Tổng các lô"
+        availableQuantity:
+          type: integer
+          format: int32
+          description: "Tổng lô chưa hết hạn (BR-KO-01)"
+        minQuantity:
+          type: integer
+          format: int32
+        belowMin:
+          type: boolean
+        nearestExpiryDate:
+          type: [string, "null"]
+          format: date
+        expiredQuantity:
+          type: integer
+          format: int32
+          description: "Tồn ở lô đã hết hạn, cần điều chỉnh lý do hết hạn (BR-KO-07)"
+        expiringSoon:
+          type: boolean
+          description: "Có lô còn tồn hết hạn trong [CFG] stock.expiry_warning_days ngày tới, gồm lô đã hết hạn (BR-KO-07, ADR-0088); cùng vị từ với bộ lọc expiringWithinDays"
+    StockLot:
+      type: object
+      required: [stockLotId, quantity, isDefault, expired, expiringSoon]
+      properties:
+        stockLotId:
+          type: integer
+          format: int64
+        lotNumber:
+          type: [string, "null"]
+        expiryDate:
+          type: [string, "null"]
+          format: date
+        quantity:
+          type: integer
+          format: int32
+        isDefault:
+          type: boolean
+          description: "Lô duy nhất của sản phẩm không quản lý hạn dùng"
+        expired:
+          type: boolean
+        expiringSoon:
+          type: boolean
+          description: "Lô có hạn dùng trong [CFG] stock.expiry_warning_days ngày tới, gồm lô đã hết hạn; lô mặc định (không hạn) luôn false (BR-KO-07, ADR-0088)"
+    SetMinQuantityRequest:
+      type: object
+      required: [minQuantity]
+      properties:
+        minQuantity:
+          type: integer
+          format: int32
+          description: "≥ 0"
+    AdjustmentLineRequest:
+      type: object
+      required: [stockLotId, quantityDelta]
+      properties:
+        stockLotId:
+          type: integer
+          format: int64
+        quantityDelta:
+          type: integer
+          format: int32
+          description: "≠ 0; âm = giảm, dương = tăng"
+    StockAdjustmentRequest:
+      type: object
+      required: [reason, lines]
+      properties:
+        reason:
+          type: string
+          enum: [DAMAGED, EXPIRED, COUNT_MISMATCH, OTHER]
+        note:
+          type: [string, "null"]
+          description: "Bắt buộc khi OTHER"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdjustmentLineRequest"
+    AdjustmentLine:
+      type: object
+      required: [stockLotId, productId, productName, quantityDelta, balanceAfter]
+      properties:
+        stockLotId:
+          type: integer
+          format: int64
+        productId:
+          type: integer
+          format: int64
+        productName:
+          type: string
+        lotNumber:
+          type: [string, "null"]
+        quantityDelta:
+          type: integer
+          format: int32
+        balanceAfter:
+          type: integer
+          format: int32
+    StockAdjustment:
+      type: object
+      required: [adjustmentId, code, branchId, reason, lines, createdBy, createdAt]
+      properties:
+        adjustmentId:
+          type: integer
+          format: int64
+        code:
+          type: string
+        branchId:
+          type: integer
+          format: int64
+        reason:
+          type: string
+          enum: [DAMAGED, EXPIRED, COUNT_MISMATCH, OTHER]
+        note:
+          type: [string, "null"]
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdjustmentLine"
+        createdBy:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
   responses:
     BadRequest:
-      description: Validation failed.
+      description: "VALIDATION_FAILED / MALFORMED_REQUEST: dữ liệu không hợp lệ · BUSINESS_RULE_VIOLATION: vi phạm rule, message kết thúc bằng mã rule \"(BR-…)\"."
       content:
-        application/json:
+        "application/json":
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"
     Unauthorized:
-      description: Missing or invalid authentication.
+      description: "UNAUTHENTICATED: chưa đăng nhập hoặc phiên đã hết hạn / bị hủy."
       content:
-        application/json:
+        "application/json":
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: "ACCESS_DENIED: sai vai trò · ACCESS_DENIED_SCOPE_MISMATCH: ngoài phạm vi (chi nhánh, chủ sở hữu). Message chung, không lộ cấu trúc phân quyền."
+      content:
+        "application/json":
+          schema:
+            $ref: "#/components/schemas/Error"
     NotFound:
-      description: Resource not found.
+      description: "Không tìm thấy (RESOURCE_NOT_FOUND)."
       content:
-        application/json:
+        "application/json":
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"

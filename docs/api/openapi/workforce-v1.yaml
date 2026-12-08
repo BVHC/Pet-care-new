@@ -1,706 +1,923 @@
-# Pet Care Workforce API v1 — OpenAPI 3.1 (derived strictly from docs/)
-#
-# Source of truth: docs/01-business-operations.md (01#8),
-# docs/02-business-rules.md (RULE-08-01..07 plus schedule collision guard),
-# docs/04-glossary.md (08), docs/05-domain-model.md (4.8),
-# docs/06-erd.md (staff_work_schedules/shift_assignments/staff_absences).
-# No dedicated FSM. Staff account and role provisioning lives in
-# auth-v1.yaml and iam-v1.yaml and is NOT redefined here.
-#
-# Traceability legend: CONFIRMED = in docs / ASSUMPTION (A#) = least invention /
-# TBD (Q#) = needs PO (see ../workforce-v1.md section E). No `servers` (TBD Q1).
-# Error envelope follows docs/convention/backend/04-exception-handling. No 422.
+# Pet Care Workforce API v1 (tầng 3) — OpenAPI 3.1, sinh từ khai báo; không sửa tay, sửa khai báo rồi sinh lại.
+# Module NS · owner BE-1
+# Nguồn: 01 UC34–UC38; 02 BR-NS-01…12; 03 #11 Yêu cầu nghỉ / đổi ca, #12 Phân ca; ADR-0123; 04 §12.1; 05 §14.1 (shift_definitions, shift_assignments, shift_requests)
+# Truy vết: CONFIRMED = có trong docs · ASSUMPTION (A#) · TBD (Q#) — xem file .md cùng tên.
 
-openapi: 3.1.0
+openapi: "3.1.0"
 info:
-  title: Pet Care Workforce API v1
-  version: 1.0.0
-  description: >-
-    Strictly derived from docs/ (01#8 operations, RULE-08-01..07). Rosters,
-    leaves, sudden absences, and replacements for store staff. Every shift
-    assignment passes the staff schedule collision guard. Leaves take effect
-    only once approved.
+  title: "Pet Care Workforce API v1 (tầng 3)"
+  version: "1.0.0"
+  description: "Module NS · owner BE-1. Nguồn: 01 UC34–UC38; 02 BR-NS-01…12; 03 #11 Yêu cầu nghỉ / đổi ca, #12 Phân ca; ADR-0123; 04 §12.1; 05 §14.1 (shift_definitions, shift_assignments, shift_requests). Chi tiết và truy vết: ../workforce-v1.md"
+servers:
+  - url: "/api"
+    description: "Mọi path bên dưới nằm sau tiền tố /api"
 tags:
-  - name: Staff
-    description: Store staffing and assignments (ManageStaff, UpdateStaff, AssignStaffToStore).
-  - name: Schedules
-    description: Rosters, shifts, and personal schedule views (ManageWorkSchedule, ViewWorkSchedule).
-  - name: Leave
-    description: Leave requests and approvals (ManageLeave).
-  - name: Absence
-    description: Sudden absences and replacements (HandleStaffAbsence, AssignStaffReplacement).
+  - name: "Shift definitions"
+    description: "Ca làm việc của chi nhánh (UC34)"
+  - name: "Shift assignments"
+    description: "Phân ca, lịch làm việc, vắng đột xuất (UC34, UC35, UC38)"
+  - name: "Shift requests"
+    description: "Yêu cầu nghỉ / đổi ca và duyệt (UC36, UC37)"
+  - name: "Shift registrations"
+    description: "Đăng ký ca theo tuần và thống kê số ca (UC35, UC34)"
 paths:
-  /stores/{id}/staff:
+  "/shift-definitions":
     get:
-      tags: [Staff]
-      summary: List staff of a store (ManageStaff)
-      description: CONFIRMED (RULE-08-01/02). Path/shape PROPOSED.
-      operationId: listStoreStaff
+      tags: ["Shift definitions"]
+      summary: "Danh sách ca làm việc của chi nhánh"
+      description: "UC34, UC35, UC36 · BR-NS-01. Actor: A05, A06–A08. Quyền: BRANCH_MANAGER của chi nhánh; A06–A08 của chi nhánh mình (chỉ đọc). Chuyển trạng thái: —. Không phân trang. BRANCH_MANAGER: `activeOnly` vắng = false (cả ca ngừng dùng). A06–A08 chỉ nhận ca đang dùng, `activeOnly` bị bỏ qua (A10); nhân viên cần danh sách này để điền `items` của `PUT` đăng ký tuần và chọn ca đích của `SWAP`. Sắp theo `startTime` tăng dần."
+      operationId: listShiftDefinitions
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/StoreId'
-      responses:
-        '200':
-          description: Store staff list.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/StaffList'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside scope (CONFIRMED code ACCESS_DENIED_SCOPE_MISMATCH, RULE-02-01).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /staff/{id}:
-    patch:
-      tags: [Staff]
-      summary: Update workforce fields (UpdateStaff)
-      description: Workforce fields only (staffCode per ASSUMPTION A1 in md); personal fields stay in iam-v1.
-      operationId: updateStaff
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/StaffId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateStaffRequest'
-      responses:
-        '200':
-          description: Staff updated.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/StaffResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: StoreManager of another store (CONFIRMED code ACCESS_DENIED_SCOPE_MISMATCH, RULE-02-01).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /staff/{id}/store-assignment:
-    post:
-      tags: [Staff]
-      summary: Assign staff to a store (AssignStaffToStore)
-      description: CONFIRMED (RULE-08-02). Same-organization secondment; effective at the assigned store. Parallel multi-store membership TBD Q7 in md.
-      operationId: assignStaffToStore
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/StaffId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/StoreAssignmentRequest'
-      responses:
-        '200':
-          description: Staff assigned.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/StaffResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Cross-organization assignment (CONFIRMED boundary, RULE-08-02).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Assignment conflict.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /stores/{id}/schedules:
-    post:
-      tags: [Schedules]
-      summary: Create a roster day (ManageWorkSchedule)
-      description: CONFIRMED (RULE-08-03). StoreManager only.
-      operationId: createScheduleDay
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/StoreId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateScheduleDayRequest'
-      responses:
-        '201':
-          description: Roster day created.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ScheduleDayResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: StoreManager of the store only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Roster day already exists (PROPOSED).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-    get:
-      tags: [Schedules]
-      summary: View store roster (ViewWorkSchedule, manager view)
-      description: CONFIRMED scoping (RULE-08-07). StoreManager sees the whole store.
-      operationId: viewStoreSchedule
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/StoreId'
-        - name: date
+        - name: activeOnly
           in: query
           required: false
           schema:
-            type: string
-            format: date
+            type: boolean
       responses:
-        '200':
-          description: Roster snapshot.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/ScheduleDayResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside scope.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /schedules/{id}/shifts:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ShiftDefinition"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     post:
-      tags: [Schedules]
-      summary: Add a shift (ManageWorkSchedule)
-      description: CONFIRMED collision guard (RULE-08-03 plus guard text). Rejects overlap with approved leaves, recorded absences, and assigned shifts.
-      operationId: addShift
+      tags: ["Shift definitions"]
+      summary: "Tạo ca làm việc"
+      description: "UC34 · BR-NS-01, BR-NS-10. Actor: A05. Quyền: BRANCH_MANAGER của chi nhánh. Chuyển trạng thái: —."
+      operationId: createShiftDefinition
       security:
         - bearerAuth: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
       requestBody:
         required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              $ref: '#/components/schemas/AddShiftRequest'
+              $ref: "#/components/schemas/CreateShiftDefinitionRequest"
       responses:
-        '201':
-          description: Shift assigned.
+        "201":
+          description: "Đã tạo"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/ShiftResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: StoreManager of the store only.
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ShiftDefinition"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-NS-01` tên trùng trong chi nhánh · giờ bắt đầu không nhỏ hơn giờ kết thúc; `VALIDATION_FAILED` sai kiểu / quá dài"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Schedule collision (CONFIRMED codes STAFF_ON_LEAVE, STAFF_ABSENT, STAFF_SHIFT_CONFLICT).
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "`CONCURRENCY_CONFLICT` hai yêu cầu cùng tạo / đổi tên thành một tên trùng nhau cùng lúc (ràng buộc tên duy nhất): tải lại và thử lại"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-  /staff/{id}/schedule:
-    get:
-      tags: [Schedules]
-      summary: View personal schedule (ViewWorkSchedule, self view)
-      description: CONFIRMED (RULE-08-07). Staff see only their own roster.
-      operationId: viewOwnSchedule
+                $ref: "#/components/schemas/Error"
+  "/shift-definitions/{shiftDefinitionId}":
+    patch:
+      tags: ["Shift definitions"]
+      summary: "Sửa / ngừng dùng ca làm việc"
+      description: "UC34 · BR-NS-01, BR-NS-10. Actor: A05. Quyền: BRANCH_MANAGER của chi nhánh. Chuyển trạng thái: —. Chỉ các trường có trong body được đổi; body không có trường nào là lỗi. `active = true` bật lại ca đã ngừng dùng (A10)."
+      operationId: updateShiftDefinition
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/StaffId'
+        - $ref: "#/components/parameters/ShiftDefinitionId"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/UpdateShiftDefinitionRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ShiftDefinition"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-NS-01` tên trùng · giờ bắt đầu không nhỏ hơn giờ kết thúc · sửa giờ khi ca đã có phân ca · ngừng dùng khi ca còn phân ca `SCHEDULED` từ hôm nay; `VALIDATION_FAILED` body không có trường nào · sai kiểu / quá dài"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`ACCESS_DENIED_SCOPE_MISMATCH` ca thuộc chi nhánh khác"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`CONCURRENCY_CONFLICT` hai yêu cầu cùng tạo / đổi tên thành một tên trùng nhau cùng lúc (ràng buộc tên duy nhất): tải lại và thử lại"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/shift-assignments":
+    get:
+      tags: ["Shift assignments"]
+      summary: "Lịch phân ca của chi nhánh"
+      description: "UC34 · BR-NS-03. Actor: A05. Quyền: BRANCH_MANAGER của chi nhánh. Chuyển trạng thái: —. Sắp `workDate`, `startTime` tăng dần, trùng thì `shiftAssignmentId` tăng dần. Chi nhánh đông nhân viên có thể vượt một trang (`size` tối đa 100): màn lịch tuần gọi thêm trang. Luôn là chi nhánh của người gọi; `staffId` của chi nhánh khác cho trang rỗng."
+      operationId: listShiftAssignments
+      security:
+        - bearerAuth: []
+      parameters:
         - name: from
           in: query
-          required: false
+          required: true
           schema:
             type: string
             format: date
         - name: to
           in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: staffId
+          in: query
           required: false
+          schema:
+            type: integer
+            format: int64
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [SCHEDULED, ON_LEAVE, ABSENT, CANCELLED]
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: "#/components/schemas/PageMeta"
+                      - type: object
+                        required: [content]
+                        properties:
+                          content:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/ShiftAssignment"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`from` / `to` thiếu hoặc sai kiểu (`MALFORMED_REQUEST`) · `to` < `from` hoặc khoảng quá 62 ngày tính cả hai đầu (`BR-NS-03`, A9)"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: ["Shift assignments"]
+      summary: "Phân ca cho nhân viên"
+      description: "UC34 · BR-NS-02, BR-NS-10. Actor: A05. Quyền: BRANCH_MANAGER của chi nhánh. Chuyển trạng thái: — → SCHEDULED (Phân ca#1). Phân hộ (đường dự phòng, ví dụ nhân viên mới vào giữa tuần): tạo phân ca `source = MANAGER`. Không thông báo cho nhân viên (BR-NS-08 không liệt kê phân hộ). Không kiểm định mức tuần (BR-NS-12). Chồng giờ là hai khoảng giờ giao nhau thật sự; hai ca liền kề (kết thúc = bắt đầu) không chồng. Nhân viên tự đăng ký dùng `PUT /me/shift-registrations/{weekStart}`."
+      operationId: createShiftAssignment
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/CreateShiftAssignmentRequest"
+      responses:
+        "201":
+          description: "Đã tạo"
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ShiftAssignment"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-NS-02` ngày trong quá khứ · ca ngừng dùng · nhân viên không phải A06–A08 `ACTIVE` của chi nhánh · trùng hoặc chồng giờ phân ca khác"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Không tìm thấy nhân viên hoặc ca trong chi nhánh (id của chi nhánh khác và id không tồn tại trả cùng một dạng lỗi)"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/shift-assignments/{shiftAssignmentId}/cancel":
+    post:
+      tags: ["Shift assignments"]
+      summary: "Hủy phân ca"
+      description: "UC34 · BR-NS-02, BR-NS-08, BR-NS-10. Actor: A05. Quyền: BRANCH_MANAGER của chi nhánh. Chuyển trạng thái: SCHEDULED → CANCELLED (Phân ca#2). Cùng một transaction: phân ca → `CANCELLED` và yêu cầu `PENDING` của nó → `REJECTED` (Yêu cầu#5; `decision_note` do hệ thống ghi, `decided_by` rỗng); một bước lỗi thì rollback cả hai. Thông báo ghi outbox cùng transaction (BR-NS-08)."
+      operationId: cancelShiftAssignment
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ShiftAssignmentId"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ShiftReasonRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ShiftAssignment"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-NS-02` ca đã bắt đầu (dùng ghi vắng đột xuất); `VALIDATION_FAILED` thiếu lý do"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`ACCESS_DENIED_SCOPE_MISMATCH` phân ca thuộc chi nhánh khác"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`INVALID_STATE_TRANSITION` phân ca không còn `SCHEDULED` (kiểm trước guard 400, A11)"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/shift-assignments/{shiftAssignmentId}/absent":
+    post:
+      tags: ["Shift assignments"]
+      summary: "Ghi nhận vắng đột xuất"
+      description: "UC38 · BR-NS-07, BR-NS-08, BR-NS-10. Actor: A05. Quyền: BRANCH_MANAGER của chi nhánh. Chuyển trạng thái: SCHEDULED → ABSENT (Phân ca#4). Cùng một transaction: phân ca → `ABSENT` và yêu cầu `PENDING` của nó → `REJECTED` (Yêu cầu#5; `decision_note` do hệ thống ghi, `decided_by` rỗng); một bước lỗi thì rollback cả hai. Thông báo ghi outbox cùng transaction (BR-NS-08)."
+      operationId: recordShiftAbsence
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ShiftAssignmentId"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ShiftReasonRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ShiftAssignment"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-NS-07` ca của ngày tương lai · quá 7 ngày **[CFG]**; `VALIDATION_FAILED` thiếu lý do"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`ACCESS_DENIED_SCOPE_MISMATCH` phân ca thuộc chi nhánh khác"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`INVALID_STATE_TRANSITION` phân ca không còn `SCHEDULED` (kiểm trước guard 400, A11)"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/me/shift-assignments":
+    get:
+      tags: ["Shift assignments"]
+      summary: "Lịch làm việc của tôi"
+      description: "UC35 · BR-NS-03. Actor: A06–A08. Quyền: Nhân viên A06–A08, chỉ dữ liệu của mình. Chuyển trạng thái: —. Không phân trang (tối đa 62 ngày). Sắp `workDate`, `startTime` tăng dần. Gồm cả phân ca đã nghỉ / vắng / hủy để hiển thị lịch sử."
+      operationId: listMyShiftAssignments
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
           schema:
             type: string
             format: date
       responses:
-        '200':
-          description: Personal roster.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/PersonalSchedule'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Other staff rosters are hidden (CONFIRMED, RULE-08-07).
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ShiftAssignment"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`from` / `to` thiếu hoặc `to` < `from` hoặc khoảng quá 62 ngày (`BR-NS-03`)"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /staff/{id}/leaves:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/me/shift-requests":
     post:
-      tags: [Leave]
-      summary: Request leave (ManageLeave)
-      description: CONFIRMED (RULE-08-06). Requested by the staff member (ASSUMPTION A2 in md). Takes effect only once approved.
-      operationId: requestLeave
+      tags: ["Shift requests"]
+      summary: "Gửi yêu cầu nghỉ / đổi ca"
+      description: "UC36 · BR-NS-04, BR-NS-08. Actor: A06–A08. Quyền: Nhân viên A06–A08, chỉ dữ liệu của mình. Chuyển trạng thái: — → PENDING (Yêu cầu#1)."
+      operationId: createShiftRequest
       security:
         - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/StaffId'
       requestBody:
         required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              $ref: '#/components/schemas/RequestLeaveRequest'
+              $ref: "#/components/schemas/CreateShiftRequestRequest"
       responses:
-        '201':
-          description: Leave requested as PENDING.
+        "201":
+          description: "Đã tạo"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/LeaveResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Requesting for someone else (PROPOSED guard, TBD Q4 in md).
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ShiftRequest"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-NS-04` phân ca không `SCHEDULED` · còn dưới 24 giờ **[CFG]** · đã có yêu cầu chờ · `SWAP` thiếu ca đích, `LEAVE` có ca đích · ca đích không đang dùng hoặc trùng ca hiện tại · ca đích chồng giờ phân ca *khác* của người đó trong ngày (không tính chính ca đang đổi); `VALIDATION_FAILED` thiếu / quá dài `reason`"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /leaves/{id}/approve:
-    post:
-      tags: [Leave]
-      summary: Approve leave (ManageLeave)
-      description: CONFIRMED (RULE-08-06). From PENDING. Locks the time window and frees unassigned slots (ASSUMPTION A3 in md).
-      operationId: approveLeave
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Không tìm thấy phân ca của mình · ca đích không có trong chi nhánh"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      tags: ["Shift requests"]
+      summary: "Yêu cầu nghỉ / đổi ca của tôi"
+      description: "UC36 · BR-NS-03. Actor: A06–A08. Quyền: Nhân viên A06–A08, chỉ dữ liệu của mình. Chuyển trạng thái: —. Mới nhất trước (`createdAt` giảm dần, trùng thì `shiftRequestId` giảm dần)."
+      operationId: listMyShiftRequests
       security:
         - bearerAuth: []
       parameters:
-        - name: id
-          in: path
-          required: true
+        - name: status
+          in: query
+          required: false
           schema:
             type: string
-            format: uuid
+            enum: [PENDING, APPROVED, REJECTED, WITHDRAWN]
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
       responses:
-        '200':
-          description: Leave approved.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/LeaveResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: StoreManager only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Leave is no longer PENDING.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /leaves/{id}/reject:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: "#/components/schemas/PageMeta"
+                      - type: object
+                        required: [content]
+                        properties:
+                          content:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/ShiftRequest"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/me/shift-requests/{shiftRequestId}/withdraw":
     post:
-      tags: [Leave]
-      summary: Reject leave (ManageLeave)
-      description: CONFIRMED (RULE-08-06). From PENDING.
-      operationId: rejectLeave
+      tags: ["Shift requests"]
+      summary: "Rút yêu cầu"
+      description: "UC36 · BR-NS-05. Actor: A06–A08. Quyền: Người gửi. Chuyển trạng thái: PENDING → WITHDRAWN (Yêu cầu#2). Chỉ đổi yêu cầu → `WITHDRAWN` (Yêu cầu#2); phân ca giữ nguyên."
+      operationId: withdrawShiftRequest
       security:
         - bearerAuth: []
       parameters:
-        - name: id
-          in: path
-          required: true
+        - $ref: "#/components/parameters/ShiftRequestId"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ShiftRequest"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Yêu cầu không có hoặc không phải của mình (kể cả yêu cầu của đồng nghiệp cùng chi nhánh)"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`INVALID_STATE_TRANSITION` yêu cầu không còn `PENDING`"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/shift-requests":
+    get:
+      tags: ["Shift requests"]
+      summary: "Yêu cầu nghỉ / đổi ca của chi nhánh"
+      description: "UC37 · BR-NS-06. Actor: A05. Quyền: BRANCH_MANAGER của chi nhánh. Chuyển trạng thái: —. `status` vắng = `PENDING`. Cũ nhất trước (`createdAt` tăng dần, trùng thì `shiftRequestId` tăng dần) để xử lý theo thứ tự gửi."
+      operationId: listShiftRequests
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
           schema:
             type: string
-            format: uuid
+            enum: [PENDING, APPROVED, REJECTED, WITHDRAWN]
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
       responses:
-        '200':
-          description: Leave rejected.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/LeaveResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: StoreManager only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Leave is no longer PENDING.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /staff/{id}/absences:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: "#/components/schemas/PageMeta"
+                      - type: object
+                        required: [content]
+                        properties:
+                          content:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/ShiftRequest"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/shift-requests/{shiftRequestId}/approve":
     post:
-      tags: [Absence]
-      summary: Record sudden absence (HandleStaffAbsence)
-      description: CONFIRMED (RULE-08-04). Marks the roster, warns affected bookings, and blocks new assignments in the window. Each record is a distinct event (non-idempotent).
-      operationId: recordAbsence
+      tags: ["Shift requests"]
+      summary: "Duyệt yêu cầu"
+      description: "UC37 · BR-NS-06, BR-NS-08, BR-NS-10. Actor: A05. Quyền: BRANCH_MANAGER của chi nhánh. Chuyển trạng thái: PENDING → APPROVED (Yêu cầu#3); Phân ca#3 hoặc #5. Cùng một transaction: yêu cầu → `APPROVED` (Yêu cầu#3) và phân ca → `ON_LEAVE` (Phân ca#3, `LEAVE`) hoặc đổi sang ca đích (Phân ca#5, `SWAP`); một bước lỗi thì rollback cả hai. Thông báo ghi outbox cùng transaction (BR-NS-08)."
+      operationId: approveShiftRequest
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/StaffId'
+        - $ref: "#/components/parameters/ShiftRequestId"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ShiftRequest"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-NS-06` phân ca đã bắt đầu · `SWAP`: ca đích đã bắt đầu, ngừng dùng hoặc chồng giờ"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`ACCESS_DENIED_SCOPE_MISMATCH` yêu cầu thuộc chi nhánh khác"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`INVALID_STATE_TRANSITION` yêu cầu không còn `PENDING` (kiểm trước guard 400, A11)"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/shift-requests/{shiftRequestId}/reject":
+    post:
+      tags: ["Shift requests"]
+      summary: "Từ chối yêu cầu"
+      description: "UC37 · BR-NS-06, BR-NS-08, BR-NS-10. Actor: A05. Quyền: BRANCH_MANAGER của chi nhánh. Chuyển trạng thái: PENDING → REJECTED (Yêu cầu#4). Chỉ đổi yêu cầu → `REJECTED` (Yêu cầu#4); phân ca giữ nguyên. Thông báo ghi outbox cùng transaction (BR-NS-08)."
+      operationId: rejectShiftRequest
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ShiftRequestId"
       requestBody:
         required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              $ref: '#/components/schemas/RecordAbsenceRequest'
+              $ref: "#/components/schemas/RejectShiftRequestRequest"
       responses:
-        '201':
-          description: Absence recorded.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/AbsenceResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: StoreManager only.
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ShiftRequest"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`VALIDATION_FAILED` thiếu lý do từ chối (`BR-NS-06`)"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /absences/{id}/replacement:
-    post:
-      tags: [Absence]
-      summary: Assign replacement (AssignStaffReplacement)
-      description: CONFIRMED triple check (RULE-08-05). Same store or valid secondment, same role and competence, fully free schedule.
-      operationId: assignReplacement
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`ACCESS_DENIED_SCOPE_MISMATCH` yêu cầu thuộc chi nhánh khác"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`INVALID_STATE_TRANSITION` yêu cầu không còn `PENDING` (kiểm trước guard 400, A11)"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/me/shift-registrations/{weekStart}":
+    put:
+      tags: ["Shift registrations"]
+      summary: "Đăng ký ca theo tuần (thay cả tuần)"
+      description: "UC35 · BR-NS-11, BR-NS-12. Actor: A06–A08. Quyền: Nhân viên A06–A08, chỉ dữ liệu của mình. Chuyển trạng thái: — → SCHEDULED (Phân ca#1) · SCHEDULED → CANCELLED (Phân ca#7). Idempotent: gửi lại cùng nội dung không đổi kết quả. Mục thiếu so với phân ca `SELF` hiện có bị hủy (lý do hệ thống ghi 'Nhân viên sửa đăng ký tuần'), mục mới được tạo, mục giữ nguyên không đổi; phân ca `MANAGER` không bị đụng nhưng được tính vào định mức. Không thông báo, không audit (BR-NS-08, 10). Yêu cầu `PENDING` của phân ca bị hủy tự `REJECTED` (Yêu cầu#5). Mọi mục tạo / hủy và Yêu cầu#5 nằm trong **một** transaction. Response chỉ gồm phân ca `SCHEDULED` của tuần (A12). Đọc đăng ký hiện có và định mức trước khi sửa: `GET /me/shift-registrations/{weekStart}`; xem lịch đầy đủ (cả nghỉ / vắng / hủy): `GET /me/shift-assignments`. `items` tối đa 100 phần tử, vượt thì 400 `VALIDATION_FAILED` (Q4, ADR-0148 mục 12)."
+      operationId: putMyShiftRegistration
       security:
         - bearerAuth: []
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
+        - $ref: "#/components/parameters/WeekStart"
       requestBody:
         required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              $ref: '#/components/schemas/ReplacementRequest'
+              $ref: "#/components/schemas/PutShiftRegistrationRequest"
       responses:
-        '200':
-          description: Replacement assigned with duties handed over.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/AbsenceResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: StoreManager only.
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ShiftRegistration"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-NS-11` `weekStart` không phải thứ Hai · quá hạn (sau 00:00 thứ Hai của tuần) · ngày ngoài tuần · ca ngừng dùng hoặc không thuộc chi nhánh · trùng cặp (ngày, ca) trong lô · chồng giờ với phân ca khác (kể cả `MANAGER`); `BR-NS-12` tập kết quả của tuần chưa đủ định mức (kể cả `items` rỗng). Một lỗi thì không lưu gì, `message` liệt kê mọi mục lỗi; `VALIDATION_FAILED` thiếu `items`, phần tử hoặc trường `workDate` / `shiftDefinitionId` null, hoặc quá 100 phần tử · `MALFORMED_REQUEST` body hoặc `weekStart` sai kiểu, sai định dạng"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Replacement fails a condition (CONFIRMED STAFF_ON_LEAVE, STAFF_ABSENT, STAFF_SHIFT_CONFLICT; PROPOSED STAFF_ROLE_MISMATCH).
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`ACCESS_DENIED` sai vai trò · `ACCESS_DENIED_SCOPE_MISMATCH` tài khoản không còn là nhân viên A06–A08 đang hoạt động của một chi nhánh (đọc lại dưới khóa)"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`CONCURRENCY_CONFLICT` trùng cặp ca – ngày do thao tác song song"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      tags: ["Shift registrations"]
+      summary: "Đăng ký ca của tôi trong tuần"
+      description: "UC35 · BR-NS-11, BR-NS-12. Actor: A06–A08. Quyền: Nhân viên A06–A08, chỉ dữ liệu của mình. Chuyển trạng thái: —. Chỉ đọc, dùng để nạp phân ca hiện có và `requiredShifts` (định mức [CFG]) trước khi gọi `PUT` thay cả tuần. Không kiểm hạn đăng ký: xem được cả tuần đã qua hạn. Cùng dạng response với `PUT`: chỉ phân ca `SCHEDULED` của tuần (A12), cả `SELF` và `MANAGER`; tuần chưa có phân ca trả `assignments` rỗng, `shiftCount` = 0. `editableUntil` là 00:00 thứ Hai của `weekStart` theo giờ Việt Nam, trả dạng UTC."
+      operationId: getMyShiftRegistration
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/WeekStart"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ShiftRegistration"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-NS-11` `weekStart` không phải thứ Hai hoặc năm ngoài 2000–2100 · `weekStart` sai định dạng (`MALFORMED_REQUEST`)"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/shift-weekly-summaries":
+    get:
+      tags: ["Shift registrations"]
+      summary: "Thống kê số ca mỗi nhân viên trong tuần"
+      description: "UC34 · BR-NS-12. Actor: A05. Quyền: BRANCH_MANAGER của chi nhánh. Chuyển trạng thái: —. Không phân trang. Mọi nhân viên A06–A08 `ACTIVE` và không bị khóa của chi nhánh người gọi, kể cả người chưa có ca nào. Sắp `staffName` tăng dần (trùng tên thì `staffId`). `shiftCount` đếm phân ca `SCHEDULED` của tuần, cả `SELF` và `MANAGER`, ở mọi chi nhánh (khớp `GET /me/shift-registrations/{weekStart}`); `ON_LEAVE`, `ABSENT`, `CANCELLED` không đếm. `requiredShifts` là [CFG] `workforce.weekly_required_shifts` hiện hành; `meetsRequirement` = `shiftCount` ≥ `requiredShifts`. Chỉ để quản lý theo dõi, không chặn gì (BR-NS-12)."
+      operationId: listShiftWeeklySummaries
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: weekStart
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ShiftWeeklySummary"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-NS-11` `weekStart` không phải thứ Hai hoặc năm ngoài 2000–2100 · `weekStart` thiếu hoặc sai định dạng (`MALFORMED_REQUEST`)"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`ACCESS_DENIED` sai vai trò · `ACCESS_DENIED_SCOPE_MISMATCH` người gọi không thuộc chi nhánh nào"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: JWT
-      description: JWT/Session Token (RULE-01-01 CONFIRMED existence; Bearer transport ASSUMPTION A2 in auth-v1).
+      description: "Access token trả về từ POST /auth/login, gắn với một phiên (sessions). Phiên bị hủy thì token hết hiệu lực ngay (BR-TK-11, 13, 14)."
   parameters:
-    StoreId:
-      name: id
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+      description: "Số trang, bắt đầu từ 0"
+    Size:
+      name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    ShiftDefinitionId:
+      name: shiftDefinitionId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    ShiftAssignmentId:
+      name: shiftAssignmentId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    ShiftRequestId:
+      name: shiftRequestId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    WeekStart:
+      name: weekStart
       in: path
       required: true
       schema:
         type: string
-        format: uuid
-    StaffId:
-      name: id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
+        format: date
+      description: "Thứ Hai của tuần (giờ Việt Nam), dạng yyyy-MM-dd, năm 2000–2100"
   schemas:
-    StaffResponse:
-      type: object
-      required: [userId, name, role]
-      properties:
-        userId:
-          type: string
-          format: uuid
-        name:
-          type: string
-        role:
-          type: string
-        staffCode:
-          type: string
-        storeId:
-          type: string
-          format: uuid
-          nullable: true
-    StaffList:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/StaffResponse'
-    UpdateStaffRequest:
-      type: object
-      properties:
-        staffCode:
-          type: string
-      description: Workforce fields only (ASSUMPTION A1 in md).
-    StoreAssignmentRequest:
-      type: object
-      required: [storeId]
-      properties:
-        storeId:
-          type: string
-          format: uuid
-    ShiftType:
-      type: string
-      enum: [MORNING, AFTERNOON, FULL_DAY]
-      description: CONFIRMED (ERD shift_assignments).
-    CreateScheduleDayRequest:
-      type: object
-      required: [scheduleDate]
-      properties:
-        scheduleDate:
-          type: string
-          format: date
-    ScheduleDayResponse:
-      type: object
-      required: [scheduleId, storeId, scheduleDate, shifts]
-      properties:
-        scheduleId:
-          type: string
-          format: uuid
-        storeId:
-          type: string
-          format: uuid
-        scheduleDate:
-          type: string
-          format: date
-        shifts:
-          type: array
-          items:
-            $ref: '#/components/schemas/ShiftResponse'
-    AddShiftRequest:
-      type: object
-      required: [staffId, shiftType, startTime, endTime]
-      properties:
-        staffId:
-          type: string
-          format: uuid
-        shiftType:
-          $ref: '#/components/schemas/ShiftType'
-        startTime:
-          type: string
-          format: time
-        endTime:
-          type: string
-          format: time
-    ShiftResponse:
-      type: object
-      required: [shiftId, staffId, shiftType, startTime, endTime]
-      properties:
-        shiftId:
-          type: string
-          format: uuid
-        staffId:
-          type: string
-          format: uuid
-        shiftType:
-          $ref: '#/components/schemas/ShiftType'
-        startTime:
-          type: string
-          format: time
-        endTime:
-          type: string
-          format: time
-    PersonalSchedule:
-      type: object
-      required: [staffId, shifts]
-      properties:
-        staffId:
-          type: string
-          format: uuid
-        shifts:
-          type: array
-          items:
-            $ref: '#/components/schemas/ShiftResponse'
-    AbsenceType:
-      type: string
-      enum: [SICK, VACATION, UNPAID]
-      description: CONFIRMED (ERD staff_absences).
-    LeaveStatus:
-      type: string
-      enum: [PENDING, APPROVED, REJECTED]
-      description: CONFIRMED (ERD staff_absences).
-    RequestLeaveRequest:
-      type: object
-      required: [absenceType, startDate, endDate]
-      properties:
-        absenceType:
-          $ref: '#/components/schemas/AbsenceType'
-        startDate:
-          type: string
-          format: date
-        endDate:
-          type: string
-          format: date
-    LeaveResponse:
-      type: object
-      required: [leaveId, staffId, absenceType, startDate, endDate, status]
-      properties:
-        leaveId:
-          type: string
-          format: uuid
-        staffId:
-          type: string
-          format: uuid
-        absenceType:
-          $ref: '#/components/schemas/AbsenceType'
-        startDate:
-          type: string
-          format: date
-        endDate:
-          type: string
-          format: date
-        status:
-          $ref: '#/components/schemas/LeaveStatus'
-    RecordAbsenceRequest:
-      type: object
-      required: [absenceDate]
-      properties:
-        absenceDate:
-          type: string
-          format: date
-        shiftId:
-          type: string
-          format: uuid
-        note:
-          type: string
-    AbsenceResponse:
-      type: object
-      required: [absenceId, staffId]
-      properties:
-        absenceId:
-          type: string
-          format: uuid
-        staffId:
-          type: string
-          format: uuid
-        replacementStaffId:
-          type: string
-          format: uuid
-          nullable: true
-    ReplacementRequest:
-      type: object
-      required: [replacementStaffId]
-      properties:
-        replacementStaffId:
-          type: string
-          format: uuid
     Error:
       type: object
-      required: [success, errorCode, message, statusCode, timestamp]
+      description: "Envelope lỗi duy nhất, do GlobalExceptionHandler (platform/exception) sinh. Vi phạm business rule: errorCode = BUSINESS_RULE_VIOLATION, message kết thúc bằng mã rule, ví dụ \"… (BR-LH-05)\"."
+      required: [success, errorCode, message, statusCode, timestamp, traceId]
       properties:
         success:
           type: boolean
-          example: false
+          enum: [false]
         errorCode:
           type: string
-          description: STAFF_ON_LEAVE, STAFF_ABSENT, and STAFF_SHIFT_CONFLICT are CONFIRMED in the RULE-08 guard text; ACCESS_DENIED_SCOPE_MISMATCH is CONFIRMED (RULE-02-01, 403); VALIDATION_FAILED, BUSINESS_RULE_VIOLATION, INVALID_STATE_TRANSITION, RESOURCE_NOT_FOUND follow docs/convention/backend/04-exception-handling; STAFF_ROLE_MISMATCH is PROPOSED.
+          enum: [BUSINESS_RULE_VIOLATION, INVALID_STATE_TRANSITION, RESOURCE_NOT_FOUND, ACCESS_DENIED_SCOPE_MISMATCH, CONCURRENCY_CONFLICT, VALIDATION_FAILED, MALFORMED_REQUEST, METHOD_NOT_ALLOWED, UNSUPPORTED_MEDIA_TYPE, UNAUTHENTICATED, ACCESS_DENIED, TOO_MANY_REQUESTS, SERVICE_UNAVAILABLE, INTERNAL_ERROR]
+          description: platform/exception/ErrorCode
         message:
           type: string
+          description: "Thông điệp tiếng Việt hiển thị được; với BUSINESS_RULE_VIOLATION kết thúc bằng \" (BR-…)\""
         statusCode:
           type: integer
         timestamp:
@@ -708,25 +925,310 @@ components:
           format: date-time
         traceId:
           type: string
-        details:
-          type: object
-          additionalProperties: true
+    PageMeta:
+      type: object
+      required: [page, size, totalElements, totalPages]
+      properties:
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    ShiftDefinition:
+      type: object
+      required: [shiftDefinitionId, branchId, name, startTime, endTime, active]
+      properties:
+        shiftDefinitionId:
+          type: integer
+          format: int64
+        branchId:
+          type: integer
+          format: int64
+        name:
+          type: string
+          maxLength: 60
+        startTime:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+          example: "08:30"
+          description: "Giờ Việt Nam"
+        endTime:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+          example: "08:30"
+          description: "Giờ Việt Nam, sau startTime (BR-NS-01)"
+        active:
+          type: boolean
+    CreateShiftDefinitionRequest:
+      type: object
+      required: [name, startTime, endTime]
+      properties:
+        name:
+          type: string
+          maxLength: 60
+        startTime:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+          example: "08:30"
+        endTime:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+          example: "08:30"
+    UpdateShiftDefinitionRequest:
+      type: object
+      properties:
+        name:
+          type: [string, "null"]
+          maxLength: 60
+        startTime:
+          type: [string, "null"]
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+          example: "08:30"
+          description: "Chỉ sửa được khi ca chưa có phân ca nào (BR-NS-01)"
+        endTime:
+          type: [string, "null"]
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+          example: "08:30"
+        active:
+          type: [boolean, "null"]
+          description: "false = ngừng dùng (BR-NS-01)"
+    ShiftAssignmentStatus:
+      type: string
+      enum: [SCHEDULED, ON_LEAVE, ABSENT, CANCELLED]
+      description: "03 #12"
+    ShiftAssignmentSource:
+      type: string
+      enum: [SELF, MANAGER]
+      description: "SELF = nhân viên tự đăng ký (BR-NS-11); MANAGER = BRANCH_MANAGER phân hộ (BR-NS-02)"
+    ShiftAssignment:
+      type: object
+      required: [shiftAssignmentId, branchId, staffId, staffName, shiftDefinitionId, shiftName, startTime, endTime, workDate, status, source]
+      properties:
+        shiftAssignmentId:
+          type: integer
+          format: int64
+        branchId:
+          type: integer
+          format: int64
+        staffId:
+          type: integer
+          format: int64
+        staffName:
+          type: string
+        shiftDefinitionId:
+          type: integer
+          format: int64
+        shiftName:
+          type: string
+        startTime:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+          example: "08:30"
+        endTime:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+          example: "08:30"
+        workDate:
+          type: string
+          format: date
+        status:
+          $ref: "#/components/schemas/ShiftAssignmentStatus"
+        source:
+          $ref: "#/components/schemas/ShiftAssignmentSource"
+        reason:
+          type: [string, "null"]
+          description: "Lý do vắng hoặc hủy"
+        pendingRequestId:
+          type: [integer, "null"]
+          format: int64
+          description: "Yêu cầu PENDING của phân ca, nếu có (BR-NS-04)"
+    CreateShiftAssignmentRequest:
+      type: object
+      required: [staffId, shiftDefinitionId, workDate]
+      properties:
+        staffId:
+          type: integer
+          format: int64
+        shiftDefinitionId:
+          type: integer
+          format: int64
+        workDate:
+          type: string
+          format: date
+    ShiftReasonRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+    ShiftRegistrationItem:
+      type: object
+      required: [workDate, shiftDefinitionId]
+      properties:
+        workDate:
+          type: string
+          format: date
+          description: "Phải nằm trong tuần của đường dẫn"
+        shiftDefinitionId:
+          type: integer
+          format: int64
+          description: "Ca đang dùng của chi nhánh"
+    PutShiftRegistrationRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShiftRegistrationItem"
+          description: "Toàn bộ (ngày, ca) nhân viên muốn có trong tuần; thay thế các phân ca SELF hiện có (BR-NS-11)"
+          maxItems: 100
+    ShiftRegistration:
+      type: object
+      required: [weekStart, requiredShifts, shiftCount, editableUntil, assignments]
+      properties:
+        weekStart:
+          type: string
+          format: date
+        requiredShifts:
+          type: integer
+          format: int32
+          description: "[CFG] workforce.weekly_required_shifts (BR-NS-12)"
+        shiftCount:
+          type: integer
+          format: int32
+          description: "Số phân ca SCHEDULED của tuần, cả SELF và MANAGER; luôn bằng số phần tử của assignments"
+        editableUntil:
+          type: string
+          format: date-time
+          description: "Hạn sửa đăng ký tuần: 00:00 thứ Hai của weekStart theo giờ Việt Nam, trả dạng UTC (BR-NS-11); GET không kiểm hạn, chỉ báo để client hiển thị"
+        assignments:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShiftAssignment"
+          description: "Phân ca SCHEDULED của nhân viên trong tuần (SELF và MANAGER, phân biệt bằng source), sắp theo ngày rồi giờ bắt đầu; tuần chưa có phân ca là mảng rỗng"
+    ShiftWeeklySummary:
+      type: object
+      required: [staffId, staffName, role, shiftCount, requiredShifts, meetsRequirement]
+      properties:
+        staffId:
+          type: integer
+          format: int64
+        staffName:
+          type: string
+        role:
+          type: string
+          enum: [RECEPTIONIST, VET, CARETAKER]
+        shiftCount:
+          type: integer
+          format: int32
+          description: "Số phân ca SCHEDULED của tuần"
+        requiredShifts:
+          type: integer
+          format: int32
+        meetsRequirement:
+          type: boolean
+    ShiftRequestType:
+      type: string
+      enum: [LEAVE, SWAP]
+    ShiftRequestStatus:
+      type: string
+      enum: [PENDING, APPROVED, REJECTED, WITHDRAWN]
+      description: "03 #11"
+    ShiftRequest:
+      type: object
+      required: [shiftRequestId, shiftAssignmentId, requesterId, requesterName, workDate, currentShiftName, type, reason, status, createdAt]
+      properties:
+        shiftRequestId:
+          type: integer
+          format: int64
+        shiftAssignmentId:
+          type: integer
+          format: int64
+        requesterId:
+          type: integer
+          format: int64
+        requesterName:
+          type: string
+        workDate:
+          type: string
+          format: date
+        currentShiftName:
+          type: string
+          description: "Tên ca của phân ca lúc gửi yêu cầu (với SWAP đã duyệt là ca trước khi đổi)"
+        type:
+          $ref: "#/components/schemas/ShiftRequestType"
+        targetShiftDefinitionId:
+          type: [integer, "null"]
+          format: int64
+          description: "Chỉ có với SWAP"
+        targetShiftName:
+          type: [string, "null"]
+        reason:
+          type: string
+        status:
+          $ref: "#/components/schemas/ShiftRequestStatus"
+        decidedBy:
+          type: [integer, "null"]
+          format: int64
+        decisionNote:
+          type: [string, "null"]
+        closedAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    CreateShiftRequestRequest:
+      type: object
+      required: [shiftAssignmentId, type, reason]
+      properties:
+        shiftAssignmentId:
+          type: integer
+          format: int64
+        type:
+          $ref: "#/components/schemas/ShiftRequestType"
+        targetShiftDefinitionId:
+          type: [integer, "null"]
+          format: int64
+          description: "Bắt buộc với SWAP, không được có với LEAVE"
+        reason:
+          type: string
+          maxLength: 300
+    RejectShiftRequestRequest:
+      type: object
+      required: [decisionNote]
+      properties:
+        decisionNote:
+          type: string
+          maxLength: 300
   responses:
     BadRequest:
-      description: Validation failed.
+      description: "VALIDATION_FAILED / MALFORMED_REQUEST: dữ liệu không hợp lệ · BUSINESS_RULE_VIOLATION: vi phạm rule, message kết thúc bằng mã rule \"(BR-…)\"."
       content:
-        application/json:
+        "application/json":
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"
     Unauthorized:
-      description: Missing or invalid authentication.
+      description: "UNAUTHENTICATED: chưa đăng nhập hoặc phiên đã hết hạn / bị hủy."
       content:
-        application/json:
+        "application/json":
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: "ACCESS_DENIED: sai vai trò · ACCESS_DENIED_SCOPE_MISMATCH: ngoài phạm vi (chi nhánh, chủ sở hữu). Message chung, không lộ cấu trúc phân quyền."
+      content:
+        "application/json":
+          schema:
+            $ref: "#/components/schemas/Error"
     NotFound:
-      description: Resource not found.
+      description: "Không tìm thấy (RESOURCE_NOT_FOUND)."
       content:
-        application/json:
+        "application/json":
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"

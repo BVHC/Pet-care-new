@@ -53,6 +53,9 @@ out/
 .gemini/
 .agents/
 .ua/
+.claude/
+.planning/
+docs/superpowers/
 
 # ==============================================================================
 # Environment & Secrets (NEVER commit secrets or real credentials)
@@ -193,8 +196,6 @@ tmp/
 *.tmp
 *.temp
 *.bak
-<<<<<<< HEAD
-=======
 
 # Package files (if using npm)
 package-lock.json
@@ -202,6 +203,8 @@ yarn.lock
 
 # FE build
 FE/dist/
+FE/test-results/
+FE/playwright-report/
 FE/.vite/
 FE/build/
 
@@ -209,3 +212,44 @@ FE/build/
 Thumbs.db
 
 
+# ==============================================================================
+# Design work-in-progress (khong day len remote)
+# ==============================================================================
+FE/design-demos/
+FE/direction-approved.md
+FE/scripts/
+
+# ==============================================================================
+# Performance test k6 (ADR-0166): kết quả từng lần chạy và id do seed_perf.py sinh
+# ==============================================================================
+BE/scripts/perf/results/
+BE/scripts/perf/k6/data/
+
+# ==============================================================================
+# Git worktrees (SDD isolated workspaces)
+# ==============================================================================
+.worktrees/
+
+# Docs temporary & superpowers
+docs/superpowers/
+~$*
+
+# ==============================================================================
+# Graphify Knowledge Graph (local only - never commit)
+# ==============================================================================
+.graphify/
+graphify-out/
+*.graph.json
+
+# ==============================================================================
+# Graphify Knowledge Graph (local only - never commit)
+# ==============================================================================
+.graphify/
+graphify-out/
+*.graph.json
+
+
+docs/dept
+docs/plan
+# Autopilot BE-2 scratch (decisions, debt)
+.autopilot/

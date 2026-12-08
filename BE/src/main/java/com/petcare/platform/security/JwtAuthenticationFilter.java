@@ -1,95 +1,88 @@
 package com.petcare.platform.security;
 
-import com.petcare.platform.security.token.TokenBlacklistService;
-import io.jsonwebtoken.ExpiredJwtException;
-import io.jsonwebtoken.JwtException;
+import java.io.IOException;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
-import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
-import org.springframework.web.filter.OncePerRequestFilter;
-
-import java.io.IOException;
-import java.util.UUID;
 
 /**
- * Xác thực request qua Bearer JWT: chỉ chấp nhận access-token (type=access,
- * xem JwtTokenProvider) chưa bị blacklist (TokenBlacklistService, fail-open khi
- * Redis sập — xem plan C:\Users\Admin\.claude\plans\c-tr-c-docs-silly-curry.md).
- * <p>
- * Filter KHÔNG tự trả response khi xác thực thất bại — chỉ set request attribute
- * {@code auth.error} với lý do cụ thể rồi để request đi tiếp unauthenticated;
- * {@link RestAuthenticationEntryPoint} là nơi duy nhất quyết định 401 cho endpoint
- * cần auth, đảm bảo endpoint public (permitAll) không bị chặn nhầm.
+ * Đọc {@code Authorization: Bearer <jwt>}, kiểm tra chữ ký rồi kiểm tra phiên trong DB (docs/adr/0003). Hợp lệ thì
+ * đặt {@link SecurityPrincipal} vào {@code SecurityContext}; không có hoặc không hợp lệ thì để request ẩn danh, quy tắc
+ * {@code authorizeHttpRequests} quyết định 401 (thông điệp chung, không nói lý do). Lỗi hạ tầng khi kiểm tra phiên
+ * (DB...) được chuyển cho {@code GlobalExceptionHandler} qua {@link HandlerExceptionResolver}, như
+ * {@link RestAuthenticationEntryPoint}. Không đăng ký làm bean để Spring Boot không gắn nó thành filter servlet thứ hai.
+ * Request khớp {@code anonymousOnly} (path public) không bị đọc token: luôn ẩn danh, kể cả khi client gửi kèm token
+ * còn hạn (docs/adr/0005).
  */
-@Component
-@RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    public static final String AUTH_ERROR_ATTRIBUTE = "auth.error";
+    private static final String BEARER = "Bearer ";
 
-    private final JwtTokenProvider tokenProvider;
-    private final TokenBlacklistService tokenBlacklistService;
+    private final JwtTokenService tokens;
+    private final SessionAuthenticator authenticator;
+    private final HandlerExceptionResolver resolver;
+    private final RequestMatcher anonymousOnly;
+
+    public JwtAuthenticationFilter(JwtTokenService tokens, SessionAuthenticator authenticator,
+            HandlerExceptionResolver resolver, RequestMatcher anonymousOnly) {
+        this.tokens = tokens;
+        this.authenticator = authenticator;
+        this.resolver = resolver;
+        this.anonymousOnly = anonymousOnly;
+    }
+
+    /** Path public: không parse token, không tra phiên (docs/adr/0005). */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return anonymousOnly.matches(request);
+    }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request,
-                                    HttpServletResponse response,
-                                    FilterChain filterChain) throws ServletException, IOException {
-        String jwt = getJwtFromRequest(request);
-
-        if (StringUtils.hasText(jwt)) {
-            authenticate(request, jwt);
-        }
-
-        filterChain.doFilter(request, response);
-    }
-
-    private void authenticate(HttpServletRequest request, String jwt) {
-        try {
-            String type = tokenProvider.getTokenType(jwt);
-            if (!JwtTokenProvider.TOKEN_TYPE_ACCESS.equals(type)) {
-                reject(request, "INVALID_TOKEN_TYPE");
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        String token = bearerToken(request);
+        if (token != null) {
+            try {
+                Optional<SecurityPrincipal> principal = tokens.parse(token).flatMap(authenticator::authenticate);
+                principal.ifPresent(p -> authenticate(p, request));
+            } catch (RuntimeException ex) {
+                SecurityContextHolder.clearContext();
+                resolver.resolveException(request, response, null, ex);
                 return;
             }
-
-            UUID jti = tokenProvider.getJti(jwt);
-            if (tokenBlacklistService.isBlacklisted(jti)) {
-                reject(request, "TOKEN_REVOKED");
-                return;
-            }
-
-            UserPrincipal userPrincipal = tokenProvider.parseToken(jwt);
-            UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(
-                            userPrincipal,
-                            null,
-                            userPrincipal.getAuthorities()
-                    );
-            authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-            SecurityContextHolder.getContext().setAuthentication(authentication);
-        } catch (ExpiredJwtException ex) {
-            reject(request, "TOKEN_EXPIRED");
-        } catch (JwtException | IllegalArgumentException ex) {
-            reject(request, "INVALID_TOKEN");
         }
+        chain.doFilter(request, response);
     }
 
-    private void reject(HttpServletRequest request, String reason) {
-        SecurityContextHolder.clearContext();
-        request.setAttribute(AUTH_ERROR_ATTRIBUTE, reason);
+    private static String bearerToken(HttpServletRequest request) {
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (header == null || !header.regionMatches(true, 0, BEARER, 0, BEARER.length())) {
+            return null;
+        }
+        String token = header.substring(BEARER.length()).trim();
+        return token.isEmpty() ? null : token;
     }
 
-    private String getJwtFromRequest(HttpServletRequest request) {
-        String bearerToken = request.getHeader("Authorization");
-        if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
-            return bearerToken.substring(7);
-        }
-        return null;
+    private static void authenticate(SecurityPrincipal principal, HttpServletRequest request) {
+        UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken.authenticated(
+                principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + principal.role())));
+        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
     }
 }

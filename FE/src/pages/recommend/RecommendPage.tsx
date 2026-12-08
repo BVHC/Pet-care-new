@@ -1,303 +1,397 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  PawPrint,
-  ShoppingBag,
-  Star,
-  Sparkles,
-  ChevronRight,
-  ShoppingCart,
-  Package,
-  Heart
-} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { Cake, ChevronRight, EyeOff, Heart, Info, PawPrint, Plus, Sparkles, Stethoscope, Syringe } from 'lucide-react'
+import { PetAvatar } from '../../components/customer/pets/pet-presentation'
+import { useMyPets } from '../../domains/pets/hooks/useCustomerPet'
+import { SPECIES_LABEL } from '../../domains/pets/labels'
+import type { PetResponse } from '../../domains/pets/types'
+import { aiApi } from '../../shared/api/ai.api'
+import { plainMessage, toApiError } from '../../shared/api/api-error'
+import { useRecommendations } from '../../shared/hooks/useAi'
+import { useAccount } from '../../shared/stores/session.store'
+import type { CareReminder, RecoGroup, RecommendedItem } from '../../shared/types/ai'
+import { serviceImage } from '../../shared/utils/service-image'
+import { vnDate } from '../../shared/utils/vn-time'
+import styles from './RecommendPage.module.css'
 
-// Mock products data
-const DOG_PRODUCTS = [
-  { id: 1, name: 'Royal Canin Adult', desc: 'Thức ăn hạt dinh dưỡng cao cấp cho chó trưởng thành', price: '450.000đ', rating: 4.8, image: 'https://images.unsplash.com/photo-1589924691995-400dc9ecc119?w=400', badge: 'Bán chạy', category: 'food' },
-  { id: 2, name: 'Pedigree Chicken', desc: 'Thức ăn chó vị gà, giàu protein', price: '280.000đ', rating: 4.5, image: 'https://images.unsplash.com/photo-1568640347023-a616a30bc3bd?w=400', category: 'food' },
-  { id: 4, name: 'Interactive Ball', desc: 'Bóng tương tác phát sáng cho chó', price: '89.000đ', rating: 4.3, image: 'https://images.unsplash.com/photo-1601758124510-52d02ddb7cbd?w=400', badge: 'Mới', category: 'toy' },
-  { id: 8, name: 'Dental Chew', desc: 'Xương làm sạch răng cho chó', price: '95.000đ', rating: 4.4, image: 'https://images.unsplash.com/photo-1583337130417-3346a1be7dee?w=400', category: 'health' },
-  { id: 11, name: 'Cozy Dog Bed', desc: 'Ổ nằm êm ái cho chó', price: '520.000đ', rating: 4.9, image: 'https://images.unsplash.com/photo-1591946614720-90a587da4a36?w=400', badge: 'Hot', category: 'accessory' },
-  { id: 12, name: 'Retractable Leash', desc: 'Dây dắt chó có khóa tự động', price: '180.000đ', rating: 4.6, image: 'https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=400', category: 'accessory' },
-];
+// UC92: gợi ý dịch vụ / sản phẩm theo thú (GET /me/ai/pets/{petId}/recommendations). Chỉ khách hàng; lý do sinh từ mẫu, không qua LLM (BR-AI-22).
 
-const CAT_PRODUCTS = [
-  { id: 3, name: 'Whiskas Salmon', desc: 'Thức ăn mèo vị cá hồi', price: '120.000đ', rating: 4.7, image: 'https://images.unsplash.com/photo-1574158622682-e40e69881006?w=400', badge: 'Mới', category: 'food' },
-  { id: 5, name: 'Catnip Toy Mouse', desc: 'Chuột đồ chơi có bạc hà mèo', price: '45.000đ', rating: 4.6, image: 'https://images.unsplash.com/photo-1545249390-6bdfa286032f?w=400', category: 'toy' },
-  { id: 7, name: 'Salmon Treats', desc: 'Snack cá hồi cho mèo', price: '150.000đ', rating: 4.8, image: 'https://images.unsplash.com/photo-1518791841217-8f162f1e1131?w=400', category: 'food' },
-  { id: 10, name: 'Cozy Cat Bed', desc: 'Ổ nằm êm ái cho mèo', price: '420.000đ', rating: 4.7, image: 'https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?w=400', badge: 'Hot', category: 'accessory' },
-  { id: 13, name: 'Scratching Post', desc: 'Cây cào móng cho mèo', price: '350.000đ', rating: 4.5, image: 'https://images.unsplash.com/photo-1592194996308-7b43878e84a6?w=400', category: 'accessory' },
-  { id: 14, name: 'Cat Litter Premium', desc: 'Cát vệ sinh hạt hấp thụ', price: '220.000đ', rating: 4.4, image: 'https://images.unsplash.com/photo-1573865526739-10659fec78a5?w=400', category: 'health' },
-];
+const vnd = new Intl.NumberFormat('vi-VN')
+const GROUPS: { key: RecoGroup; title: string; cta: string; to: (i: RecommendedItem, petId: number, algo: string) => string }[] = [
+  { key: 'GROOMING', title: 'Dịch vụ thẩm mỹ', cta: 'Đặt lịch', to: () => '/booking' },
+  { key: 'BOARDING', title: 'Lưu trú', cta: 'Xem lưu trú', to: () => '/hotel' },
+  {
+    key: 'PRODUCT',
+    title: 'Sản phẩm',
+    cta: 'Xem sản phẩm',
+    to: (i, petId, algo) => `/shop/${i.itemId}?from=reco&petId=${petId}&algo=${encodeURIComponent(algo)}`,
+  },
+]
+const BTN = 'mt-4 inline-flex rounded-full bg-accent px-6 py-2.5 text-[13px] font-bold text-white transition-colors hover:bg-(--color-accent-hover)'
 
-// Pet types with Lucide icons (Dog and Cat alternatives)
-const DogIcon = ({ size = 20, className = '' }: { size?: number; className?: string }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
-    <path d="M4.5 9.5C3.4 9.5 2.5 10.4 2.5 11.5C2.5 12.6 3.4 13.5 4.5 13.5C5.6 13.5 6.5 12.6 6.5 11.5C6.5 10.4 5.6 9.5 4.5 9.5M19.5 9.5C18.4 9.5 17.5 10.4 17.5 11.5C17.5 12.6 18.4 13.5 19.5 13.5C20.6 13.5 21.5 12.6 21.5 11.5C21.5 10.4 20.6 9.5 19.5 9.5M12 4C8 4 5 7 5 11C5 13 5.5 14.5 6.5 16L8 18.5L9 21H10L10.5 18.5H13.5L14 21H15L16 18.5L17.5 16C18.5 14.5 19 13 19 11C19 7 16 4 12 4Z"/>
-  </svg>
-);
+/** Giá theo BR-CK-02: "Từ X đ"; loại chuồng thêm đơn vị `/ đêm`. */
+const priceLabel = (i: RecommendedItem) => `${i.priceIsFrom ? 'Từ ' : ''}${vnd.format(i.price)} đ${i.priceUnit ? ` / ${i.priceUnit}` : ''}`
 
-const CatIcon = ({ size = 20, className = '' }: { size?: number; className?: string }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
-    <path d="M12 8L10.5 6.5L7 4L8 8L4.5 9.5L3 13L5.5 14.5L7 18L8 21L9.5 19L10.5 17.5L12 17.5L13.5 17.5L14.5 19L16 21L17 18L18.5 14.5L21 13L19.5 9.5L16 8L14.5 6.5L13 8H12M9.5 11.5C9.5 12.05 9.05 12.5 8.5 12.5C7.95 12.5 7.5 12.05 7.5 11.5C7.5 10.95 7.95 10.5 8.5 10.5C9.05 10.5 9.5 10.95 9.5 11.5M16.5 11.5C16.5 12.05 16.05 12.5 15.5 12.5C14.95 12.5 14.5 12.05 14.5 11.5C14.5 10.95 14.95 10.5 15.5 10.5C16.05 10.5 16.5 10.95 16.5 11.5M12 14.5C10.83 14.5 9.5 13.83 9.5 13H14.5C14.5 13.83 13.17 14.5 12 14.5Z"/>
-  </svg>
-);
-
-const PET_TYPES = [
-  { id: 'dog', label: 'Cho Chó', color: 'blue' },
-  { id: 'cat', label: 'Cho Mèo', color: 'purple' },
-];
-
-interface Pet {
-  id: number;
-  name: string;
-  type: 'dog' | 'cat';
-  breed: string;
-  age: string;
-  weight: string;
-  image: string;
+/** Tuổi từ ngày sinh: dưới 2 năm tính theo tháng. */
+function ageLabel(pet: PetResponse): string | null {
+  if (!pet.birthDate) return null
+  const [by, bm, bd] = pet.birthDate.split('-').map(Number)
+  const [ty, tm, td] = vnDate().split('-').map(Number)
+  const months = (ty - by) * 12 + (tm - bm) - (td < bd ? 1 : 0)
+  if (months < 0) return null
+  const text = months < 24 ? `${months} tháng` : `${Math.floor(months / 12)} tuổi`
+  return pet.birthDateEstimated ? `khoảng ${text}` : text
 }
 
-// Load pets from localStorage or use mock
-const loadPets = (): Pet[] => {
-  const stored = localStorage.getItem('myPets');
-  if (stored) {
+const URGENCY_CARD: Record<CareReminder['urgency'], string> = {
+  HIGH: 'border-amber-300 bg-amber-50/70',
+  MEDIUM: 'border-(--border-subtle) bg-(--color-surface-1)',
+  LOW: 'border-(--border-subtle) bg-(--color-surface-1)',
+}
+
+function ReminderIcon({ type }: { type: CareReminder['type'] }) {
+  if (type === 'FOLLOW_UP_DUE') return <Stethoscope size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+  if (type === 'BIRTHDAY_SOON') return <Cake size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+  return <Syringe size={16} className="mt-0.5 shrink-0 text-amber-700" aria-hidden />
+}
+
+function RemindersSection({ reminders }: { reminders: CareReminder[] }) {
+  if (reminders.length === 0) return null
+  return (
+    <section aria-label="Nhắc chăm sóc" className="space-y-2">
+      <h2 className="font-friendly text-[16px] font-extrabold text-(--color-text-primary)">Nhắc chăm sóc</h2>
+      <ul className="space-y-2">
+        {reminders.map((r, idx) => (
+          <li
+            key={`${r.type}-${r.dueDate ?? idx}-${r.title}`}
+            className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-[13px] ${URGENCY_CARD[r.urgency]}`}
+          >
+            <div className="flex items-start gap-2 text-(--color-text-primary)">
+              <ReminderIcon type={r.type} />
+              <span className="font-medium">{r.title}</span>
+            </div>
+            <Link to={r.actionPath} className="text-[12.5px] font-bold text-accent underline-offset-4 hover:underline">
+              {r.actionLabel} →
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function EmptyBox({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className={styles.empty}>
+      <Sparkles size={40} strokeWidth={1.5} className="text-(--color-border-strong)" aria-hidden />
+      <h2 className={styles.emptyTitle}>{title}</h2>
+      <div className={styles.emptyDesc}>{children}</div>
+    </div>
+  )
+}
+
+function ItemCard({
+  item,
+  cta,
+  to,
+  onClickCta,
+  onDismiss,
+  dismissing,
+}: {
+  item: RecommendedItem
+  cta: string
+  to: string
+  onClickCta: () => void
+  onDismiss: () => void
+  dismissing: boolean
+}) {
+  const image = item.imageUrl ?? serviceImage(item.name, item.group)
+  return (
+    <li className={styles.card}>
+      <div className={styles.cardMedia}>
+        {image ? (
+          <img src={image} alt="" loading="lazy" />
+        ) : (
+          <div aria-hidden className="flex h-full items-center justify-center bg-(--color-surface-2) text-(--text-tertiary)">
+            <PawPrint className="h-10 w-10" />
+          </div>
+        )}
+        <span className={styles.cardBadge}>Phù hợp {Math.round(item.score)}%</span>
+      </div>
+      <div className={styles.cardBody}>
+        <h3 className={styles.cardName}>{item.name}</h3>
+        <ul className="mb-2 list-disc space-y-0.5 pl-4 text-[12px] text-(--color-text-secondary)">
+          {item.reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+        <div className={styles.cardFooter}>
+          <span className={styles.cardPrice}>{priceLabel(item)}</span>
+        </div>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <Link to={to} onClick={onClickCta} className="text-[12.5px] font-bold text-accent underline-offset-4 hover:underline">
+            {cta} →
+          </Link>
+          <button
+            type="button"
+            onClick={onDismiss}
+            disabled={dismissing}
+            className="inline-flex items-center gap-1 text-[12px] font-medium text-(--color-text-secondary) transition-colors hover:text-(--color-text-primary) disabled:opacity-50"
+          >
+            <EyeOff size={13} aria-hidden />
+            Không phù hợp
+          </button>
+        </div>
+      </div>
+    </li>
+  )
+}
+
+function Recommendations({ pet }: { pet: PetResponse }) {
+  const q = useRecommendations(pet.petId)
+  const queryClient = useQueryClient()
+  const shownKeyRef = useRef<string | null>(null)
+  const [dismissingKey, setDismissingKey] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!q.data || q.data.items.length === 0) return
+    const batchKey = `${pet.petId}:${q.data.generatedAt}:${q.data.items.map((i) => `${i.itemType}-${i.itemId}`).join(',')}`
+    if (shownKeyRef.current === batchKey) return
+    shownKeyRef.current = batchKey
+    const events = q.data.items.slice(0, 18).map((i) => ({
+      eventType: 'SHOWN' as const,
+      group: i.group,
+      itemType: i.itemType,
+      itemId: i.itemId,
+      score: i.score,
+      reasonCodes: i.reasonCodes,
+    }))
+    void aiApi
+      .recordRecoEvents({
+        petId: pet.petId,
+        algorithmVersion: q.data.algorithmVersion,
+        weights: q.data.weights,
+        events,
+      })
+      .catch(() => {})
+  }, [pet.petId, q.data])
+
+  if (q.isError) {
+    return (
+      <EmptyBox title="Chưa tải được gợi ý">
+        <p role="alert">{plainMessage(toApiError(q.error))}</p>
+        <button type="button" className={BTN} onClick={() => void q.refetch()}>
+          Thử lại
+        </button>
+      </EmptyBox>
+    )
+  }
+  if (!q.data) return <p role="status" className="py-10 text-center text-(--color-text-secondary)">Đang tính gợi ý cho {pet.name}…</p>
+  const data = q.data
+  const recordSingle = (eventType: 'CLICKED' | 'DISMISSED', item: RecommendedItem) =>
+    aiApi.recordRecoEvents({
+      petId: pet.petId,
+      algorithmVersion: data.algorithmVersion,
+      weights: data.weights,
+      events: [
+        {
+          eventType,
+          group: item.group,
+          itemType: item.itemType,
+          itemId: item.itemId,
+          score: item.score,
+          reasonCodes: item.reasonCodes,
+        },
+      ],
+    })
+  const handleDismiss = async (item: RecommendedItem) => {
+    const key = `${item.itemType}-${item.itemId}`
+    setDismissingKey(key)
     try {
-      return JSON.parse(stored);
+      await recordSingle('DISMISSED', item)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['ai', 'recommendations', pet.petId] }),
+        queryClient.invalidateQueries({ queryKey: ['ai', 'reco-stats'] }),
+      ])
     } catch {
-      return [];
+      // Giữ danh sách nếu gửi phản hồi thất bại.
+    } finally {
+      setDismissingKey(null)
     }
   }
-  // Default pets
-  return [
-    { id: 1, name: 'Milo', type: 'dog', breed: 'Golden Retriever', age: '3 tuổi', weight: '25kg', image: 'https://images.unsplash.com/photo-1552053831-71594a27632a?w=400' },
-    { id: 2, name: 'Luna', type: 'cat', breed: 'Maine Coon', age: '2 tuổi', weight: '6kg', image: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=400' },
-  ];
-};
-
-export function RecommendPage() {
-  const [petType, setPetType] = useState<'dog' | 'cat'>('dog');
-  const [pets] = useState<Pet[]>(loadPets);
-  const [selectedPetId, setSelectedPetId] = useState<number | null>(pets[0]?.id || null);
-  const [addedToCart, setAddedToCart] = useState<number[]>([]);
-
-  const products = petType === 'dog' ? DOG_PRODUCTS : CAT_PRODUCTS;
-  const selectedPet = pets.find(p => p.id === selectedPetId);
-
-  // Filter products by selected pet type
-  const filteredProducts = products.filter(p => p.category !== undefined);
-
-  const handleAddToCart = (productId: number, productName: string) => {
-    setAddedToCart(prev => [...prev, productId]);
-    alert(`Đã thêm "${productName}" vào giỏ hàng!`);
-
-    // Reset button after 2 seconds
-    setTimeout(() => {
-      setAddedToCart(prev => prev.filter(id => id !== productId));
-    }, 2000);
-  };
-
-  return (
-    <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
-      {/* Breadcrumb */}
-      <nav className="mb-6 flex items-center gap-2 text-sm">
-        <Link to="/" className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors">Trang chủ</Link>
-        <ChevronRight size={14} className="text-gray-300" />
-        <span className="font-medium text-[var(--color-text-primary)]">Gợi ý sản phẩm</span>
-      </nav>
-
-      {/* Hero Section */}
-      <div className="mb-8 text-center">
-        <div className="mb-5 inline-flex h-16 w-16 items-center justify-center rounded-full bg-[var(--color-brand-tertiary)]/30">
-          <Sparkles size={32} className="text-[var(--color-brand-secondary)]" />
-        </div>
-        <h1 className="font-[var(--font-friendly)] text-3xl font-extrabold text-[var(--color-text-primary)] sm:text-4xl">
-          Gợi ý cho thú cưng của bạn
-        </h1>
-        <p className="mt-3 text-base text-[var(--color-text-secondary)] max-w-xl mx-auto">
-          Chúng tôi chọn lọc những sản phẩm tốt nhất dựa trên loài và nhu cầu dinh dưỡng của thú cưng
-        </p>
-      </div>
-
-      {/* My Pets Quick View */}
-      {pets.length > 0 && (
-        <div className="mb-6 rounded-xl bg-[var(--color-surface-sunken)] p-4">
-          <div className="flex items-center gap-3 mb-3">
-            <PawPrint size={18} className="text-[var(--color-brand-secondary)]" />
-            <span className="font-semibold text-[var(--color-text-primary)]">Thú cưng của bạn</span>
-            <Link to="/account#pets" className="ml-auto text-sm text-[var(--color-brand-secondary)] hover:underline flex items-center gap-1">
-              Quản lý <ChevronRight size={14} />
-            </Link>
-          </div>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {pets.map((pet) => (
-              <button
-                key={pet.id}
-                onClick={() => {
-                  setSelectedPetId(pet.id);
-                  setPetType(pet.type);
-                }}
-                className={`flex items-center gap-2 rounded-full px-4 py-2 transition-all whitespace-nowrap ${
-                  selectedPetId === pet.id
-                    ? 'bg-[var(--color-brand-secondary)] text-white'
-                    : 'bg-white text-[var(--color-text-primary)] hover:bg-[var(--color-brand-tertiary)]/20'
-                }`}
-              >
-                <img src={pet.image} alt={pet.name} className="h-6 w-6 rounded-full object-cover" />
-                <span className="text-sm font-medium">{pet.name}</span>
-                {pet.type === 'dog' ? (
-                  <DogIcon size={14} className={selectedPetId === pet.id ? 'text-white' : 'text-[var(--color-brand-secondary)]'} />
-                ) : (
-                  <CatIcon size={14} className={selectedPetId === pet.id ? 'text-white' : 'text-[var(--color-brand-secondary)]'} />
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Pet Type Filter Tabs */}
-      <div className="mb-8 flex justify-center gap-3">
-        {PET_TYPES.map((type) => (
-          <button
-            key={type.id}
-            onClick={() => setPetType(type.id as 'dog' | 'cat')}
-            className={`group relative flex items-center gap-3 rounded-full px-8 py-3.5 font-bold transition-all duration-300 ${
-              petType === type.id
-                ? 'bg-[var(--color-brand-secondary)] text-white shadow-[var(--shadow-2)]'
-                : 'bg-white text-[var(--color-text-primary)] border-2 border-[var(--color-border-default)] hover:border-[var(--color-brand-secondary)]'
-            }`}
-          >
-            {type.id === 'dog' ? (
-              <DogIcon size={20} className={petType === type.id ? 'text-white' : 'text-[var(--color-brand-secondary)]'} />
-            ) : (
-              <CatIcon size={20} className={petType === type.id ? 'text-white' : 'text-[var(--color-brand-secondary)]'} />
-            )}
-            <span>{type.label}</span>
-            {petType === type.id && (
-              <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[6px] border-t-[var(--color-brand-secondary)]" />
-            )}
-          </button>
-        ))}
-      </div>
-
-      {/* Selected Pet Info */}
-      {selectedPet && petType === selectedPet.type && (
-        <div className="mb-6 flex items-center gap-4 rounded-xl bg-white p-4 shadow-[var(--shadow-1)]">
-          <img src={selectedPet.image} alt={selectedPet.name} className="h-14 w-14 rounded-full object-cover" />
-          <div>
-            <div className="font-bold text-[var(--color-text-primary)]">{selectedPet.name}</div>
-            <div className="flex flex-wrap gap-2 mt-1">
-              <span className="rounded-full bg-[var(--color-surface-sunken)] px-2 py-0.5 text-xs font-medium text-[var(--color-text-secondary)]">
-                {selectedPet.breed}
-              </span>
-              <span className="rounded-full bg-[var(--color-surface-sunken)] px-2 py-0.5 text-xs font-medium text-[var(--color-text-secondary)]">
-                {selectedPet.age}
-              </span>
-              <span className="rounded-full bg-[var(--color-surface-sunken)] px-2 py-0.5 text-xs font-medium text-[var(--color-text-secondary)]">
-                {selectedPet.weight}
-              </span>
-            </div>
-          </div>
-          <div className="ml-auto text-right">
-            <div className="text-xs text-[var(--color-text-secondary)]">Sản phẩm gợi ý</div>
-            <div className="font-bold text-[var(--color-brand-secondary)]">{filteredProducts.length} sản phẩm</div>
-          </div>
-        </div>
-      )}
-
-      {/* Products Grid */}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {filteredProducts.map((product, index) => (
-          <div
-            key={product.id}
-            className="group overflow-hidden rounded-xl bg-white shadow-[var(--shadow-1)] transition-all duration-300 hover:shadow-[var(--shadow-2)] hover:-translate-y-1"
-            style={{ animationDelay: `${index * 50}ms` }}
-          >
-            <Link to={`/shop/${product.id}`} className="block">
-              <div className="relative aspect-[4/3] overflow-hidden bg-[var(--color-surface-sunken)]">
-                <img
-                  src={product.image}
-                  alt={product.name}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
-                />
-                {product.badge && (
-                  <span className="absolute top-3 left-3 rounded-full bg-[var(--color-brand-secondary)] px-3 py-1 text-[11px] font-bold text-white shadow">
-                    {product.badge}
-                  </span>
-                )}
-                <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                  }}
-                  className="absolute top-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-gray-400 opacity-0 transition-all hover:text-red-500 group-hover:opacity-100"
-                >
-                  <Heart size={18} />
-                </button>
-              </div>
-            </Link>
-            <div className="p-4">
-              <div className="mb-2 flex items-center gap-1">
-                <Star size={14} className="fill-[var(--color-brand-primary)] text-[var(--color-brand-primary)]" />
-                <span className="text-sm font-semibold text-[var(--color-text-secondary)]">{product.rating}</span>
-              </div>
-              <h3 className="font-bold text-[var(--color-text-primary)] text-[15px] leading-tight mb-1 group-hover:text-[var(--color-brand-secondary)] transition-colors">
-                {product.name}
-              </h3>
-              <p className="text-sm text-[var(--color-text-secondary)] line-clamp-2 mb-3">{product.desc}</p>
-              <div className="flex items-center justify-between">
-                <span className="text-lg font-bold text-[var(--color-text-primary)]">{product.price}</span>
-                <button
-                  onClick={() => handleAddToCart(product.id, product.name)}
-                  className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold transition-all active:scale-95 ${
-                    addedToCart.includes(product.id)
-                      ? 'bg-green-500 text-white'
-                      : 'bg-[var(--color-brand-primary)] text-[var(--color-text-on-brand)] hover:bg-[var(--color-brand-primary-hover)]'
-                  }`}
-                >
-                  <ShoppingCart size={14} />
-                  {addedToCart.includes(product.id) ? 'Đã thêm!' : 'Thêm vào giỏ'}
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Why These Products Section */}
-      <div className="mt-12 rounded-2xl bg-gradient-to-r from-[var(--color-brand-tertiary)]/20 to-[var(--color-brand-primary)]/10 p-6 sm:p-8">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--color-brand-secondary)] text-white">
-            <Package size={24} />
-          </div>
-          <div>
-            <h3 className="font-bold text-[var(--color-text-primary)] text-lg mb-1">
-              Tại sao chúng tôi gợi ý những sản phẩm này?
-            </h3>
-            <p className="text-[var(--color-text-secondary)] text-sm">
-              Dựa trên loài và độ tuổi của thú cưng, chúng tôi chọn sản phẩm có thành phần dinh dưỡng và tính năng phù hợp nhất.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* CTA Section */}
-      <div className="mt-12 overflow-hidden rounded-2xl bg-gradient-to-br from-[var(--color-dark-gray,#3b2a1e)] to-[#2a1a10] p-8 text-center text-white">
-        <h2 className="font-[var(--font-friendly)] text-2xl font-bold mb-2">
-          Khám phá thêm sản phẩm
-        </h2>
-        <p className="mb-6 text-white/80 max-w-md mx-auto">
-          Xem toàn bộ danh mục sản phẩm với hơn 500+ sản phẩm chất lượng cho thú cưng
-        </p>
-        <Link
-          to={`/shop?petType=${petType}`}
-          className="inline-flex items-center gap-2 rounded-full bg-[var(--color-brand-secondary)] px-8 py-3.5 font-bold text-white transition-all hover:bg-[var(--color-brand-tertiary)] hover:scale-105 active:scale-95"
+  const notes = data.safetyNotes.length > 0 && (
+    <div className="space-y-2">
+      {data.safetyNotes.map((n) => (
+        <div
+          key={n.code}
+          role="note"
+          className="flex items-start gap-2 rounded-lg border border-(--border-subtle) bg-(--color-surface-1) px-3.5 py-2.5 text-[13px] text-(--color-text-secondary)"
         >
-          <ShoppingBag size={20} />
-          Xem tất cả sản phẩm
-        </Link>
+          <Info size={16} className="mt-0.5 shrink-0 text-(--text-tertiary)" aria-hidden />
+          <span>{n.text}</span>
+        </div>
+      ))}
+    </div>
+  )
+  if (data.items.length === 0 && data.reminders.length === 0) {
+    return (
+      <div className="space-y-6">
+        {notes}
+        <EmptyBox title={`Chưa có gợi ý phù hợp cho ${pet.name}`}>Khi có thêm dịch vụ và sản phẩm phù hợp, gợi ý sẽ hiện ở đây.</EmptyBox>
+      </div>
+    )
+  }
+  return (
+    <div className="space-y-8">
+      <RemindersSection reminders={data.reminders} />
+      {notes}
+      {data.items.length === 0 && (
+        <EmptyBox title={`Chưa có gợi ý phù hợp cho ${pet.name}`}>Khi có thêm dịch vụ và sản phẩm phù hợp, gợi ý sẽ hiện ở đây.</EmptyBox>
+      )}
+      {GROUPS.map((g) => {
+        const items = data.items.filter((i) => i.group === g.key)
+        return (
+          items.length > 0 && (
+            <section key={g.key} aria-labelledby={`reco-${g.key}`}>
+              <h2 id={`reco-${g.key}`} className="mb-3 font-friendly text-[18px] font-extrabold text-(--color-text-primary)">
+                {g.title}
+              </h2>
+              <ul className={styles.grid}>
+                {items.map((i) => {
+                  const key = `${i.itemType}-${i.itemId}`
+                  return (
+                    <ItemCard
+                      key={key}
+                      item={i}
+                      cta={g.cta}
+                      to={g.to(i, pet.petId, data.algorithmVersion)}
+                      onClickCta={() => void recordSingle('CLICKED', i).catch(() => {})}
+                      onDismiss={() => void handleDismiss(i)}
+                      dismissing={dismissingKey === key}
+                    />
+                  )
+                })}
+              </ul>
+            </section>
+          )
+        )
+      })}
+    </div>
+  )
+}
+
+function CustomerArea() {
+  const petsQuery = useMyPets()
+  // Khách chờ liên kết hồ sơ (BR-TK-19) nhận lỗi 400 ở /me/pets: coi như chưa có thú, như mock AI.
+  const pets = (petsQuery.data ?? []).filter((p) => !p.deceasedOn)
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const selected = pets.find((p) => p.petId === selectedId) ?? pets[0] ?? null
+
+  if (petsQuery.isLoading) return <p role="status" className="py-20 text-center text-(--color-text-secondary)">Đang tải thú cưng…</p>
+  if (!selected) {
+    return (
+      <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
+        <EmptyBox title="Bạn chưa có thú cưng nào">
+          <p>Thêm thú cưng của bạn để nhận gợi ý dịch vụ và sản phẩm phù hợp với loài, tuổi và cân nặng.</p>
+          <Link to="/pets" className={BTN}>
+            Thêm thú cưng
+          </Link>
+        </EmptyBox>
+      </div>
+    )
+  }
+  const age = ageLabel(selected)
+  return (
+    <div className={`${styles.page} mx-auto max-w-[1280px] px-0`}>
+      <aside className={styles.sidebar} aria-label="Thú cưng của bạn">
+        <div className={styles.sidebarHead}>
+          <span className={styles.sidebarTitle}>
+            <Heart size={14} aria-hidden />
+            Thú cưng của bạn
+          </span>
+          <Link to="/pets" className="text-[11.5px] font-semibold text-accent underline-offset-4 hover:underline">
+            Quản lý
+          </Link>
+        </div>
+        <div className={styles.sidebarList}>
+          {pets.map((pet) => (
+            <button
+              key={pet.petId}
+              type="button"
+              aria-pressed={pet.petId === selected.petId}
+              onClick={() => setSelectedId(pet.petId)}
+              className={`${styles.petItem} ${pet.petId === selected.petId ? styles.petItemActive : ''}`}
+            >
+              <PetAvatar pet={pet} />
+              <div className={styles.petInfo}>
+                <div className={styles.petName}>{pet.name}</div>
+                <div className={styles.petMeta}>{[SPECIES_LABEL[pet.species], pet.breed].filter(Boolean).join(' · ')}</div>
+              </div>
+              <span className={styles.petDot} aria-hidden />
+            </button>
+          ))}
+          <Link to="/pets" className={styles.addPetBtn}>
+            <Plus size={15} aria-hidden />
+            Thêm thú cưng
+          </Link>
+        </div>
+      </aside>
+
+      <div className={styles.featured}>
+        <div className={styles.featuredInner}>
+          <PetAvatar pet={selected} size="lg" />
+          <div>
+            <h1 className={styles.featuredName}>Gợi ý cho {selected.name}</h1>
+            <div className={styles.featuredTags}>
+              <span className={styles.featuredTag}>{SPECIES_LABEL[selected.species]}</span>
+              {selected.breed && <span className={styles.featuredTag}>{selected.breed}</span>}
+              {age && <span className={styles.featuredTag}>{age}</span>}
+              {selected.currentWeightKg != null && <span className={styles.featuredTag}>{selected.currentWeightKg} kg</span>}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className={styles.main}>
+        <Recommendations key={selected.petId} pet={selected} />
       </div>
     </div>
-  );
+  )
+}
+
+export function RecommendPage() {
+  const account = useAccount()
+  return (
+    <div className="bg-(--color-surface-page) pb-24">
+      <div className="mx-auto max-w-[1280px] px-5 py-4 sm:px-8">
+        <nav aria-label="Đường dẫn" className="flex items-center gap-1.5 text-[12.5px] text-(--color-text-secondary)">
+          <Link to="/" className="underline-offset-4 transition-colors hover:text-(--color-text-primary) hover:underline">
+            Trang chủ
+          </Link>
+          <ChevronRight size={13} aria-hidden />
+          <span className="font-semibold text-(--color-text-primary)">Gợi ý cho thú cưng</span>
+        </nav>
+      </div>
+
+      {account?.role === 'CUSTOMER' ? (
+        <CustomerArea />
+      ) : (
+        <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
+          <EmptyBox title="Gợi ý dành cho khách hàng của PetCare">
+            {account ? (
+              <p>Tài khoản nhân viên không có thú cưng để gợi ý. Hãy đăng nhập bằng tài khoản khách hàng.</p>
+            ) : (
+              <>
+                <p>Đăng nhập để xem dịch vụ và sản phẩm phù hợp với từng bé nhà bạn.</p>
+                <Link to="/auth/login" state={{ from: '/recommend' }} className={BTN}>
+                  Đăng nhập
+                </Link>
+              </>
+            )}
+          </EmptyBox>
+        </div>
+      )}
+    </div>
+  )
 }

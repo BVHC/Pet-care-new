@@ -1,55 +1,48 @@
 # ===========================================
-# Spring Boot Docker Profile
+# Spring Boot Docker Profile — chỉ ghi phần khác application.yml
 # ===========================================
 
 spring:
   datasource:
     url: jdbc:postgresql://${DB_HOST:postgres}:${DB_PORT:5432}/${DB_NAME:petcare}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:postgres}
+    password: ${DB_PASSWORD:123456}
     hikari:
       maximum-pool-size: 10
       minimum-idle: 5
       connection-timeout: 30000
 
-  jpa:
-    hibernate:
-      ddl-auto: validate
-    properties:
-      hibernate:
-        format_sql: true
-        dialect: org.hibernate.dialect.PostgreSQLDialect
-
-  flyway:
-    enabled: true
-    locations: classpath:db/migration
-    baseline-on-migrate: true
-
   data:
     redis:
       host: ${REDIS_HOST:redis}
       port: ${REDIS_PORT:6379}
-      timeout: 300ms
 
+# Không có giá trị mặc định: container bắt buộc nhận JWT_SECRET (docker-compose truyền vào).
 jwt:
   secret: ${JWT_SECRET}
-  access-token-ttl-min: 15
-  refresh-token-ttl-days: 30
 
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
-  security:
-    blacklist-fail-open: true
+  # Cache Redis (docs/adr/0173): bật trong Docker, CACHE_ENABLED=false để đo / gỡ lỗi không cache.
+  cache:
+    enabled: ${CACHE_ENABLED:true}
 
 server:
   port: 8080
+  # Metric tomcat_threads_busy_threads cho bài đo (ADR-0172 / 0173): Tomcat chỉ đăng ký MBean khi bật cờ này.
+  tomcat:
+    mbeanregistry:
+      enabled: true
 
 management:
+  # Cổng riêng chỉ mở trong mạng docker (không publish ra host); Prometheus đọc /actuator/prometheus ở đây (docs/adr/0155).
+  server:
+    port: ${MANAGEMENT_PORT:9091}
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
       show-details: when_authorized

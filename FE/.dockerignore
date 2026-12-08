@@ -1,0 +1,13 @@
+# Build context của FE/Dockerfile. Bắt buộc loại node_modules: `COPY . .` sẽ đè bản node_modules Windows lên bản Linux
+# vừa `npm ci` (esbuild/rollup/lightningcss sai nền tảng, build chết). Giữ `.env` (Vite đọc VITE_* lúc build).
+node_modules
+dist
+test-results
+playwright-report
+e2e
+design-demos
+.agents
+.claude
+*.tsbuildinfo
+.env.*.local
+.env.test

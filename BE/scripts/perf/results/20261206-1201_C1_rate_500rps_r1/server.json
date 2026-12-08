@@ -1,0 +1,82 @@
+{
+ "window": {
+  "start": 1796535255.604,
+  "end": 1796536050.604,
+  "seconds": 795,
+  "from_k6_samples": true
+ },
+ "be_rps": 124.47,
+ "be_p95_ms": 4602.5,
+ "be_p99_ms": 10644.7,
+ "requests_by_status": {
+  "200": 87264,
+  "204": 0,
+  "201": 11147,
+  "409": 539
+ },
+ "top10_p95": [
+  {
+   "endpoint": "POST /api/auth/login",
+   "p95_ms": 16318.6
+  },
+  {
+   "endpoint": "POST /api/cashier-shifts",
+   "p95_ms": 6752.6
+  },
+  {
+   "endpoint": "GET /api/branches/{branchId}/available-slots",
+   "p95_ms": 4599.2
+  },
+  {
+   "endpoint": "GET /api/visits",
+   "p95_ms": 4562.5
+  },
+  {
+   "endpoint": "GET /api/orders",
+   "p95_ms": 4147.0
+  },
+  {
+   "endpoint": "GET /api/products",
+   "p95_ms": 4133.9
+  },
+  {
+   "endpoint": "GET /api/pets/{petId}/health-record",
+   "p95_ms": 4085.4
+  },
+  {
+   "endpoint": "GET /api/appointments",
+   "p95_ms": 4083.7
+  },
+  {
+   "endpoint": "GET /api/inventory",
+   "p95_ms": 4082.9
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/assign",
+   "p95_ms": 4035.9
+  }
+ ],
+ "hikari": {
+  "max": 10.0,
+  "active_max": 10.0,
+  "active_avg": 9.47,
+  "pending_max": 192.0,
+  "pending_avg": 168.11,
+  "acquire_avg_ms": 767.9,
+  "timeouts": 0.0
+ },
+ "be_cpu": {
+  "avg": 0.9928,
+  "max": 1.0
+ },
+ "heap_max_mb": 321.3,
+ "gc_pause_seconds": 25.949,
+ "jobs": {
+  "petcare-api:ok": 412
+ },
+ "host": {
+  "host_cpu_avg": 49.8,
+  "host_cpu_max": 94,
+  "host_cpu_samples": 163
+ }
+}

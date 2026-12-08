@@ -1,875 +1,592 @@
-# Pet Care Appointment API v1 — OpenAPI 3.1 (derived strictly from docs/)
-#
-# Source of truth: docs/01-business-operations.md (01#6),
-# docs/02-business-rules.md (RULE-06-01..14), docs/03-state-machines.md
-# (FSM-4.1 BookingHold, FSM-4.2 Appointment), docs/04-glossary.md (06),
-# docs/05-domain-model.md (4.6),
-# docs/06-erd.md (booking_holds/appointments/appointment_stage_histories).
-# ExpireHold, resource/staff release, and reminders are system-internal (no endpoints).
-# Store-wide schedule coordination belongs to Module 08. Walk-in bridging belongs
-# to Module 07 (channel WALK_IN is rejected here).
-#
-# Traceability legend: CONFIRMED = in docs / ASSUMPTION (A#) = least invention /
-# TBD (Q#) = needs PO (see ../appointment-v1.md section E). No `servers` (TBD Q1).
-# Error envelope follows docs/convention/backend/04-exception-handling. No 422.
+# Pet Care Appointment API v1 — OpenAPI 3.1, sinh từ khai báo; không sửa tay, sửa khai báo rồi sinh lại.
+# Module LH · owner BE-1
+# Nguồn: 01 UC39, UC40; 02 BR-LH-01…12, BR-TK-19, BR-KH-05, BR-TB-01, 06; 03 #3 Lịch hẹn; 04 §5; 05 §5 (appointments, booking_restrictions)
+# Truy vết: CONFIRMED = có trong docs · ASSUMPTION (A#) · TBD (Q#) — xem file .md cùng tên.
 
-openapi: 3.1.0
+openapi: "3.1.0"
 info:
-  title: Pet Care Appointment API v1
-  version: 1.0.0
-  description: >-
-    Strictly derived from docs/ (01#6 operations, RULE-06-01..14, FSM-4.1 15-minute
-    holds, FSM-4.2 appointment lifecycle). Every booking passes the triple
-    collision guard (staff, store resource, pet schedule). Rescheduling is
-    atomic with full rollback. Completed and cancelled appointments are
-    immutable, and check-in can never jump straight to completed.
+  title: "Pet Care Appointment API v1"
+  version: "1.0.0"
+  description: "Module LH · owner BE-1. Nguồn: 01 UC39, UC40; 02 BR-LH-01…12, BR-TK-19, BR-KH-05, BR-TB-01, 06; 03 #3 Lịch hẹn; 04 §5; 05 §5 (appointments, booking_restrictions). Chi tiết và truy vết: ../appointment-v1.md"
+servers:
+  - url: "/api"
+    description: "Mọi path bên dưới nằm sau tiền tố /api"
 tags:
-  - name: Holds
-    description: 15-minute slot holds (HoldSlot, ReleaseHold).
-  - name: Booking
-    description: Appointment creation, views, and availability reads.
-  - name: Lifecycle
-    description: Controlled appointment state transitions (FSM-4.2).
+  - name: Slots
+    description: "Khung giờ trống (UC39)"
+  - name: Appointments
+    description: "Đặt, xem, đổi, hủy lịch hẹn (UC39, UC40)"
+  - name: "Booking restrictions"
+    description: "Hạn chế đặt online (BR-LH-09)"
 paths:
-  /holds:
-    post:
-      tags: [Holds]
-      summary: Hold a slot for 15 minutes (HoldSlot)
-      description: CONFIRMED (RULE-06-01, TTL 900s). Colliding holds are rejected with the triple-guard codes.
-      operationId: holdSlot
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/HoldSlotRequest'
-      responses:
-        '201':
-          description: Slot held.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HoldResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Pet outside caller rights.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '409':
-          description: Slot unavailable (CONFIRMED codes RESOURCE_CAPACITY_EXCEEDED or PET_SCHEDULE_COLLISION).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /holds/{id}/release:
-    post:
-      tags: [Holds]
-      summary: Release a hold (ReleaseHold)
-      description: CONFIRMED (RULE-06-01). Idempotent. Expiry is a background job (no endpoint).
-      operationId: releaseHold
+  "/branches/{branchId}/available-slots":
+    get:
+      tags: [Slots]
+      summary: "Xem khung giờ trống"
+      description: "UC39 · BR-LH-01, 02, 03, 04, BR-LT-18. Actor: A02, A06. Quyền: Khách; lễ tân chi nhánh. Chuyển trạng thái: —. Ngày nghỉ hoặc ngày không có giờ mở cửa trả mảng rỗng (A1). Khách chỉ thấy khung bắt đầu từ now + 24 giờ [CFG] và ngày hẹn ≤ hôm nay + 30 ngày [CFG]; lễ tân thấy mọi khung chưa bắt đầu (BR-LH-04). Khung AVAILABLE chưa giữ chỗ: đặt lịch kiểm lại (docs/adr/0046)."
+      operationId: listAvailableSlots
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/HoldId'
+        - $ref: "#/components/parameters/BranchId"
+        - name: serviceId
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
       responses:
-        '200':
-          description: Hold released (or already released).
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/HoldResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Hold is no longer HOLDING.
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Slot"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-LH-01` dịch vụ không đặt được tại chi nhánh (ngừng kinh doanh, nhóm Lưu trú, đang tắt) hoặc chi nhánh chưa nhận đặt lịch (lễ tân của chi nhánh DRAFT) · `BR-LT-18` dịch vụ nội trú (chỉ dùng qua nhập viện)"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-  /appointments:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Lễ tân xem chi nhánh khác"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Chi nhánh không tồn tại (khách: cả chi nhánh chưa hoạt động) hoặc dịch vụ không tồn tại"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/appointments":
     post:
-      tags: [Booking]
-      summary: Book appointment (BookAppointment)
-      description: CONFIRMED (RULE-06-01/02/10/11). All four preconditions are checked; WALK_IN channel is rejected (ASSUMPTION A1); holdId consumption is PROPOSED (ASSUMPTION A2, TBD Q11).
+      tags: [Appointments]
+      summary: "Đặt lịch hẹn"
+      description: "UC39 · BR-LH-01…05, 09, BR-KH-05, BR-TK-19, BR-LT-18. Actor: A02, A06. Quyền: Khách: thú của mình · lễ tân: chi nhánh mình. Chuyển trạng thái: — → BOOKED (Lịch hẹn#1); nhóm MEDICAL → Care Task#6. Khách → channel ONLINE, lễ tân → COUNTER (A2). Nhóm MEDICAL: hủy nhắc tái khám đang chờ của thú và Care Task tái khám tương ứng (BR-TB-06, docs/adr/0084)."
       operationId: bookAppointment
       security:
         - bearerAuth: []
       requestBody:
         required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              $ref: '#/components/schemas/BookAppointmentRequest'
+              $ref: "#/components/schemas/BookAppointmentRequest"
       responses:
-        '201':
-          description: Appointment booked.
+        "201":
+          description: "Đã tạo"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/AppointmentResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Pet outside caller rights (owner or ACTIVE delegated caregiver required).
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Appointment"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-LH-01` dịch vụ không đặt được / đang tắt tại chi nhánh, chi nhánh chưa ACTIVE · `BR-LT-18` dịch vụ nội trú (chỉ dùng qua nhập viện) · `BR-LH-02` khung không hợp lệ · `BR-LH-03` khung đã đủ quota · `BR-LH-04` ngoài khoảng 24 giờ – 30 ngày [CFG] (khách) hoặc khung đã bắt đầu (lễ tân) · `BR-LH-05` thú đã có 2 lịch BOOKED, trùng nhóm trong ngày hoặc trùng khung · `BR-LH-09` khách đang bị hạn chế đặt online (message kèm thời điểm hết hạn chế, giờ Việt Nam) · `BR-KH-05` thú đã mất · `BR-TK-19` hồ sơ còn chờ quyết định liên kết"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: A booking guard failed (CONFIRMED codes RESOURCE_CAPACITY_EXCEEDED or PET_SCHEDULE_COLLISION).
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Lễ tân đặt lịch cho chi nhánh khác"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Thú cưng (kể cả thú của khách khác), dịch vụ hoặc chi nhánh không tồn tại (khách: cả chi nhánh chưa hoạt động)"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
     get:
-      tags: [Booking]
-      summary: List appointments (ViewAppointment)
-      description: CONFIRMED scoping (RULE-06-14). Filters PROPOSED.
+      tags: [Appointments]
+      summary: "Danh sách lịch hẹn"
+      description: "UC40, UC44 · BR-LH-11, BR-TN-02. Actor: A02, A05, A06. Quyền: Khách: lịch của mình · nhân viên: chi nhánh mình. Chuyển trạng thái: —. Khách: chỉ lịch có `customerId` là hồ sơ của mình (chủ lúc đặt); nhân viên: chi nhánh của mình, `branchId` khác → 403. Mọi bộ lọc là AND; `from > to` → trang rỗng; `checkInReady` rỗng / vắng / false = không lọc. `checkInReady=true`: lịch BOOKED, ngày hẹn hôm nay, giờ hẹn − `visit.check_in_early_minutes` ≤ now ≤ giờ hẹn + `appointment.no_show_after_minutes` [CFG] (BR-TN-02, 03, BR-LH-08). Tăng dần theo `slotDate`, `slotStart`, `appointmentId`. `page` < 0 → 0, `size` kẹp 1–100. `canReschedule` / `canCancel` theo người xem; BRANCH_MANAGER luôn false (docs/adr/0048)."
       operationId: listAppointments
       security:
         - bearerAuth: []
       parameters:
-        - name: page
+        - name: branchId
           in: query
           required: false
           schema:
             type: integer
-            minimum: 1
-            default: 1
-        - name: pageSize
+            format: int64
+        - name: date
           in: query
           required: false
           schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 20
+            type: string
+            format: date
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
         - name: status
           in: query
           required: false
           schema:
-            $ref: '#/components/schemas/AppointmentStatus'
+            type: string
+            enum: [BOOKED, CHECKED_IN, COMPLETED, CANCELLED, NO_SHOW]
         - name: petId
           in: query
           required: false
           schema:
-            type: string
-            format: uuid
-        - name: from
+            type: integer
+            format: int64
+        - name: customerId
           in: query
           required: false
           schema:
-            type: string
-            format: date-time
-        - name: to
+            type: integer
+            format: int64
+        - name: checkInReady
           in: query
           required: false
           schema:
-            type: string
-            format: date-time
+            type: boolean
+          description: "Chỉ lịch BOOKED hôm nay trong cửa sổ check-in (A3)"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
       responses:
-        '200':
-          description: Page of appointments.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/AppointmentPage'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /appointments/{id}:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: "#/components/schemas/PageMeta"
+                      - type: object
+                        required: [content]
+                        properties:
+                          content:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/Appointment"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "Tham số sai kiểu (`MALFORMED_REQUEST`); BR-TK-17"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Sai vai trò hoặc nhân viên lọc chi nhánh khác"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/appointments/{appointmentId}":
     get:
-      tags: [Booking]
-      summary: Get appointment detail (ViewAppointment)
-      description: CONFIRMED (RULE-06-14).
+      tags: [Appointments]
+      summary: "Chi tiết lịch hẹn"
+      description: "UC40 · —. Actor: A02, A05, A06, A07, A08. Quyền: Khách: lịch của mình · nhân viên chi nhánh. Chuyển trạng thái: —. `canReschedule` / `canCancel` theo người xem; BRANCH_MANAGER, VET, CARETAKER luôn false (docs/adr/0048)."
       operationId: getAppointment
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/AppointmentId'
+        - $ref: "#/components/parameters/AppointmentId"
       responses:
-        '200':
-          description: Appointment detail.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/AppointmentResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside viewer scope (CONFIRMED, RULE-06-14).
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Appointment"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "Tham số sai kiểu (`MALFORMED_REQUEST`); BR-TK-17"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-    patch:
-      tags: [Lifecycle]
-      summary: Update appointment details (UpdateAppointment)
-      description: CONFIRMED (RULE-06-03). Pre-check-in service and notes only; time changes go through reschedule.
-      operationId: updateAppointment
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/AppointmentId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateAppointmentRequest'
-      responses:
-        '200':
-          description: Appointment updated.
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Nhân viên xem lịch của chi nhánh khác"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/AppointmentResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Receptionists only.
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Lịch hẹn không tồn tại hoặc không phải của khách đang đăng nhập"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: No longer updatable (already checked in or terminal).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /appointments/{id}/confirm:
+                $ref: "#/components/schemas/Error"
+  "/appointments/{appointmentId}/reschedule":
     post:
-      tags: [Lifecycle]
-      summary: Confirm appointment (ConfirmAppointment)
-      description: CONFIRMED (RULE-06-01/03/10). From BOOKED with resources and staff secured. Idempotent.
-      operationId: confirmAppointment
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/AppointmentId'
-      responses:
-        '200':
-          description: Appointment confirmed (or already confirmed).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AppointmentResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Receptionists only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Wrong state or availability lost.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /appointments/{id}/reschedule:
-    post:
-      tags: [Lifecycle]
-      summary: Reschedule atomically (RescheduleAppointment)
-      description: CONFIRMED atomic swap (RULE-06-03/04/10/11). The new slot is locked first; the old slot survives any failure. Lands back on BOOKED.
+      tags: [Appointments]
+      summary: "Đổi khung giờ"
+      description: "UC40 · BR-LH-02, 03, 04, 05, 06. Actor: A02, A06. Quyền: Khách: lịch của mình · lễ tân chi nhánh. Chuyển trạng thái: BOOKED → BOOKED (Lịch hẹn#2). Cùng chi nhánh, cùng thú, cùng dịch vụ; muốn đổi khác thì hủy rồi đặt lại. Giữ mã lịch hẹn. Khung mới trùng khung hiện tại → 200, không ghi, không tăng số lần đổi. BR-LH-05 trên mọi chi nhánh, không tính chính lịch này. Không kiểm lại BR-LH-01, BR-LH-09, BR-KH-05; đổi khung xóa mốc đã nhắc (BR-LH-12) (docs/adr/0049)."
       operationId: rescheduleAppointment
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/AppointmentId'
+        - $ref: "#/components/parameters/AppointmentId"
       requestBody:
         required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              $ref: '#/components/schemas/RescheduleRequest'
+              $ref: "#/components/schemas/RescheduleRequest"
       responses:
-        '200':
-          description: Appointment rescheduled to BOOKED.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/AppointmentResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Booking owner or receptionist only.
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Appointment"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-LH-06` hết lượt đổi (3 [CFG]), khách đổi khi còn < 12 giờ [CFG] hoặc lễ tân đổi khi đã tới giờ hẹn · `BR-LH-04`, `BR-LH-02`, `BR-LH-05`, `BR-LH-03` với khung mới; tham số / body sai kiểu (`MALFORMED_REQUEST`, `VALIDATION_FAILED`); BR-TK-17"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Wrong state or new slot unavailable (old booking kept).
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Sai vai trò hoặc lễ tân đổi lịch của chi nhánh khác"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-  /appointments/{id}/cancel:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Lịch hẹn không tồn tại hoặc không phải của khách đang đăng nhập"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "Lịch không còn BOOKED (kiểm ngay sau khi khóa, trước mọi rule)"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/appointments/{appointmentId}/cancel":
     post:
-      tags: [Lifecycle]
-      summary: Cancel appointment (CancelAppointment)
-      description: CONFIRMED (RULE-06-05). From BOOKED, CONFIRMED, or CHECKED_IN with a mandatory reason. Releases resources; deposit handling TBD Q8.
+      tags: [Appointments]
+      summary: "Hủy lịch hẹn"
+      description: "UC40 · BR-LH-07, 09. Actor: A02, A06. Quyền: Khách: lịch của mình · lễ tân chi nhánh. Chuyển trạng thái: BOOKED → CANCELLED (Lịch hẹn#4). Body không bắt buộc. Còn < 12 giờ [CFG] trước giờ hẹn → lateCancel = true và đánh giá hạn chế đặt online (BR-LH-09: đếm NO_SHOW + hủy muộn của lịch hẹn và đặt chỗ sau mốc max(now − 90 ngày, lần hạn chế gần nhất); đủ 3 [CFG] → hạn chế 30 ngày [CFG]). cancelSource = CUSTOMER (khách) / STAFF (lễ tân) (docs/adr/0049)."
       operationId: cancelAppointment
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/AppointmentId'
+        - $ref: "#/components/parameters/AppointmentId"
       requestBody:
         required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              $ref: '#/components/schemas/CancelRequest'
+              $ref: "#/components/schemas/CancelAppointmentRequest"
       responses:
-        '200':
-          description: Appointment cancelled (or already cancelled).
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/AppointmentResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Booking owner or receptionist only.
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Appointment"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-LH-07` đã tới giờ hẹn; tham số / body sai kiểu (`MALFORMED_REQUEST`, `VALIDATION_FAILED`); BR-TK-17"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: No longer cancellable (in service or terminal).
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Sai vai trò hoặc lễ tân hủy lịch của chi nhánh khác"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-  /appointments/{id}/check-in:
-    post:
-      tags: [Lifecycle]
-      summary: Check in (CheckInAppointment)
-      description: CONFIRMED (RULE-06-06). From BOOKED or CONFIRMED. Receptionists only. Idempotent.
-      operationId: checkInAppointment
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/AppointmentId'
-      responses:
-        '200':
-          description: Appointment checked in.
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Lịch hẹn không tồn tại hoặc không phải của khách đang đăng nhập"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/AppointmentResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Receptionists only.
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "Lịch không còn BOOKED, kể cả CHECKED_IN (kiểm ngay sau khi khóa, trước mọi rule)"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Wrong state for check-in.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /appointments/{id}/start-service:
-    post:
-      tags: [Lifecycle]
-      summary: Start service (StartAppointmentService)
-      description: CONFIRMED (RULE-06-06). From CHECKED_IN by the assigned specialist. Idempotent.
-      operationId: startAppointmentService
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/AppointmentId'
-      responses:
-        '200':
-          description: Service in progress.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AppointmentResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Assigned specialist only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Wrong state for starting service.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /appointments/{id}/check-out:
-    post:
-      tags: [Lifecycle]
-      summary: Check out (CheckOutAppointment)
-      description: CONFIRMED (RULE-06-06/07). From IN_PROGRESS only, never straight from CHECKED_IN. Hands off to CreateInvoice (Module 15).
-      operationId: checkOutAppointment
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/AppointmentId'
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CheckOutRequest'
-      responses:
-        '200':
-          description: Appointment completed.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AppointmentResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Receptionists only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Not in progress.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /appointments/{id}/no-show:
-    post:
-      tags: [Lifecycle]
-      summary: Mark no-show (MarkNoShow)
-      description: CONFIRMED (RULE-06-09). Past the grace period from BOOKED or CONFIRMED. Releases resources; deposit deduction TBD Q8.
-      operationId: markNoShow
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/AppointmentId'
-      responses:
-        '200':
-          description: Appointment marked no-show.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AppointmentResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Receptionists only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Wrong state for no-show.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /appointments/{id}/abort:
-    post:
-      tags: [Lifecycle]
-      summary: Emergency abort (AbortAppointment)
-      description: CONFIRMED (RULE-06-08). From IN_PROGRESS with a mandatory reason. Raises a clinical or grooming incident and refunds the unperformed part.
-      operationId: abortAppointment
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/AppointmentId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AbortRequest'
-      responses:
-        '200':
-          description: Appointment aborted.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AppointmentResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Assigned specialist only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Not in progress.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /appointments/{id}/assign-staff:
-    post:
-      tags: [Lifecycle]
-      summary: Assign staff (AssignStaff)
-      description: CONFIRMED (RULE-06-12). StoreManager only; staff must belong to the store with matching specialty and a free schedule.
-      operationId: assignStaff
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/AppointmentId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AssignStaffRequest'
-      responses:
-        '200':
-          description: Staff assigned.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AppointmentResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: StoreManager of the store only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Staff unavailable or mismatched (PROPOSED codes STAFF_ON_LEAVE, STAFF_SHIFT_CONFLICT).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /stores/{id}/availability:
+                $ref: "#/components/schemas/Error"
+  "/me/booking-restriction":
     get:
-      tags: [Booking]
-      summary: Check availability (CheckAvailability, read)
-      description: System availability check exposed as a read for slot pickers (PROPOSED shape, TBD Q10). Never holds anything.
-      operationId: checkAvailability
+      tags: ["Booking restrictions"]
+      summary: "Tình trạng hạn chế đặt online của tôi"
+      description: "UC39, UC58 · BR-LH-09. Actor: A02. Quyền: Khách đang đăng nhập. Chuyển trạng thái: —. FE hiển thị lý do và ngày hết hạn chế. Không bị hạn chế (chưa từng, đã hết hạn, đã gỡ) → restricted = false, restriction = null. Không chặn khi hồ sơ còn chờ quyết định liên kết (docs/adr/0055)."
+      operationId: getMyBookingRestriction
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/RestrictionStatus"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: BR-TK-17
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/customers/{customerId}/booking-restriction":
+    get:
+      tags: ["Booking restrictions"]
+      summary: "Tình trạng hạn chế đặt online của khách"
+      description: "UC39 · BR-LH-09. Actor: A05, A06. Quyền: Nhân viên. Chuyển trạng thái: —. Toàn chuỗi: hạn chế gắn với khách, nhân viên chi nhánh nào cũng xem được. Không bị hạn chế → restricted = false, restriction = null (docs/adr/0055)."
+      operationId: getCustomerBookingRestriction
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/StoreId'
-        - name: serviceId
-          in: query
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - name: from
-          in: query
-          required: true
-          schema:
-            type: string
-            format: date-time
-        - name: to
-          in: query
-          required: true
-          schema:
-            type: string
-            format: date-time
+        - $ref: "#/components/parameters/CustomerId"
       responses:
-        '200':
-          description: Availability slots (shape PROPOSED).
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/AvailabilityResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/RestrictionStatus"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "Tham số sai kiểu (`MALFORMED_REQUEST`); BR-TK-17"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Sai vai trò"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Khách hàng không tồn tại"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/customers/{customerId}/booking-restriction/lift":
+    post:
+      tags: ["Booking restrictions"]
+      summary: "Gỡ hạn chế sớm"
+      description: "UC39 · BR-LH-09, BR-QT-15. Actor: A05, A06. Quyền: Lễ tân, BRANCH_MANAGER. Chuyển trạng thái: —. Toàn chuỗi. Ghi audit BOOKING_RESTRICTION_LIFTED; không gửi thông báo cho khách. Thành công → restricted = false, restriction = null. Lần đánh giá vi phạm sau vẫn đếm từ starts_at của lần hạn chế vừa gỡ, nên vi phạm cũ không bị tính lại (docs/adr/0049, 0055)."
+      operationId: liftBookingRestriction
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CustomerId"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/LiftRestrictionRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/RestrictionStatus"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "Thiếu lý do / lý do quá 300 ký tự (`VALIDATION_FAILED`); body sai (`MALFORMED_REQUEST`); BR-TK-17"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Sai vai trò"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Khách hàng không tồn tại"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "Khách không đang bị hạn chế (chưa từng, đã hết hạn hoặc đã gỡ)"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: JWT
-      description: JWT/Session Token (RULE-01-01 CONFIRMED existence; Bearer transport ASSUMPTION A2 in auth-v1).
+      description: "Access token trả về từ POST /auth/login, gắn với một phiên (sessions). Phiên bị hủy thì token hết hiệu lực ngay (BR-TK-11, 13, 14)."
   parameters:
-    HoldId:
-      name: id
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+      description: "Số trang, bắt đầu từ 0"
+    Size:
+      name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    BranchId:
+      name: branchId
       in: path
       required: true
       schema:
-        type: string
-        format: uuid
+        type: integer
+        format: int64
     AppointmentId:
-      name: id
+      name: appointmentId
       in: path
       required: true
       schema:
-        type: string
-        format: uuid
-    StoreId:
-      name: id
+        type: integer
+        format: int64
+    CustomerId:
+      name: customerId
       in: path
       required: true
       schema:
-        type: string
-        format: uuid
+        type: integer
+        format: int64
   schemas:
-    AppointmentStatus:
-      type: string
-      enum: [BOOKED, CONFIRMED, CHECKED_IN, IN_PROGRESS, COMPLETED, CANCELLED, NO_SHOW, ABORTED]
-      description: CONFIRMED (FSM-4.2, 04 glossary).
-    BookingChannel:
-      type: string
-      enum: [ONLINE, PHONE]
-      description: WALK_IN is rejected on this endpoint (ASSUMPTION A1); the M07 bridge creates it internally.
-    HoldSlotRequest:
-      type: object
-      required: [storeId, petId, serviceId, startTime, endTime]
-      properties:
-        storeId:
-          type: string
-          format: uuid
-        petId:
-          type: string
-          format: uuid
-        serviceId:
-          type: string
-          format: uuid
-        staffId:
-          type: string
-          format: uuid
-        resourceId:
-          type: string
-          format: uuid
-        startTime:
-          type: string
-          format: date-time
-        endTime:
-          type: string
-          format: date-time
-    HoldResponse:
-      type: object
-      required: [holdId, status, expiresAt]
-      properties:
-        holdId:
-          type: string
-          format: uuid
-        status:
-          type: string
-          enum: [HOLDING, CONFIRMED, RELEASED, EXPIRED]
-          description: CONFIRMED (FSM-4.1).
-        expiresAt:
-          type: string
-          format: date-time
-          description: Hold TTL 15 minutes CONFIRMED (RULE-06-01).
-    BookAppointmentRequest:
-      type: object
-      required: [storeId, petId, serviceId, startTime, endTime]
-      properties:
-        storeId:
-          type: string
-          format: uuid
-        petId:
-          type: string
-          format: uuid
-        serviceId:
-          type: string
-          format: uuid
-        staffId:
-          type: string
-          format: uuid
-        startTime:
-          type: string
-          format: date-time
-        endTime:
-          type: string
-          format: date-time
-        channel:
-          $ref: '#/components/schemas/BookingChannel'
-          default: ONLINE
-        holdId:
-          type: string
-          format: uuid
-          description: Consumes a prior hold (PROPOSED mechanism, ASSUMPTION A2, TBD Q11).
-        notes:
-          type: string
-    AppointmentResponse:
-      type: object
-      required: [appointmentId, appointmentNumber, storeId, petId, serviceId, startTime, endTime, channel, status]
-      properties:
-        appointmentId:
-          type: string
-          format: uuid
-        appointmentNumber:
-          type: string
-        storeId:
-          type: string
-          format: uuid
-        petId:
-          type: string
-          format: uuid
-        serviceId:
-          type: string
-          format: uuid
-        staffId:
-          type: string
-          format: uuid
-          nullable: true
-        startTime:
-          type: string
-          format: date-time
-        endTime:
-          type: string
-          format: date-time
-        channel:
-          type: string
-        status:
-          $ref: '#/components/schemas/AppointmentStatus'
-    AppointmentPage:
-      type: object
-      required: [items, page, pageSize, total]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/AppointmentResponse'
-        page:
-          type: integer
-        pageSize:
-          type: integer
-        total:
-          type: integer
-    UpdateAppointmentRequest:
-      type: object
-      properties:
-        serviceId:
-          type: string
-          format: uuid
-        notes:
-          type: string
-      description: Pre-check-in details only; time changes require reschedule.
-    RescheduleRequest:
-      type: object
-      required: [newStartTime, newEndTime]
-      properties:
-        newStartTime:
-          type: string
-          format: date-time
-        newEndTime:
-          type: string
-          format: date-time
-    CancelRequest:
-      type: object
-      required: [cancellationReason]
-      properties:
-        cancellationReason:
-          type: string
-          description: Mandatory (CONFIRMED RULE-06-05).
-    CheckOutRequest:
-      type: object
-      properties:
-        actualEndTime:
-          type: string
-          format: date-time
-          description: PROPOSED; recorder TBD Q5.
-    AbortRequest:
-      type: object
-      required: [abortReason]
-      properties:
-        abortReason:
-          type: string
-          description: Mandatory (CONFIRMED RULE-06-08).
-    AssignStaffRequest:
-      type: object
-      required: [staffId]
-      properties:
-        staffId:
-          type: string
-          format: uuid
-    AvailabilityResponse:
-      type: object
-      required: [slots]
-      properties:
-        slots:
-          type: array
-          items:
-            type: object
-            required: [startTime, endTime, available]
-            properties:
-              startTime:
-                type: string
-                format: date-time
-              endTime:
-                type: string
-                format: date-time
-              available:
-                type: boolean
-              staffId:
-                type: string
-                format: uuid
-              resourceId:
-                type: string
-                format: uuid
     Error:
       type: object
-      required: [success, errorCode, message, statusCode, timestamp]
+      description: "Envelope lỗi duy nhất, do GlobalExceptionHandler (platform/exception) sinh. Vi phạm business rule: errorCode = BUSINESS_RULE_VIOLATION, message kết thúc bằng mã rule, ví dụ \"… (BR-LH-05)\"."
+      required: [success, errorCode, message, statusCode, timestamp, traceId]
       properties:
         success:
           type: boolean
-          example: false
+          enum: [false]
         errorCode:
           type: string
-          description: RESOURCE_CAPACITY_EXCEEDED and PET_SCHEDULE_COLLISION are CONFIRMED (RULE-06-10/11); ACCESS_DENIED_SCOPE_MISMATCH is CONFIRMED (RULE-02-01); VALIDATION_FAILED, BUSINESS_RULE_VIOLATION, INVALID_STATE_TRANSITION, RESOURCE_NOT_FOUND, CONCURRENCY_CONFLICT follow docs/convention/backend/04-exception-handling; STAFF_ON_LEAVE and STAFF_SHIFT_CONFLICT are PROPOSED.
+          enum: [BUSINESS_RULE_VIOLATION, INVALID_STATE_TRANSITION, RESOURCE_NOT_FOUND, ACCESS_DENIED_SCOPE_MISMATCH, CONCURRENCY_CONFLICT, VALIDATION_FAILED, MALFORMED_REQUEST, METHOD_NOT_ALLOWED, UNSUPPORTED_MEDIA_TYPE, UNAUTHENTICATED, ACCESS_DENIED, TOO_MANY_REQUESTS, SERVICE_UNAVAILABLE, INTERNAL_ERROR]
+          description: platform/exception/ErrorCode
         message:
           type: string
+          description: "Thông điệp tiếng Việt hiển thị được; với BUSINESS_RULE_VIOLATION kết thúc bằng \" (BR-…)\""
         statusCode:
           type: integer
         timestamp:
@@ -877,25 +594,203 @@ components:
           format: date-time
         traceId:
           type: string
-        details:
-          type: object
-          additionalProperties: true
+    PageMeta:
+      type: object
+      required: [page, size, totalElements, totalPages]
+      properties:
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    AppointmentStatus:
+      type: string
+      enum: [BOOKED, CHECKED_IN, COMPLETED, CANCELLED, NO_SHOW]
+      description: "03 #3"
+    Slot:
+      type: object
+      required: [slotStart, slotEnd, quota, booked, status]
+      properties:
+        slotStart:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+          example: "08:30"
+        slotEnd:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+          example: "08:30"
+          description: "slotStart + 30 phút"
+        quota:
+          type: integer
+          format: int32
+        booked:
+          type: integer
+          format: int32
+          description: "Lịch BOOKED, CHECKED_IN, COMPLETED của khung (BR-LH-03)"
+        status:
+          type: string
+          enum: [AVAILABLE, FULL]
+          description: "FULL hiển thị 'Hết chỗ'; quota 0 cũng là FULL"
+    BookAppointmentRequest:
+      type: object
+      required: [petId, branchId, serviceId, slotDate, slotStart]
+      properties:
+        petId:
+          type: integer
+          format: int64
+        branchId:
+          type: integer
+          format: int64
+        serviceId:
+          type: integer
+          format: int64
+          description: "Nhóm MEDICAL hoặc GROOMING (BR-LH-01)"
+        slotDate:
+          type: string
+          format: date
+        slotStart:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+          example: "08:30"
+        note:
+          type: [string, "null"]
+          maxLength: 500
+    Appointment:
+      type: object
+      required: [appointmentId, code, customerId, customerName, petId, petName, branchId, branchName, serviceId, serviceName, serviceGroup, slotDate, slotStart, status, channel, rescheduleCount, lateCancel, canReschedule, canCancel]
+      properties:
+        appointmentId:
+          type: integer
+          format: int64
+        code:
+          type: string
+          description: "Giữ nguyên khi đổi lịch (BR-LH-06)"
+        customerId:
+          type: integer
+          format: int64
+        customerName:
+          type: string
+        petId:
+          type: integer
+          format: int64
+        petName:
+          type: string
+        branchId:
+          type: integer
+          format: int64
+        branchName:
+          type: string
+        serviceId:
+          type: integer
+          format: int64
+        serviceName:
+          type: string
+        serviceGroup:
+          type: string
+          enum: [MEDICAL, GROOMING]
+        slotDate:
+          type: string
+          format: date
+        slotStart:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+          example: "08:30"
+        status:
+          $ref: "#/components/schemas/AppointmentStatus"
+        channel:
+          type: string
+          enum: [ONLINE, COUNTER]
+        rescheduleCount:
+          type: integer
+          format: int32
+          description: "Tối đa 3 [CFG]"
+        lateCancel:
+          type: boolean
+        cancelSource:
+          type: [string, "null"]
+          enum: [CUSTOMER, STAFF, CLINIC, null]
+        cancelReason:
+          type: [string, "null"]
+        cancelledAt:
+          type: [string, "null"]
+          format: date-time
+        note:
+          type: [string, "null"]
+        visitId:
+          type: [integer, "null"]
+          format: int64
+          description: "Visit tạo khi check-in"
+        canReschedule:
+          type: boolean
+          description: "Theo vai trò người xem: còn lượt, còn đủ 12 giờ với khách (BR-LH-06)"
+        canCancel:
+          type: boolean
+    RescheduleRequest:
+      type: object
+      required: [slotDate, slotStart]
+      properties:
+        slotDate:
+          type: string
+          format: date
+        slotStart:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+          example: "08:30"
+    CancelAppointmentRequest:
+      type: object
+      properties:
+        reason:
+          type: [string, "null"]
+          maxLength: 300
+    BookingRestriction:
+      type: object
+      required: [restrictionId, customerId, startsAt, endsAt, violationCount]
+      properties:
+        restrictionId:
+          type: integer
+          format: int64
+        customerId:
+          type: integer
+          format: int64
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        violationCount:
+          type: integer
+          format: int32
+          description: "Số NO_SHOW + hủy muộn đã đếm khi tạo hạn chế: sau mốc max(now − 90 ngày [CFG], lần hạn chế gần nhất) (docs/adr/0049)"
+    RestrictionStatus:
+      type: object
+      required: [restricted]
+      properties:
+        restricted:
+          type: boolean
+        restriction:
+          $ref: "#/components/schemas/BookingRestriction"
+    LiftRestrictionRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          maxLength: 300
   responses:
-    BadRequest:
-      description: Validation failed.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
     Unauthorized:
-      description: Missing or invalid authentication.
+      description: "UNAUTHENTICATED: chưa đăng nhập hoặc phiên đã hết hạn / bị hủy."
       content:
-        application/json:
+        "application/json":
           schema:
-            $ref: '#/components/schemas/Error'
-    NotFound:
-      description: Resource not found.
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: "ACCESS_DENIED: sai vai trò · ACCESS_DENIED_SCOPE_MISMATCH: ngoài phạm vi (chi nhánh, chủ sở hữu). Message chung, không lộ cấu trúc phân quyền."
       content:
-        application/json:
+        "application/json":
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"

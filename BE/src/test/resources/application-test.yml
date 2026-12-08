@@ -1,21 +1,14 @@
+# Profile test. DataSource do Testcontainers cấp (com.petcare.TestcontainersConfiguration,
+# @ServiceConnection, pgvector/pgvector:pg17): mỗi lần chạy là một DB sạch, Flyway áp migration thật,
+# Hibernate ddl-auto=validate kế thừa từ application.yml. Cần Docker đang chạy.
 spring:
   application:
     name: petcare-api-test
 
-  datasource:
-    url: jdbc:postgresql://localhost:5432/petcare_test
-    username: postgres
-    password: postgres
-
-  jpa:
-    hibernate:
-      ddl-auto: create-drop
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
-
+  # Thêm thư mục migration chỉ cho test: baseline session.access_ttl_minutes = 720 để IT dịch đồng hồ không làm
+  # token chết sau 10 phút (db/test-migration/V9000__*.sql, docs/adr/0091).
   flyway:
-    enabled: false
+    locations: classpath:db/migration,classpath:db/test-migration
 
   data:
     redis:
@@ -23,18 +16,104 @@ spring:
       port: 6379
       timeout: 300ms
 
+  # SMTP giả: test không bao giờ gửi mail thật. Cổng 3025 = GreenMail (ServerSetupTest.SMTP) mà
+  # NotificationOutboxIT dựng; test khác không gửi mail. Timeout ngắn cho case SMTP treo.
+  mail:
+    host: localhost
+    port: 3025
+    username: test@example.com
+    password: test-app-password
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 2000
+      mail.smtp.timeout: 3000
+      mail.smtp.writetimeout: 3000
+
 jwt:
   secret: test-secret-key-for-jwt-signing-minimum-32-characters-long
-  access-token-ttl-min: 15
-  refresh-token-ttl-days: 30
 
 app:
   cors:
     allowed-origins: http://localhost:5173,http://localhost:3000
-  security:
-    blacklist-fail-open: true
-  refresh-token-cleanup:
+  # Không cache trong test (docs/adr/0173): IT đọc thẳng DB; chỉ các IT cache bật lại với Redis riêng.
+  cache:
     enabled: false
+  # Tắt giới hạn tần suất theo IP (docs/adr/0100): IT đăng nhập hàng loạt từ cùng một IP loopback. Chỉ RateLimitIT bật lại.
+  rate-limit:
+    enabled: false
+  # Không job nào tự chạy trong test (docs/adr/0007); IT gọi job trực tiếp.
+  jobs:
+    session-cleanup:
+      cron: "-"
+    pending-account-cleanup:
+      cron: "-"
+    no-show:
+      cron: "-"
+    appointment-reminder:
+      cron: "-"
+    vaccine-reminder:
+      cron: "-"
+    follow-up-reminder:
+      cron: "-"
+    vaccine-overdue:
+      cron: "-"
+    cashier-shift-auto-close:
+      cron: "-"
+    pending-order-digest:
+      cron: "-"
+    boarding-no-show:
+      cron: "-"
+    boarding-overdue:
+      cron: "-"
+    stock-alert-digest:
+      cron: "-"
+    notification-outbox:
+      cron: "-"
+      priority-cron: "-"
+      in-app-cron: "-"
+      # Không gửi ngay sau commit: IT gọi job / runner và đọc GreenMail đồng bộ. Chỉ PriorityEmailKickIT bật lại.
+      kick-enabled: false
+    notification-outbox-cleanup:
+      cron: "-"
+    refresh-token-cleanup:
+      cron: "-"
+    otp-token-cleanup:
+      cron: "-"
+    notification-cleanup:
+      cron: "-"
+    feedback-cleanup:
+      cron: "-"
+    knowledge-index:
+      cron: "-"
+    chat-log-cleanup:
+      cron: "-"
+    reco-event-cleanup:
+      cron: "-"
+    online-order-payment-expiry:
+      cron: "-"
+    online-order-auto-confirm:
+      cron: "-"
+    payment-txn-expiry:
+      cron: "-"
+  # ST22 không tự chạy trong test: không lượt nạp sau commit, không quét khi khởi động (không khóa API, mọi tài liệu
+  # PUBLISHED của IT khác sẽ bị đặt FAILED). Chỉ KnowledgeIndexTriggerIT bật lại; các IT còn lại gọi KnowledgeIndexer.
+  # api-key rỗng ép test không bao giờ gọi mạng, kể cả khi máy dev đã export GEMINI_API_KEY (CI và IT không gọi mạng).
+  # Cổng thanh toán giả (task 127): không gọi mạng, khóa chỉ dùng trong test.
+  payment:
+    gateway: FAKE
+    merchant-code: TESTMERCHANT
+    secret: test-payment-secret-not-for-production
+    return-url: http://localhost:5173/checkout/result
+  ai:
+    api-key: ""
+    indexing:
+      enabled: false
+      batch-gap: 0ms
+      retry-backoff: 0ms
 
-server:
-  port: 8081
+# Mail health indicator tắt: test không có SMTP chạy thường trực (GreenMail chỉ bật trong NotificationOutboxIT).
+management:
+  health:
+    mail:
+      enabled: false

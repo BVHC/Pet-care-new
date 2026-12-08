@@ -1,97 +1,128 @@
-import { Package, Clock, CheckCircle, Truck, XCircle } from 'lucide-react';
-import { Link } from 'react-router-dom';
+// Đơn hàng online của tôi (UC64, shop-v1 #8): mới nhất trước, lọc theo trạng thái, phân trang từ BE. Hủy, xác nhận đã nhận, thanh toán lại làm ở chi tiết đơn (/order/:id).
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Calendar, ChevronLeft, ChevronRight, Package, ShoppingBag } from 'lucide-react'
+import { AccountSidebar } from '@/components/customer/AccountSidebar'
+import { OrderStatusBadge } from '@/components/customer/shop/OrderStatusBadge'
+import { EmptyPanel, ErrorPanel, LoadingBlock } from '@/components/customer/shop/panels'
+import { SELECT, formatDateTime, vnd } from '@/components/customer/shop/styles'
+import { CommonPageHero } from '@/shared/components/layout/CommonPageHero'
+import { useMyOnlineOrders } from '@/shared/hooks/useShop'
+import { ONLINE_ORDER_STATUSES, ONLINE_ORDER_STATUS_LABELS, type OnlineOrderStatus, type OnlineOrderSummary } from '@/shared/types/shop'
+import styles from './OrderHistoryPage.module.css'
 
-interface Order {
-  id: string;
-  date: string;
-  items: { name: string; qty: number }[];
-  total: number;
-  status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
-}
+const PAGE_SIZE = 10
 
-const MOCK_ORDERS: Order[] = [
-  { id: 'ORD001', date: '25/08/2026', items: [{ name: 'Royal Canin Adult', qty: 1 }, { name: 'Interactive Ball', qty: 2 }], total: 628000, status: 'delivered' },
-  { id: 'ORD002', date: '20/08/2026', items: [{ name: 'Whiskas Salmon', qty: 3 }], total: 360000, status: 'shipped' },
-  { id: 'ORD003', date: '15/08/2026', items: [{ name: 'Catnip Toy Mouse', qty: 5 }], total: 225000, status: 'delivered' },
-  { id: 'ORD004', date: '10/08/2026', items: [{ name: 'Orthopedic Bed', qty: 1 }], total: 890000, status: 'cancelled' },
-];
-
-const STATUS_CONFIG = {
-  pending: { label: 'Chờ xác nhận', icon: Clock, color: 'bg-yellow-100 text-yellow-700' },
-  processing: { label: 'Đang xử lý', icon: Package, color: 'bg-blue-100 text-blue-700' },
-  shipped: { label: 'Đang giao', icon: Truck, color: 'bg-purple-100 text-purple-700' },
-  delivered: { label: 'Đã giao', icon: CheckCircle, color: 'bg-green-100 text-green-700' },
-  cancelled: { label: 'Đã hủy', icon: XCircle, color: 'bg-red-100 text-red-700' },
-};
-
-function formatVnd(price: number): string {
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(price);
+function OrderCard({ order }: { order: OnlineOrderSummary }) {
+  const pay = order.status === 'PENDING_PAYMENT'
+  return (
+    <article className={styles.card} aria-label={`Đơn ${order.code}`}>
+      <div className={styles.head}>
+        <div className="flex flex-wrap items-center gap-4">
+          <span className={styles.code}>{order.code}</span>
+          <span className={`${styles.meta} inline-flex items-center gap-1.5`}>
+            <Calendar size={12} aria-hidden />
+            {formatDateTime(order.createdAt)}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          {order.paymentMethod === 'COD' && (
+            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11.5px] font-bold text-amber-900">COD</span>
+          )}
+          {order.paymentMethod === 'VIETQR' && (
+            <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[11.5px] font-bold text-sky-900">VietQR</span>
+          )}
+          <OrderStatusBadge status={order.status} />
+        </div>
+      </div>
+      <p className={styles.body}>
+        {order.itemCount} sản phẩm · xử lý tại {order.branchName}
+      </p>
+      <div className={styles.foot}>
+        <div className={styles.total}>
+          Tổng cộng: <span className={styles.totalAmount}>{vnd(order.total)}</span>
+        </div>
+        <div className={styles.actions}>
+          <Link to={`/order/${order.onlineOrderId}`} className={`${styles.btn} ${pay ? styles.btnPrimary : styles.btnSecondary}`}>
+            {pay ? 'Thanh toán' : 'Chi tiết'}
+          </Link>
+        </div>
+      </div>
+    </article>
+  )
 }
 
 export function OrderHistoryPage() {
-  return (
-    <div className="mx-auto max-w-[1000px] px-4 py-8 sm:px-6">
-      <div className="flex items-center justify-between mb-8">
-        <h1 className="font-[var(--font-friendly)] text-3xl font-bold text-gray-900">
-          Lịch sử đơn hàng
-        </h1>
-        <Link to="/shop" className="text-sm font-semibold text-[#843122] hover:underline">
-          Tiếp tục mua sắm
-        </Link>
-      </div>
+  const [status, setStatus] = useState<OnlineOrderStatus | ''>('')
+  const [page, setPage] = useState(0)
+  const orders = useMyOnlineOrders({ ...(status ? { status } : {}), page, size: PAGE_SIZE })
+  const data = orders.data
 
-      {MOCK_ORDERS.length === 0 ? (
-        <div className="text-center py-20">
-          <Package size={48} className="mx-auto mb-4 text-gray-300" />
-          <p className="text-gray-500">Chưa có đơn hàng nào</p>
-          <Link to="/shop" className="mt-4 inline-block text-[#843122] font-semibold hover:underline">
-            Bắt đầu mua sắm
-          </Link>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {MOCK_ORDERS.map((order) => {
-            const statusConfig = STATUS_CONFIG[order.status];
-            const StatusIcon = statusConfig.icon;
-            return (
-              <div key={order.id} className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm hover:shadow-md transition-shadow">
-                {/* Header */}
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 bg-gray-50 px-6 py-4">
-                  <div className="flex items-center gap-6">
-                    <span className="text-sm font-semibold text-gray-500">Mã đơn: <span className="text-gray-900">{order.id}</span></span>
-                    <span className="flex items-center gap-1.5 text-sm text-gray-500">
-                      <Clock size={14} /> {order.date}
-                    </span>
-                  </div>
-                  <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${statusConfig.color}`}>
-                    <StatusIcon size={12} /> {statusConfig.label}
-                  </span>
-                </div>
-                {/* Items */}
-                <div className="px-6 py-4">
-                  <div className="space-y-2">
-                    {order.items.map((item, i) => (
-                      <div key={i} className="flex justify-between text-sm">
-                        <span className="text-gray-600">{item.name} <span className="text-gray-400">×{item.qty}</span></span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                {/* Footer */}
-                <div className="flex items-center justify-between border-t border-gray-100 bg-gray-50 px-6 py-4">
-                  <span className="font-bold text-gray-900">Tổng: {formatVnd(order.total)}</span>
-                  <Link
-                    to={`/order/${order.id}`}
-                    className="text-sm font-semibold text-[#843122] hover:underline"
-                  >
-                    Xem chi tiết
-                  </Link>
-                </div>
+  return (
+    <div className="bg-(--color-surface-page) pb-24">
+      <CommonPageHero breadcrumbs={[{ label: 'Đơn hàng' }]} title="Đơn hàng của tôi" subtitle="Theo dõi đơn đặt online: chờ thanh toán, đang giao, đã nhận và đã hủy." />
+
+      <div className="mx-auto max-w-[1280px] px-8 pt-8">
+        <div className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
+          <AccountSidebar active="orders" />
+
+          <div className="min-w-0 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <label htmlFor="order-status" className="text-[13px] font-bold">
+                  Trạng thái
+                </label>
+                <select
+                  id="order-status"
+                  value={status}
+                  onChange={(e) => {
+                    setStatus(e.target.value as OnlineOrderStatus | '')
+                    setPage(0)
+                  }}
+                  className={`${SELECT} w-56`}
+                >
+                  <option value="">Tất cả</option>
+                  {ONLINE_ORDER_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {ONLINE_ORDER_STATUS_LABELS[s]}
+                    </option>
+                  ))}
+                </select>
               </div>
-            );
-          })}
+              {data && <span className="text-[13px] text-(--color-text-secondary)">{data.totalElements} đơn</span>}
+            </div>
+
+            {orders.isError ? (
+              <ErrorPanel title="Không tải được danh sách đơn hàng" error={orders.error} onRetry={() => void orders.refetch()} retrying={orders.isFetching} />
+            ) : !data ? (
+              <LoadingBlock label="Đang tải đơn hàng" />
+            ) : data.content.length === 0 ? (
+              <EmptyPanel icon={status ? <Package size={26} aria-hidden /> : <ShoppingBag size={26} aria-hidden />} title={status ? 'Không có đơn nào ở trạng thái này' : 'Chưa có đơn hàng nào'} action={status ? undefined : { to: '/shop', label: 'Khám phá cửa hàng' }}>
+                {status ? 'Thử chọn trạng thái khác.' : 'Các đơn bạn đặt online sẽ xuất hiện ở đây.'}
+              </EmptyPanel>
+            ) : (
+              <div aria-busy={orders.isPlaceholderData} className={`space-y-4 ${orders.isPlaceholderData ? 'opacity-60' : ''}`}>
+                {data.content.map((o) => (
+                  <OrderCard key={o.onlineOrderId} order={o} />
+                ))}
+                {data.totalPages > 1 && (
+                  <nav aria-label="Phân trang" className="flex items-center justify-center gap-3 pt-2 text-[13px]">
+                    <button type="button" onClick={() => setPage(page - 1)} disabled={page === 0} aria-label="Trang trước" className="grid h-9 w-9 place-items-center rounded-full bg-white ring-1 ring-(--color-border-default) disabled:opacity-35">
+                      <ChevronLeft size={16} aria-hidden />
+                    </button>
+                    <span className="tabular-nums">
+                      Trang {page + 1} / {data.totalPages}
+                    </span>
+                    <button type="button" onClick={() => setPage(page + 1)} disabled={page + 1 >= data.totalPages} aria-label="Trang sau" className="grid h-9 w-9 place-items-center rounded-full bg-white ring-1 ring-(--color-border-default) disabled:opacity-35">
+                      <ChevronRight size={16} aria-hidden />
+                    </button>
+                  </nav>
+                )}
+              </div>
+            )}
+          </div>
         </div>
-      )}
+      </div>
     </div>
-  );
+  )
 }

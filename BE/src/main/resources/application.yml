@@ -3,56 +3,354 @@ spring:
     name: petcare-api
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/petcare
-    username: postgres
-    password: 123456
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:petcare}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:123456}
 
   jpa:
+    # Tắt Open Session In View (docs/adr/0020): Spring giữ connection tới khi EntityManager đóng
+    # (DELAYED_ACQUISITION_AND_HOLD), nên với OSIV mỗi request giữ connection tới lúc trả response — kể cả lúc so
+    # BCrypt của đăng nhập (docs/adr/0019 mục 4). Entity không rời service (convention 02) nên không cần lazy-load ở web.
+    open-in-view: false
     hibernate:
       ddl-auto: validate
     properties:
       hibernate:
         format_sql: true
-        dialect: org.hibernate.dialect.PostgreSQLDialect
+        # Không đặt hibernate.jdbc.time_zone: với UTC, LocalTime của cột TIME (opening_hours, slot_quotas,
+        # appointments) bị lưu lệch giờ khi JVM không chạy UTC (08:00 thành 00:00 ở Asia/Ho_Chi_Minh). TIMESTAMPTZ
+        # lưu Instant nên không cần cấu hình này (EntityTimestampsIT, AuditRecorderIT chạy ở Asia/Ho_Chi_Minh).
 
+  # Không ép số thực thành số nguyên khi đọc JSON (docs/adr/0032): mặc định Jackson đọc {"branchId": 1.9} thành 1
+  # (ACCEPT_FLOAT_AS_INT). Tắt đi thì số thực vào trường int/long/Integer/Long → 400 MALFORMED_REQUEST. Trường
+  # BigDecimal / double không bị ảnh hưởng.
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+
+  # Flyway sở hữu schema (db/migration/V{n}__*.sql). Không bật baseline-on-migrate:
+  # DB đã có bảng mà chưa có lịch sử Flyway phải báo lỗi, không được âm thầm bỏ qua V1.
   flyway:
     enabled: true
     locations: classpath:db/migration
-    baseline-on-migrate: true
 
   data:
     redis:
-      host: localhost
-      port: 6379
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      # Lettuce mặc định chờ kết nối 10 s: Redis không với tới được thì bộ giới hạn tần suất (docs/adr/0100) sẽ
+      # treo request đăng nhập lâu. Cả hai timeout cùng 300 ms; sau lần lỗi đầu circuit-breaker bỏ qua Redis.
+      connect-timeout: 300ms
       timeout: 300ms
 
+  # SMTP cho worker ST20 (docs/adr/0012). Mặc định trỏ Mailpit của docker-compose (dev, không xác thực, UI :8025).
+  # Gmail / nhà cung cấp thật: đặt MAIL_HOST, MAIL_PORT, MAIL_USERNAME, MAIL_PASSWORD, MAIL_SMTP_AUTH=true,
+  # MAIL_SMTP_STARTTLS=true (Gmail: MAIL_PASSWORD là App Password). Timeout bắt buộc: JavaMail mặc định chờ vô hạn,
+  # mà worker gửi trong transaction DB.
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: ${MAIL_CONNECTION_TIMEOUT_MS:5000}
+      mail.smtp.timeout: ${MAIL_TIMEOUT_MS:10000}
+      mail.smtp.writetimeout: ${MAIL_WRITE_TIMEOUT_MS:10000}
+
+  # Scheduler @Scheduled (docs/adr/0007): 4 thread để 3 luồng ST20 (email HIGH, NORMAL — docs/adr/0012; IN_APP —
+  # docs/adr/0014) chạy song song với nhau và với job khác (ST02 tới 60 s); một job vẫn không chồng lên chính nó.
+  task:
+    scheduling:
+      pool:
+        size: 4
+    # Executor riêng mailKickExecutor (docs/adr/0154) làm Boot bỏ applicationTaskExecutor mặc định (mode auto);
+    # force giữ nó cho các chỗ Spring tự dùng (MVC async…); không chỗ nào dùng @Async không ghi tên executor.
+    execution:
+      mode: force
+
+# Khóa HS256 ký access token (platform/security/JwtProperties, docs/adr/0003), tối thiểu 32 byte.
+# Hạn phiên không cấu hình ở đây mà là tham số [CFG] session.ttl_hours; không có refresh token.
 jwt:
   secret: ${JWT_SECRET:petcare-256-bit-secret-key-for-jwt-signing-min-32-chars}
-  access-token-ttl-min: 15
-  refresh-token-ttl-days: 30
 
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
-  security:
-    blacklist-fail-open: true
-  refresh-token-cleanup:
-    enabled: true
-    cron: "0 30 2 * * *"
-    retention-days-default: 7
-    retention-days-extended: 30
-    batch-size: 500
-    max-batches-per-run: 200
-    known-security-reasons: LOGOUT,LOCK_ACCOUNT,DEACTIVATE_ACCOUNT
+  # Cache Redis cho API công khai + bước tra phiên (docs/adr/0173): TTL 3 phút, sửa dữ liệu thì làm mới sau commit (phiên
+  # bản theo nhóm), bản cache ký HMAC (Redis không mật khẩu, D056). Redis lỗi thì đọc DB. Không phải [CFG]. Mặc định tắt
+  # khi chạy ngoài Docker; profile docker bật. CACHE_HMAC_SECRET trống thì dẫn xuất từ JWT_SECRET.
+  cache:
+    enabled: ${CACHE_ENABLED:false}
+    ttl: ${CACHE_TTL:3m}
+    breaker-seconds: ${CACHE_BREAKER_SECONDS:30}
+    hmac-secret: ${CACHE_HMAC_SECRET:}
+  # Giới hạn tần suất theo IP cho endpoint public của identity (docs/adr/0100, nợ D011): vượt ngưỡng → 429 + Retry-After
+  # trước BCrypt và DB. Ngoài đặc tả nên không phải [CFG]; đổi bằng biến môi trường RATE_LIMIT_*. Redis lỗi thì cho
+  # request đi qua rồi bỏ qua Redis breaker-seconds giây. Ngưỡng login rộng hơn vì lễ tân dùng chung một IP công cộng
+  # và đầu ca đăng nhập cùng lúc. RATE_LIMIT_ENABLED=false tắt hẳn (không gọi Redis).
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    breaker-seconds: ${RATE_LIMIT_BREAKER_SECONDS:10}
+    login:
+      limit: ${RATE_LIMIT_LOGIN_MAX:30}
+      window-seconds: ${RATE_LIMIT_LOGIN_WINDOW_SECONDS:60}
+    register:
+      limit: ${RATE_LIMIT_REGISTER_MAX:10}
+      window-seconds: ${RATE_LIMIT_REGISTER_WINDOW_SECONDS:60}
+    password:
+      limit: ${RATE_LIMIT_PASSWORD_MAX:10}
+      window-seconds: ${RATE_LIMIT_PASSWORD_WINDOW_SECONDS:60}
+    # Chatbot AI (docs/adr/0110, BR-AI-09): POST /api/public/ai/chat và /api/me/ai/chat dùng chung một nhóm, hai cửa sổ
+    # trên cùng IP: 10 câu / phút (ai) rồi 60 câu / giờ (ai-hour). Chặn trước khi nhúng hay gọi LLM.
+    ai:
+      limit: ${RATE_LIMIT_AI_MAX:10}
+      window-seconds: ${RATE_LIMIT_AI_WINDOW_SECONDS:60}
+    ai-hour:
+      limit: ${RATE_LIMIT_AI_HOUR_MAX:60}
+      window-seconds: ${RATE_LIMIT_AI_HOUR_WINDOW_SECONDS:3600}
+  # Nhà cung cấp AI (docs/adr/0109 D4, 0130; BR-AI-25). Khóa chỉ đến từ biến môi trường, KHÔNG đặt giá trị
+  # ở đây hay ở .env.example. Thiếu khóa: BE vẫn chạy, UC90 trả UNAVAILABLE / NO_KEY (BR-AI-10). embedding-dim cố định
+  # 768 theo cột vector(768); đổi cần migration (BR-AI-15).
+  ai:
+    provider: ${AI_PROVIDER:gemini}
+    api-key: ${GEMINI_API_KEY:}
+    base-url: https://generativelanguage.googleapis.com/v1beta/models/
+    llm-model: ${AI_LLM_MODEL:gemini-3.1-flash-lite}
+    embedding-model: ${AI_EMBEDDING_MODEL:gemini-embedding-001}
+    embedding-dim: ${AI_EMBEDDING_DIM:768}
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+      base-url: https://api.openai.com/v1
+      llm-model: ${OPENAI_LLM_MODEL:gpt-6-luna}
+      embedding-model: ${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}
+    # ST22 (docs/adr/0130): enabled=false tắt cả lượt nạp sau commit lẫn lượt quét khi khởi động (profile test tắt).
+    indexing:
+      enabled: ${AI_INDEXING_ENABLED:true}
+      batch-size: 16
+      batch-gap: 800ms
+      max-attempts: 3
+      retry-backoff: 20s
+  # Đăng nhập Google (docs/adr/0152): OAuth client ID loại Web. Trống thì BE vẫn chạy, /api/auth/google trả 503.
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+  # Cổng thanh toán online (task 127, ADR-0137 D4; docs/payment-gateway-setup.md §3; BR-TG-07, BR-TG-11). Khóa chỉ đến từ
+  # biến môi trường, KHÔNG đặt giá trị thật ở đây hay ở .env.example. gateway: FAKE (mặc định, không gọi mạng, chạy được khi
+  # chưa có tài khoản sandbox) hoặc VNPAY (cần PAYMENT_MERCHANT_CODE, PAYMENT_SECRET, PAYMENT_RETURN_URL). base-url
+  # trống thì VNPAY dùng sandbox.vnpayment.vn, FAKE dùng trang giả lập của FE.
+  payment:
+    gateway: ${PAYMENT_GATEWAY:FAKE}
+    merchant-code: ${PAYMENT_MERCHANT_CODE:}
+    secret: ${PAYMENT_SECRET:}
+    base-url: ${PAYMENT_BASE_URL:}
+    return-url: ${PAYMENT_RETURN_URL:http://localhost:5173/checkout/result}
+    ipn-url: ${PAYMENT_IPN_URL:}
+    vietqr:
+      bank-bin: ${VIETQR_BANK_BIN:}
+      bank-name: ${VIETQR_BANK_NAME:}
+      account-no: ${VIETQR_ACCOUNT_NO:}
+      account-name: ${VIETQR_ACCOUNT_NAME:}
+      template: ${VIETQR_TEMPLATE:compact2}
+      sepay-api-key: ${SEPAY_WEBHOOK_API_KEY:}
+  # Job định kỳ (docs/adr/0007): cron 6 trường theo giờ Việt Nam, "-" để tắt.
+  jobs:
+    # Xóa phiên đăng nhập hết hạn quá retention-days ngày (docs/adr/0008). Docker đổi lịch bằng SESSION_CLEANUP_CRON.
+    session-cleanup:
+      cron: "0 0 3 * * *"
+      retention-days: 30
+      batch-size: 1000
+    # Xóa refresh token hết hạn quá retention-days ngày (docs/adr/0114, trả D054). expires_at = hạn phiên nên không đụng
+    # token của phiên còn hạn. Giây 11: không bắt đầu cùng ST20 / job */5.
+    refresh-token-cleanup:
+      cron: "${REFRESH_TOKEN_CLEANUP_CRON:11 10 3 * * *}"
+      retention-days: 1
+      batch-size: 1000
+      time-budget: 60s
+    # Xóa mã OTP hết hạn quá retention-days ngày (docs/adr/0111, trả D012). retention-days × 1440 phải ≥ cửa sổ tối đa của
+    # [CFG] otp.send_window_minutes (1440, V2) để không đụng quota BR-TK-07. Giây 17: không bắt đầu cùng ST20 / job */5.
+    otp-token-cleanup:
+      cron: "${OTP_TOKEN_CLEANUP_CRON:17 20 3 * * *}"
+      retention-days: 1
+      batch-size: 1000
+      time-budget: 60s
+    # Xóa tài khoản PENDING quá hạn — ST02 (docs/adr/0013). Hạn là [CFG] account.pending_ttl_hours, chốt lúc đăng ký.
+    pending-account-cleanup:
+      cron: "${PENDING_ACCOUNT_CLEANUP_CRON:0 */15 * * * *}"
+      batch-size: 200
+      time-budget: 60s
+      slow-warn: 1s
+    # ST05: lịch hẹn BOOKED quá giờ hẹn appointment.no_show_after_minutes [CFG] → NO_SHOW (docs/adr/0053).
+    no-show:
+      cron: "${NO_SHOW_CRON:0 */5 * * * *}"
+      batch-size: 100
+      time-budget: 60s
+    # ST03: nhắc lịch hẹn BOOKED trước giờ hẹn appointment.reminder_hours_before [CFG] (docs/adr/0056).
+    # Mặc định phút 2, 7, 12…: lệch ST05 (0 */5) và ST02 (0 */15) để các job dài (≤ 60s) không cùng chiếm 3/4 thread
+    # scheduler, giữ thread cho ST20 HIGH (OTP). Job dài mới cũng phải chọn phút lệch (Q11).
+    appointment-reminder:
+      cron: "${APPOINTMENT_REMINDER_CRON:0 2/5 * * * *}"
+      batch-size: 100
+      time-budget: 60s
+    # ST13 (docs/adr/0064): tự chốt ca thu ngân chưa chốt quá hạn (BR-TG-05). Phút 4, 9, 14…: lệch ST05 (0 */5),
+    # ST03 (2/5) và ST02 (0 */15) để các job dài không cùng chiếm thread scheduler.
+    cashier-shift-auto-close:
+      cron: "${CASHIER_SHIFT_AUTO_CLOSE_CRON:0 4/5 * * * *}"
+      batch-size: 100
+      time-budget: 60s
+    # ST13 (docs/adr/0064): cuối ngày liệt kê Order PENDING quá order.pending_alert_days [CFG] cho quản lý (BR-BH-05).
+    pending-order-digest:
+      cron: "${PENDING_ORDER_DIGEST_CRON:0 50 23 * * *}"
+      time-budget: 60s
+    # ST05 cho lưu trú (docs/adr/0065): đặt chỗ BOOKED chưa được nhận khi hết giờ làm việc của ngày nhận → NO_SHOW. Phút
+    # 3, 8, 13…: lệch ST05 lịch hẹn (0 */5), ST03 (2/5), ST13 (4/5) và ST02 (0 */15); phút 1, 6, 11… để dành cho ST15.
+    boarding-no-show:
+      cron: "${BOARDING_NO_SHOW_CRON:0 3/5 * * * *}"
+      batch-size: 100
+      time-budget: 60s
+    # ST15 (docs/adr/0086): lưu trú quá hạn đón; phút 1, 6, 11… (ST05 lưu trú 3/5, ST05 lịch hẹn */5, ST03 2/5, ST13 4/5)
+    boarding-overdue:
+      cron: "${BOARDING_OVERDUE_CRON:0 1/5 * * * *}"
+      batch-size: 100
+      time-budget: 60s
+    # ST08 (docs/adr/0087): cảnh báo tồn kho dưới ngưỡng, lô sắp / đã hết hạn; 07:00 hằng ngày, mỗi chi nhánh ACTIVE một tx.
+    stock-alert-digest:
+      cron: "${STOCK_ALERT_DIGEST_CRON:0 0 7 * * *}"
+      time-budget: 60s
+    # ST04 (docs/adr/0082): nhắc tái chủng reminder.vaccine_days_before [CFG] và nhắc tái khám
+    # reminder.follow_up_days_before [CFG]. Mỗi giờ từ 07:00 đến 20:00 (không gửi email ban đêm; lượt sau tự thử lại phần
+    # lỗi), giây 30 phút 10 / 40: lệch các job 5 phút và lệch nhau.
+    vaccine-reminder:
+      cron: "${VACCINE_REMINDER_CRON:30 10 7-20 * * *}"
+      batch-size: 100
+      time-budget: 60s
+    follow-up-reminder:
+      cron: "${FOLLOW_UP_REMINDER_CRON:30 40 7-20 * * *}"
+      batch-size: 100
+      time-budget: 60s
+    # ST18 (docs/adr/0083): Care Task quá hạn tái chủng sau reminder.vaccine_overdue_days [CFG] (BR-TB-04). Mỗi giờ từ
+    # 07:00 đến 20:00, giây 30 phút 25: lệch các job 5 phút và lệch ST04 (phút 10 / 40).
+    vaccine-overdue:
+      cron: "${VACCINE_OVERDUE_CRON:30 25 7-20 * * *}"
+      batch-size: 100
+      time-budget: 60s
+    # ST20 từ notification_outbox. Email (docs/adr/0012): hai luồng priority (OTP, mật khẩu tạm) và thường; SMTP chạy
+    # ngoài transaction: nhận dòng → gửi → ghi kết quả (docs/adr/0154). IN_APP (docs/adr/0014): giao vào bảng
+    # notifications, job riêng, không qua SMTP.
+    notification-outbox:
+      cron: "${NOTIFICATION_OUTBOX_CRON:*/10 * * * * *}"
+      priority-cron: "${NOTIFICATION_OUTBOX_PRIORITY_CRON:*/5 * * * * *}"
+      time-budget: 8s
+      priority-time-budget: 4s
+      max-attempts: 5
+      initial-backoff: 1m
+      mail-from: ${MAIL_FROM:no-reply@petcare.local}
+      lag-warn: 15m
+      lag-warn-priority: 60s
+      in-app-cron: "${NOTIFICATION_IN_APP_CRON:*/5 * * * * *}"
+      in-app-time-budget: 4s
+      lag-warn-in-app: 60s
+      # Luồng NORMAL gửi theo lô trên một kết nối SMTP (docs/adr/0017).
+      normal-batch-size: 20
+      # Hạn giữ dòng đã nhận (docs/adr/0154): chết giữa chừng thì dòng hiện lại sau hạn này. HIGH ≥ 60s; NORMAL
+      # ≥ normal-batch-size × 30s (JavaMailSender gửi tiếp sau timeout từng thư). Đổi MAIL_*_TIMEOUT_MS thì tính lại.
+      priority-claim-lease: 60s
+      normal-claim-lease: 10m
+      # Gửi OTP / mật khẩu tạm ngay sau commit trên luồng nền (docs/adr/0154); job HIGH vẫn quét bù.
+      kick-enabled: ${NOTIFICATION_KICK_ENABLED:true}
+    # Xóa dòng notification_outbox đã xử lý (docs/adr/0016): SENT sau 30 ngày, FAILED sau 90 ngày (tính từ created_at).
+    # 03:40 để không trùng dọn phiên (03:00) và các mốc 15 phút của ST02.
+    notification-outbox-cleanup:
+      cron: "${NOTIFICATION_OUTBOX_CLEANUP_CRON:0 40 3 * * *}"
+      sent-retention-days: 30
+      failed-retention-days: 90
+      batch-size: 1000
+    # Xóa thông báo trong app (bảng notifications, docs/adr/0112, trả D023): đã đọc sau 30 ngày, chưa đọc sau 90 ngày
+    # (tính từ created_at; unread phải dài hơn read). Hai số là giả định của nhóm, chưa có PO duyệt. 03:50:23: sau dọn
+    # outbox 03:40, giây 23 lệch ST20 và job */5.
+    notification-cleanup:
+      cron: "${NOTIFICATION_CLEANUP_CRON:23 50 3 * * *}"
+      read-retention-days: 30
+      unread-retention-days: 90
+      batch-size: 1000
+      time-budget: 60s
+    # ST24 (docs/adr/0122, 0131; BR-DG-05): xóa cứng feedback quá [CFG] feedback.retention_days. 03:30:31: giữa dọn OTP
+    # (03:20:17) và dọn outbox (03:40), giây 31 chưa job nào dùng; ngân sách 60s nên xong trước 03:40. Sau mỗi lô đầy nghỉ
+    # batch-gap để một đợt tồn đọng lớn không làm chậm request. Đặt FEEDBACK_CLEANUP_CRON=- để tắt.
+    feedback-cleanup:
+      cron: "${FEEDBACK_CLEANUP_CRON:31 30 3 * * *}"
+      batch-size: 500
+      batch-gap: 50ms
+      time-budget: 60s
+    # ST22 (docs/adr/0130): quét tài liệu AI chưa nạp và, mỗi [CFG] ai.index.catalog_sync_minutes, đồng bộ tài liệu phác
+    # đồ tiêm. Mọi phút lẻ 5 đã có job dài (0, 1, 2, 3, 4 mod 5), nên chọn giây 45; job chỉ xếp hàng cho một luồng nền
+    # riêng, không gọi mạng trên thread scheduler.
+    knowledge-index:
+      cron: "${KNOWLEDGE_INDEX_CRON:45 */5 * * * *}"
+    # ST23 (docs/adr/0130): xóa nhật ký hỏi đáp quá [CFG] ai.log.retention_days (BR-AI-24). 04:00:29, sau nhóm 03:xx.
+    chat-log-cleanup:
+      cron: "${CHAT_LOG_CLEANUP_CRON:29 0 4 * * *}"
+      batch-size: 1000
+      time-budget: 60s
+    # ST25 (docs/adr/0167, BR-AI-38): xóa sự kiện gợi ý quá [CFG] ai.reco.event_retention_days. 04:10:43, lệch chat-log-cleanup.
+    reco-event-cleanup:
+      cron: "${RECO_EVENT_CLEANUP_CRON:43 10 4 * * *}"
+      batch-size: 1000
+      time-budget: 60s
+    # ST10 (docs/adr/0146): hủy đơn online PENDING_PAYMENT quá payment_due_at, nhả giữ hàng (BR-BH-12). Mỗi 15 phút ở phút
+    # 6, 21, 36, 51 giây 20: `0 */15` đã là ST02 + ST05, và mọi phút lẻ 5 đã có job dài, nên chọn giây lệch như ST22: ST10 chạy cạnh ST15 ở cả bốn phút, giây 20 giữ hai lần bắt đầu cách nhau.
+    online-order-payment-expiry:
+      cron: "${ONLINE_ORDER_PAYMENT_EXPIRY_CRON:20 6/15 * * * *}"
+      batch-size: 100
+      time-budget: 60s
+    # ST12 (docs/adr/0146): đơn online DELIVERED quá [CFG] shop.auto_confirm_days thì
+    # sang COMPLETED (BR-BH-12). Mỗi giờ ở 12:40 (phút 12, giây 40: không còn phút nào trống job dài 5 phút, ST12 chạy cạnh ST03; giây lệch giữ hai lần bắt đầu cách nhau).
+    online-order-auto-confirm:
+      cron: "${ONLINE_ORDER_AUTO_CONFIRM_CRON:40 12 * * * *}"
+      batch-size: 100
+      time-budget: 60s
+    # ST11 (docs/adr/0161): giao dịch PENDING quá expires_at + grace → EXPIRED, không hỏi cổng. Mỗi 5 phút ở phút 1, 6, …,
+    # giây 35 (ST15 chạy giây 0 cùng phút). grace (P1): chờ IPN của khách vừa trả ở ngân hàng; 0 = đóng ngay khi quá hạn.
+    payment-txn-expiry:
+      cron: "${PAYMENT_TXN_EXPIRY_CRON:35 1/5 * * * *}"
+      batch-size: 50
+      time-budget: 60s
+      grace: "${PAYMENT_TXN_EXPIRY_GRACE:10m}"
 
 server:
-  port: 8080
+  port: ${SERVER_PORT:8081}
+  # Sau nginx (FE/nginx.conf đặt X-Forwarded-For): Tomcat RemoteIpValve chỉ tin header từ proxy thuộc dải nội bộ,
+  # nên request.getRemoteAddr() là IP client thật — audit_logs.ip_address dùng giá trị này (docs/adr/0002).
+  forward-headers-strategy: native
 
 management:
   endpoints:
     web:
       exposure:
+        # prometheus chỉ được thêm ở profile có cổng management riêng (application-docker.yml); ManagementExposureGuard
+        # chặn khởi động nếu prometheus lộ trên cổng app (docs/adr/0155).
         include: health,info
   endpoint:
     health:
       show-details: when-authorized
+      # /livez, /readyz trên cổng app: smoke test ngoài host vẫn kiểm được khi actuator chuyển sang cổng management.
+      # probes chỉ tự bật trên Kubernetes / Cloud Foundry, nên bật tay (docs/adr/0155).
+      probes:
+        enabled: true
+        add-additional-paths: true
+  metrics:
+    tags:
+      application: petcare-api
+    distribution:
+      percentiles-histogram:
+        "[http.server.requests]": true
+      slo:
+        "[http.server.requests]": 100ms,500ms,2s
+
+# Tài liệu OpenAPI sinh từ annotation (docs/adr/0040, docs/convention/backend/10-swagger-api-docs.md §7).
+springdoc:
+  # Không gắn response suy ra từ @ControllerAdvice vào mọi operation: mã lỗi của từng endpoint chỉ đến từ @ApiErrorDoc
+  # cho khớp hợp đồng docs/api. Phòng hờ: hôm nay GlobalExceptionHandler không có @ResponseStatus (docs/adr/0040 mục 5).
+  override-with-generic-response: false
+  default-produces-media-type: application/json

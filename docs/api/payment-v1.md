@@ -1,119 +1,89 @@
-# Payment API v1 — Thiết kế từ `docs/` (Source of Truth)
+# Online Payment API v1 (tầng 3) — Pet Care v16
 
-> **Phạm vi:** Domain Payment Management (Module 16): thanh toán Online qua cổng +
-> tiền mặt tại quầy, webhook idempotent, hủy phiên chờ. Mô hình: 1 Invoice nhận
-> nhiều Payment; mỗi Payment cấn trừ đúng 1 Invoice (RULE-16-01).
-> **Nguồn chân lý:** `docs/01-business-operations.md` (`01#16`), `docs/02-business-rules.md`
-> (RULE-16-01→07), `docs/03-state-machines.md` (FSM-7), `docs/04-glossary.md` (`16`),
-> `docs/05-domain-model.md` (`4.16`), `docs/06-erd.md` (`payments`).
-> **Contract máy đọc:** [`./openapi/payment-v1.yaml`](./openapi/payment-v1.yaml).
+> **Module:** TG (thanh toán online) · **Owner:** BE-2. Tạo giao dịch thanh toán online cho đơn, nhận kết quả từ cổng (callback). Trung lập với cổng: chọn VNPay / ZaloPay / MoMo là việc của nhóm. **Đặc tả bổ sung GĐ2, đã duyệt ở T54 (Hiến, 5/11/2026). #1–#3 cài ở UC63 (ADR-0159, một merchant VNPay cho cả chuỗi; BE-1 viết cho BE-2, chờ BE-2 xác nhận). #4–#6 (đối soát, ST14) bỏ ở ADR-0162.**
+> **Nguồn chân lý:** 01 UC63, ST11; 08-tang3-be2-spec.md §C (BR-TG-06…09; 03 #15 Giao dịch thanh toán online); 05 bổ sung payment_transactions.
+> **Contract máy đọc:** [`./openapi/payment-v1.yaml`](./openapi/payment-v1.yaml) — sinh cùng lúc với file này nên luôn khớp.
 
-**Legend:** `CONFIRMED` = có trong docs · `ASSUMPTION (A#)` = suy luận ít-nhất ·
-`TBD (Q#)` = cần PO quyết định (xem mục E). Mọi method/path/shape là **PROPOSED**.
-Envelope DECIDED theo convention `04-exception-handling`.
+**Legend:** `CONFIRMED` = có trong docs · `ASSUMPTION (A#)` = suy luận ít phát minh nhất · `TBD (Q#)` = cần quyết định (mục E). Method/path/shape là **PROPOSED** theo quy ước chung ở [`00-method.md`](./00-method.md); envelope, mã lỗi, phân trang, kiểu dữ liệu theo mục 3 của file đó.
 
-**Đóng băng phạm vi:**
-- `VerifyPayment` (chuyển hướng/xác thực sang cổng) là bước hệ thống nội bộ trong
-  luồng Online — không endpoint riêng; thể hiện qua `gatewayUrl?` trả về khi tạo payment.
-- `ReceivePaymentCallback` PHẢI có endpoint vì cổng ngoài gọi vào
-  (`POST /payments/callbacks`, verify HMAC + idempotent theo `transaction_id`/key).
-- `ReconcilePayment` (đối soát định kỳ) là backoffice batch — defer, không endpoint.
-- Trạng thái hoàn (`PARTIALLY_REFUNDED`/`REFUNDED`) là effects của M17 — không endpoint.
+**Đóng băng phạm vi (không có endpoint):**
+- Đăng ký sandbox, mã website (`vnp_TmnCode`) và khóa bí mật là cấu hình môi trường (`PAYMENT_*`, `docs/payment-gateway-setup.md`), không nằm trong hợp đồng này. Callback theo đúng định dạng IPN của VNPay (ADR-0159).
+- ST11 (hết hạn giao dịch) là tác vụ hệ thống, không có endpoint. Không có đối soát với cổng (ST14 bỏ ở ADR-0162): kết quả thanh toán chỉ tin từ IPN.
+- Không có hoàn tiền (ADR-0156): giao dịch thành công về muộn chỉ được ghi log, xử lý tay (ADR-0162).
 
 ---
 
-## A. Confirmed Payment API (5 endpoints)
+## A. Danh sách endpoint (4)
 
-| # | Endpoint (proposed) | Business operation (CONFIRMED) |
+| # | Endpoint | Thao tác | Use case | Rule |
+|---|---|---|---|---|
+| 1 | `POST /me/online-orders/{onlineOrderId}/pay` | Bắt đầu thanh toán đơn online | UC63 | BR-TG-06, 09, 11 |
+| 2 | `GET /me/payment-transactions/{transactionId}` | Trạng thái giao dịch của tôi | UC63 | BR-TG-06 |
+| 3 | `GET /public/payment-gateway/callback` | Nhận kết quả thanh toán từ cổng | UC63 | BR-TG-07, 08, 09 |
+| 4 | `POST /public/payment-gateway/sepay-webhook` | Nhận webhook biến động số dư SePay (VietQR) | UC63 | BR-TG-07, 08 |
+
+---
+
+## B. Ma trận thiết kế
+
+| Thao tác | Actor | Quyền / phạm vi | Chuyển trạng thái | Idempotent | Ghi chú |
+|---|---|---|---|---|---|
+| Bắt đầu thanh toán đơn online | A02 | CUSTOMER, chỉ đơn của mình | — → PENDING (Giao dịch#1) | — | Giao diện chuyển khách tới `redirectUrl`. Kết quả chỉ tin từ callback đã ký (A3). |
+| Trạng thái giao dịch của tôi | A02 | CUSTOMER, chỉ đơn của mình | — | — | Trang kết quả sau khi quay lại từ cổng hỏi endpoint này. |
+| Nhận kết quả thanh toán từ cổng | S02 | Public, kiểm chữ ký | PENDING → SUCCEEDED / FAILED (Giao dịch#2, #3) | Có | IPN của VNPay: luôn HTTP 200 với `{RspCode, Message}` (không bọc envelope, không có lỗi 4xx). Idempotent theo mã tham chiếu: gọi lại sau khi đã ghi trả `02` và không đổi gì. Số tiền lệch → `FAILED`, `04` (BR-TG-08). Lỗi giữa chừng → rollback, `99`, VNPay gọi lại. |
+| Nhận webhook biến động số dư SePay (VietQR) | S02 | Public, kiểm header `Authorization: Apikey` | PENDING → SUCCEEDED / FAILED (Giao dịch#2, #3) | Có | SePay gọi POST kèm `Authorization: Apikey <SEPAY_WEBHOOK_API_KEY>`. Tách mã `TT...` từ `code` / `content` / `description`, kiểm tra `transferType = in` và số tiền khớp rồi áp dụng cùng `PaymentOutcomeApplier`. |
+
+---
+
+## C. Chi tiết endpoint
+
+### Online payment
+
+- **`POST /me/online-orders/{onlineOrderId}/pay`** — Bắt đầu thanh toán đơn online. Response `201` `PaymentSession`. Lỗi: `400` `BR-TG-06` đơn đã quá hạn thanh toán (`BR-BH-12`) · `401` · `403` · `404` · `409` Đơn không ở `PENDING_PAYMENT` · đã có giao dịch `PENDING` (`BR-TG-06`).
+- **`GET /me/payment-transactions/{transactionId}`** — Trạng thái giao dịch của tôi. Response `200` `PaymentTransaction`. Lỗi: `400` · `401` · `403` · `404` Không tìm thấy giao dịch — cả khi thuộc người khác.
+### Gateway callback
+
+- **`GET /public/payment-gateway/callback`** — Nhận kết quả thanh toán từ cổng. Public. Query: `vnp_TmnCode`, `vnp_TxnRef`, `vnp_Amount`, `vnp_ResponseCode`, `vnp_TransactionStatus?`, `vnp_TransactionNo?`, `vnp_PayDate?`, `vnp_SecureHash`. Response `200` `VnpayIpnAck`.
+- **`POST /public/payment-gateway/sepay-webhook`** — Nhận webhook biến động số dư SePay (VietQR). Public. Request `SepayWebhookPayload` (tùy chọn). Response `200` `SepayWebhookAck`.
+
+### Schema
+
+Trường có `?` là không bắt buộc / có thể null. Kiểu `email`, `date`, `datetime`… theo mục 3 của `00-method.md`.
+
+- **`PaymentTransactionStatus`** — enum: `PENDING`, `SUCCEEDED`, `FAILED`, `EXPIRED`, `CANCELLED`. 03 #15
+- **`PaymentSession`** — {`transactionId`: int64, `code`: string, `amount`: int64, `redirectUrl`: string, `expiresAt`: date-time}
+- **`VietQrInfo`** — {`qrImageUrl`: string, `bankBin`: string, `bankName`: string, `accountNo`: string, `accountName`: string, `transferContent`: string}
+- **`PaymentTransaction`** — {`transactionId`: int64, `onlineOrderId`: int64, `status`: PaymentTransactionStatus, `amount`: int64, `expiresAt`: date-time, `paidAt?`: date-time, `failureReason?`: string, `vietQr?`: VietQrInfo}
+- **`SepayWebhookPayload`** — {`id?`: int64, `gateway?`: string, `transactionDate?`: string, `accountNumber?`: string, `code?`: string, `content?`: string, `transferType?`: string, `transferAmount?`: int64, `referenceCode?`: string, `description?`: string}
+- **`SepayWebhookAck`** — {`success`: boolean, `message`: string}
+- **`VnpayIpnAck`** — {`RspCode`: string, `Message`: string}
+
+---
+
+## D. Bảo mật & độ tin cậy
+
+1. `POST /me/online-orders/{onlineOrderId}/pay` chỉ CUSTOMER và chỉ đơn của mình; đơn người khác trả 404 (ADR-0006).
+2. Callback là **công khai** (ADR-0005) nhưng chỉ xử lý khi chữ ký HMAC-SHA512 (`vnp_SecureHash`) hợp lệ và `vnp_TmnCode` đúng mã website của hệ thống; idempotent theo `vnp_TxnRef`. Chữ ký sai trả `RspCode 97` và không ghi gì ngoài log (BR-TG-07). Khóa bí mật của cổng chỉ ở biến môi trường.
+3. Số tiền cổng báo phải khớp số tiền giao dịch; lệch thì `FAILED` (`RspCode 04`) và ghi log, không tự đánh dấu đơn đã trả (BR-TG-08).
+
+---
+
+## E. Giả định & câu hỏi mở
+
+| ID | Giả định | Lý do |
 |---|---|---|
-| 1 | `POST /payments` | `MakePayment` (Online → PENDING) — `01#16`, RULE-16-01/02 |
-| 2 | `POST /payments/cash` | `RecordCashPayment` (→ SUCCESS tức thì, cùng transaction POS) — `01#16`, RULE-16-01/02/04 |
-| 3 | `POST /payments/callbacks` | `ReceivePaymentCallback` (verify HMAC + idempotent) — `01#16`, RULE-16-03/04 |
-| 4 | `POST /payments/{id}/cancel` | `CancelPayment` (PENDING/PROCESSING Online) — `01#16`, RULE-16-05 |
-| 5 | `GET /payments/{id}` | (tra cứu 1 payment — derived read cho đối soát/thu ngân, A1) |
-
----
-
-## B. API Design Matrix
-
-| Operation | Actor | Preconditions | Business Rules | Method | Endpoint (proposed) | Auth | Authorization | State Transition | Idempotency | Notes / Trace |
-|---|---|---|---|---|---|---|---|---|---|---|
-| MakePayment | Customer | Invoice `ISSUED` + còn dư (`Σ SUCCESS < Total`) | RULE-16-01/02 (Online PENDING→PROCESSING) | POST | `/payments` | Bearer | Owner invoice | `[*] → PENDING` | `idempotencyKey?` PROPOSED (cột UK ERD; không key → không đảm bảo dedup, A2) | `{invoiceId, amount, provider?, idempotencyKey?}`; `provider` VNPay/MoMo/ZaloPay/thẻ PROPOSED (TBD Q6) |
-| RecordCashPayment | Receptionist | Invoice `ISSUED` + phiên thu ngân | RULE-16-01/02/04 (→ SUCCESS ngay trong `@Transactional` + chain Invoice PAID/Order/gói) | POST | `/payments/cash` | Bearer | Receptionist | `[*] → SUCCESS` + `PaymentSucceeded` | `transactionCode` unique (ERD UK) chống thu trùng | `{invoiceId, amount}` — tiền thừa/thối TBD Q7 |
-| ReceivePaymentCallback | System (cổng gọi) | Chữ ký HMAC + khớp mã/tiền | RULE-16-03/04 (verify + idempotent đúng 1 lần) | POST | `/payments/callbacks` | Gateway signature (A3) | — (system) | `PROCESSING → SUCCESS/FAILED` + `PaymentSucceeded` khi thành công | Theo `transaction_id` + key (nhận lặp xử lý 1 lần) | `{provider, transactionId, status, amount, signature}` |
-| CancelPayment | Customer / System | `PENDING`/`PROCESSING` + kênh Online | RULE-16-05 (CASH không qua đây) | POST | `/payments/{id}/cancel` | Bearer | Owner / system | `→ CANCELLED` | Idempotent | CASH gọi → 409 PROPOSED |
-| (read) | Staff | — | — | GET | `/payments/{id}` | Bearer | Scope | none | Idempotent | Derived read (A1) |
-
-**ASSUMPTIONS dùng chung:** A1 read 1 payment phục vụ thu ngân/đối soát (không op đọc
-riêng trong docs — derived tối thiểu) · A2 `idempotencyKey` optional: có key → dedup
-theo UK; không key → mỗi call 1 payment (đúng cột nullable ERD) · A3 callback auth
-bằng chữ ký cổng (không Bearer user) + giới hạn IP/allowlists TBD Q8.
-
----
-
-## C. Detailed endpoint contract
-
-### C1. Create (proposed)
-
-- **`POST /payments`** — Request `{invoiceId (req), amount (req, >0),
-  provider? (`VNPAY`/`MOMO`/`ZALOPAY`/`CARD` PROPOSED, TBD Q6), idempotencyKey? (A2)}`.
-  Guards CONFIRMED: invoice `ISSUED` (chưa → `409`); `Σ SUCCESS + amount ≤ Total`
-  (vượt → `409` RULE-16-01). Response `201 {paymentId, transactionCode,
-  status: "PENDING", gatewayUrl?}` (`gatewayUrl` là bước VerifyPayment thể hiện ra —
-  PROPOSED). Status: `201` · `400` · `401` · `403` (không phải owner) · `404` · `409`.
-- **`POST /payments/cash`** — Request `{invoiceId (req), amount (req)}`.
-  Chỉ receptionist, trong phiên POS. Effect CONFIRMED (RULE-16-02/04): `SUCCESS` +
-  chain tất toán (invoice đủ 100% → `PAID`, order/gói tiếp). Response
-  `201 {paymentId, status: "SUCCESS"}`. Tiền thừa/thối TBD Q7.
-  Status: `201` · `400` · `401` · `403` · `404` · `409` (invoice không ISSUED/vượt total).
-
-### C2. Callback (proposed)
-
-- **`POST /payments/callbacks`** — Request `{provider (req), transactionId (req),
-  status (req: `SUCCESS`/`FAILED`), amount (req), signature (req)}`.
-  Guards CONFIRMED (RULE-16-03): verify HMAC → sai chữ ký từ chối (không lộ chi tiết,
-  `401` PROPOSED); khớp mã + tiền (lệch → `409` PROPOSED `AMOUNT_MISMATCH`);
-  idempotent theo transaction/key (nhận lặp → trả kết quả cũ, không ghi trùng).
-  `SUCCESS` → payment `SUCCESS` + `PaymentSucceeded` (chain); `FAILED` → `FAILED`.
-  Response `200 {received: true}` (shape tối thiểu, không lộ nội bộ).
-  Status: `200` · `400` · `401` (chữ ký) · `404` (không thấy payment) · `409` (lệch tiền).
-
-### C3. Cancel & read (proposed)
-
-- **`POST /payments/{id}/cancel`** — Guards: `PENDING`/`PROCESSING` + kênh Online
-  (RULE-16-05 CONFIRMED). CASH → `409` (kênh này không có trạng thái chờ).
-  Response `200 {paymentId, status: "CANCELLED"}`.
-- **`GET /payments/{id}`** — Response payment + invoice link. Scope: owner/staff (A1).
-- **Status:** `200` · `401` · `403` · `404` · `409`.
-
----
-
-## D. Security & reliability
-
-1. Webhook: HMAC bắt buộc + kiểm mã/tiền + idempotent đúng 1 lần (RULE-16-03) —
-   test giả mạo/lặp là bắt buộc.
-2. Không trừ tiền lặp khi mạng chập chờn: key UK + transaction UK (ERD) trong cùng
-   transaction ghi payment.
-3. Tổng SUCCESS không vượt Total (RULE-16-01) — check trước mọi settle.
-
----
-
-## E. Open Questions / Decision Log
+| A1 | Callback theo định dạng IPN của VNPay (GET, tham số `vnp_*`, phản hồi `{RspCode, Message}` không bọc envelope); đổi cổng thì đổi endpoint này | IPN thật của VNPay là GET và chờ RspCode (ADR-0159, thay dạng chung `GatewayCallbackRequest` của bản T54) |
+| A2 | Chỉ một cổng được tích hợp ở GĐ2 | YAGNI; 08 §C |
+| A3 | Khách quay lại từ cổng thì giao diện hỏi `GET /me/payment-transactions/{id}` (không tin tham số trên URL quay về) | Kết quả chỉ tin từ callback đã ký |
 
 | ID | Câu hỏi | Trạng thái | Gốc |
 |---|---|---|---|
-| Q1 | Base URL + versioning | TBD (PO, chung) | — |
-| Q2 | Envelope | DECIDED theo convention | convention |
-| Q3 | Thanh toán từng phần nhiều Payment/1 invoice có cho không (RULE-16-01 cho phép tổng lũy kế)? | TBD (PO) — như order Q5 | RULE-16-01 |
-| Q4 | `transactionCode` format + ai sinh? | TBD (BE) | ERD UK |
-| Q5 | `gatewayUrl` trả ở create hay FE tự dựng? (A: trả về — PROPOSED) | TBD (BE/FE) | VerifyPayment |
-| Q6 | Danh sách cổng (`provider` values) chốt? | TBD (PO) | RULE-16-02 ví dụ |
-| Q7 | Tiền mặt thừa/thiếu (thối lại) ghi ở đâu? | TBD (PO) | docs không nêu |
-| Q8 | Callback allowlist IP + xoay secret HMAC? | TBD (BE/Ops) | RULE-16-03 |
-| Q9 | Timeout cổng bao lâu thì được cancel (ai bấm)? | TBD (PO) | RULE-16-05 (timeout) |
+| Q1 | Chọn VNPay, ZaloPay hay MoMo và đăng ký tài khoản sandbox | Đã chốt: VNPay; đăng ký sandbox là phụ thuộc bên ngoài (08 §G, ADR-0137) | time.md T65 |
+| Q2 | Có giới hạn IP của cổng được gọi callback không | Đã chốt: không allowlist IP, tin chữ ký HMAC-SHA512 + số tiền + idempotent (08 §G, ADR-0137 D4) | BR-TG-07 |
+| Q3 | Cổng có hỗ trợ hủy phiên chưa thanh toán không | Đã chốt: VNPay không hủy được phiên; giao dịch hết hạn bằng ST11 (08 §G, ADR-0137 D3) | 03 #15 Giao dịch#5 |
 
 ---
 
-## F. OpenAPI 3.1 YAML
+## F. OpenAPI 3.1
 
-Single source of truth: [`./openapi/payment-v1.yaml`](./openapi/payment-v1.yaml).
+[`./openapi/payment-v1.yaml`](./openapi/payment-v1.yaml)

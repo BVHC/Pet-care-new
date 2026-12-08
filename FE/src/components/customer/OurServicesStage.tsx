@@ -1,71 +1,84 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Moon, Scissors, Footprints, Stethoscope, ArrowRight, Sparkles } from 'lucide-react'
+import { Moon, Scissors, Stethoscope, ArrowRight, Sparkles } from 'lucide-react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { usePublicServiceList } from '@/shared/hooks/usePublicSite'
+import type { ServiceGroup } from '@/shared/types/catalog'
+import { servicePriceLabel } from '@/shared/utils/public-format'
 
 gsap.registerPlugin(ScrollTrigger)
 
-interface ServiceItem {
-  id: string
-  num: string
+/** Một bước của sân khấu = một nhóm dịch vụ có dữ liệu (UC15), nên tối đa 3 bước dù chuỗi có bao nhiêu dịch vụ. */
+interface GroupMeta {
   title: string
-  subtitle: string
   desc: string
   img: string
   circleBg: string
   icon: React.ReactNode
-  perk: string
+  /** Lưu trú không đặt qua lịch hẹn (BookingPage chỉ nhận khám / tiêm và thẩm mỹ): dẫn tới chi nhánh để gọi đặt chỗ. */
+  cta: { to: string; label: string }
 }
 
-const SERVICES: ServiceItem[] = [
-  {
-    id: 'walking',
-    num: '01',
-    title: 'DẮT DẠO NGOÀI TRỜI',
-    subtitle: 'DOG WALKING & PLAY',
-    desc: 'Huấn luyện viên dắt dạo riêng theo thể lực từng bé trong công viên xanh, chơi bóng ném tennis, 100% không ghép đàn lạ gây căng thẳng.',
-    img: '/imgs/slide1.png',
-    circleBg: '#fde8ec',
-    icon: <Footprints size={24} />,
-    perk: 'Vận động ngoài trời 45 phút mỗi ngày',
-  },
-  {
-    id: 'grooming',
-    num: '02',
-    title: 'SPA & CẮT TỈA LÔNG',
-    subtitle: 'BATHING & STYLING',
-    desc: 'Tắm thảo mộc hữu cơ khử mùi, cắt mài móng, vệ sinh tai kẽ chân, sấy phồng tơi xốp và tạo kiểu Teddy Bear độc quyền.',
-    img: '/imgs/slide2.png',
-    circleBg: '#eaf4fb',
-    icon: <Scissors size={24} />,
-    perk: 'Tặng xịt dưỡng lông thơm thảo dược 7 ngày',
-  },
-  {
-    id: 'overnight',
-    num: '03',
-    title: 'KHÁCH SẠN LƯU TRÚ',
-    subtitle: 'OVERNIGHT CARE 24/7',
-    desc: 'Phòng riêng máy lạnh 24-26°C, đệm êm ấm áp, 100% không chuồng nhốt. Camera Live Cam 24/7 xem bé ngủ và nói chuyện qua App.',
-    img: '/imgs/slide3.png',
-    circleBg: '#f7d6dc',
-    icon: <Moon size={24} />,
-    perk: 'Live Cam FHD 24/7 trực tiếp trên điện thoại',
-  },
-  {
-    id: 'vet',
-    num: '04',
-    title: 'BÁC SĨ & DINH DƯỠNG',
-    subtitle: 'VET CARE & NUTRITION',
-    desc: 'Đội ngũ bác sĩ thú y trực 24/7 kiểm tra lâm sàng hàng ngày. Thực đơn ức gà và bò tươi áp chảo nấu mới mỗi bữa.',
+const GROUPS: Record<ServiceGroup, GroupMeta> = {
+  MEDICAL: {
+    title: 'KHÁM & TIÊM PHÒNG',
+    desc: 'Khám và tiêm phòng tại chi nhánh, do bác sĩ thú y thực hiện.',
     img: '/imgs/i4.png',
     circleBg: '#e4f8ec',
     icon: <Stethoscope size={24} />,
-    perk: 'Thực đơn dinh dưỡng nấu mới 100% theo bữa',
+    cta: { to: '/booking', label: 'ĐẶT LỊCH NGAY' },
+  },
+  GROOMING: {
+    title: 'SPA & CẮT TỈA LÔNG',
+    desc: 'Tắm, cắt tỉa và chăm sóc vệ sinh cho thú cưng.',
+    img: '/imgs/slide2.png',
+    circleBg: '#eaf4fb',
+    icon: <Scissors size={24} />,
+    cta: { to: '/booking', label: 'ĐẶT LỊCH NGAY' },
+  },
+  BOARDING: {
+    title: 'KHÁCH SẠN LƯU TRÚ',
+    desc: 'Gửi thú cưng theo loại chuồng, tính giá theo đêm. Đặt chỗ qua số điện thoại chi nhánh.',
+    img: '/imgs/slide3.png',
+    circleBg: '#f7d6dc',
+    icon: <Moon size={24} />,
+    cta: { to: '/branches', label: 'LIÊN HỆ CHI NHÁNH' },
+  },
+}
+
+const GROUP_ORDER: ServiceGroup[] = ['MEDICAL', 'GROOMING', 'BOARDING']
+const SCROLL_PER = 500 // px per service step
+
+const DEFAULT_SLIDES = [
+  {
+    id: 'MEDICAL' as ServiceGroup,
+    meta: GROUPS.MEDICAL,
+    perk: 'Khám tổng quát · Tiêm phòng · Siêu âm',
+    price: 'Tiêm phòng · Từ 50.000 đ',
+    doctorNote: true,
+    num: '01',
+  },
+  {
+    id: 'GROOMING' as ServiceGroup,
+    meta: GROUPS.GROOMING,
+    perk: 'Tắm spa khử mùi · Cắt tỉa tạo kiểu · Vệ sinh tai móng',
+    price: 'Tắm & sấy · Từ 120.000 đ',
+    doctorNote: true,
+    num: '02',
+  },
+  {
+    id: 'BOARDING' as ServiceGroup,
+    meta: GROUPS.BOARDING,
+    perk: 'Phòng điều hòa riêng · Camera Live 24/7 · Sân chơi ngoài trời',
+    price: 'Khách sạn lưu trú · Từ 150.000 đ/đêm',
+    doctorNote: false,
+    num: '03',
   },
 ]
 
 export const OurServicesStage: React.FC = () => {
+  const services = usePublicServiceList()
   const [activeIndex, setActiveIndex] = useState<number>(0)
   const [unlocked, setUnlocked] = useState<boolean>(false)
   const prevIndexRef = useRef<number>(0)
@@ -79,12 +92,40 @@ export const OurServicesStage: React.FC = () => {
   const descRef = useRef<HTMLParagraphElement>(null)
   const perkRef = useRef<HTMLDivElement>(null)
 
+  // Nhóm nào có dịch vụ thì thành một bước; nếu API chưa có hoặc rỗng thì dùng các bước trang trí mặc định để sân khấu luôn hiện.
+  const slides = useMemo(
+    () => {
+      const fromApi = GROUP_ORDER.flatMap((group) => {
+        const list = (services.data ?? []).filter((s) => s.group === group)
+        if (list.length === 0) return []
+        const cheapest = list.reduce((a, b) => (b.price < a.price ? b : a))
+        const names = list.map((s) => s.name)
+        return [
+          {
+            id: group,
+            meta: GROUPS[group],
+            perk: names.length > 3 ? `${names.slice(0, 3).join(' · ')} +${names.length - 3}` : names.join(' · '),
+            price: `${cheapest.name} · ${servicePriceLabel(cheapest)}`,
+            // BR-CK-02: khám, tiêm, thẩm mỹ kèm ghi chú chi phí thực tế; lưu trú tính giá theo đêm thì không.
+            doctorNote: group !== 'BOARDING',
+          },
+        ]
+      }).map((slide, i) => ({ ...slide, num: String(i + 1).padStart(2, '0') }))
+
+      if (fromApi.length > 0) return fromApi
+      return DEFAULT_SLIDES
+    },
+    [services.data],
+  )
+  const count = slides.length
+
   // Animate content when activeIndex changes
   useEffect(() => {
     const prev = prevIndexRef.current
     if (prev === activeIndex) return
     const goingForward = activeIndex > prev
     prevIndexRef.current = activeIndex
+    if (!numRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     const tl = gsap.timeline()
 
@@ -121,58 +162,78 @@ export const OurServicesStage: React.FC = () => {
     )
   }, [activeIndex])
 
-  // ScrollTrigger: pin section and scrub through 4 services (first pass only)
+  // ScrollTrigger: pin section và cuộn lướt qua các dịch vụ. Dựng lại khi slides hoặc số bước đổi.
   useEffect(() => {
     const section = sectionRef.current
-    if (!section) return
+    if (!section || count < 2) return
 
-    const SCROLL_PER = 500 // px per service step
-    const total = SCROLL_PER * (SERVICES.length - 1) // 1500px
+    const total = SCROLL_PER * (count - 1)
 
-    stRef.current = ScrollTrigger.create({
-      trigger: section,
-      start: 'top top',
-      end: `+=${total}`,
-      pin: true,
-      scrub: 0.5,
-      snap: {
-        snapTo: 1 / (SERVICES.length - 1),
-        duration: { min: 0.2, max: 0.45 },
-        delay: 0.04,
-        ease: 'power2.inOut',
-      },
-      onUpdate: (self) => {
-        const idx = Math.min(
-          SERVICES.length - 1,
-          Math.round(self.progress * (SERVICES.length - 1))
-        )
-        setActiveIndex((prev) => (prev !== idx ? idx : prev))
-      },
-      onLeave: () => {
-        // First pass complete — unlock click mode
+    const mm = gsap.matchMedia()
+
+    mm.add('(min-width: 769px) and (prefers-reduced-motion: no-preference)', () => {
+      // Desktop: bật pin + scrub liên tục
+      stRef.current = ScrollTrigger.create({
+        trigger: section,
+        start: 'top top',
+        end: `+=${total}`,
+        pin: true,
+        scrub: 0.5,
+        anticipatePin: 1,
+        snap: {
+          snapTo: 1 / (count - 1),
+          duration: { min: 0.2, max: 0.45 },
+          delay: 0.04,
+          ease: 'power2.inOut',
+        },
+        onUpdate: (self) => {
+          const idx = Math.min(count - 1, Math.round(self.progress * (count - 1)))
+          setActiveIndex((prev) => (prev !== idx ? idx : prev))
+        },
+      })
+      return () => {
         stRef.current?.kill()
         stRef.current = null
-        setUnlocked(true)
-        setActiveIndex(SERVICES.length - 1)
-        // Wait for pin spacer removal + React re-render before refreshing downstream STs
-        requestAnimationFrame(() => {
-          ScrollTrigger.refresh()
-        })
-      },
+      }
+    })
+
+    // Giảm chuyển động: không ghim màn hình khi cuộn, các chấm chuyển bước bằng cú bấm.
+    mm.add('(min-width: 769px) and (prefers-reduced-motion: reduce)', () => {
+      setUnlocked(true)
+    })
+
+    mm.add('(max-width: 768px)', () => {
+      // Mobile: disable pin — chuyển bước bằng cú bấm vào chấm
+      section.style.height = 'auto'
+      section.style.minHeight = '100vh'
+      setUnlocked(true)
+      return () => {}
+    })
+
+    requestAnimationFrame(() => {
+      ScrollTrigger.refresh()
     })
 
     return () => {
       stRef.current?.kill()
       stRef.current = null
+      mm.revert()
     }
-  }, [])
+  }, [count, slides])
 
-  const service = SERVICES[activeIndex]
+  // Có / mất section (hoặc đổi số bước) làm đổi bố cục phía dưới: đo lại mọi ScrollTrigger, kể cả các pin khác của trang chủ.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => ScrollTrigger.refresh())
+    return () => cancelAnimationFrame(frame)
+  }, [services.status, count])
+
+  const index = Math.min(activeIndex, count - 1)
+  const service = slides[index]
 
   return (
     <section
       ref={sectionRef}
-      className="relative w-full overflow-hidden bg-[#fbeee8] select-none"
+      className="relative w-full overflow-hidden bg-[#fdf6ec] select-none"
       style={{ height: '100vh', minHeight: '660px' }}
     >
       <div className="relative w-full h-full flex flex-col justify-between pt-20 sm:pt-24 pb-4 sm:pb-5 px-4 sm:px-8 md:px-12">
@@ -180,11 +241,11 @@ export const OurServicesStage: React.FC = () => {
         {/* 1. TOP HEADER */}
         <div className="relative text-center w-full z-10 shrink-0">
           <div className="relative inline-block">
-            <h2 className="font-bayon text-[#a43324] text-[clamp(26px,3.8vw,52px)] leading-[0.95] tracking-normal uppercase">
+            <h2 className="font-friendly font-extrabold text-accent text-[clamp(26px,3.8vw,52px)] leading-[1.05] tracking-normal uppercase">
               DỊCH VỤ CỦA CHÚNG TÔI
             </h2>
             {/* Tennis ball */}
-            <div className="absolute -top-2 right-[-22px] sm:right-[-28px] w-6 h-6 sm:w-7 sm:h-7 rounded-full drop-shadow-md flex items-center justify-center -rotate-12 animate-bounce pointer-events-none">
+            <div className="absolute -top-2 right-[-22px] sm:right-[-28px] w-6 h-6 sm:w-7 sm:h-7 rounded-full drop-shadow-md flex items-center justify-center -rotate-12 animate-bounce motion-reduce:animate-none pointer-events-none">
               <svg viewBox="0 0 100 100" className="w-full h-full">
                 <circle cx="50" cy="50" r="47" fill="#d4f016" stroke="#c0dc05" strokeWidth="2" />
                 <path d="M20 18 C38 32 38 68 20 82" stroke="#ffffff" strokeWidth="6" strokeLinecap="round" fill="none" />
@@ -194,15 +255,17 @@ export const OurServicesStage: React.FC = () => {
           </div>
 
           {/* Scroll hint — fade out after first service */}
-          <div
-            className="mt-1 flex items-center justify-center gap-1.5 text-[#a43324]/70 text-[10px] sm:text-[11px] font-semibold tracking-widest uppercase transition-opacity duration-500"
-            style={{ opacity: activeIndex === 0 ? 1 : 0 }}
-          >
-            <span>Cuộn để khám phá</span>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <path d="M12 5v14M5 12l7 7 7-7" />
-            </svg>
-          </div>
+          {count > 1 && (
+            <div
+              className="mt-1 flex items-center justify-center gap-1.5 text-accent/70 text-[10px] sm:text-[11px] font-semibold tracking-widest uppercase transition-opacity duration-500"
+              style={{ opacity: index === 0 ? 1 : 0 }}
+            >
+              <span>Cuộn để khám phá</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M12 5v14M5 12l7 7 7-7" />
+              </svg>
+            </div>
+          )}
         </div>
 
         {/* 2. MAIN STAGE */}
@@ -212,7 +275,7 @@ export const OurServicesStage: React.FC = () => {
           <div className="absolute left-0 sm:left-2 top-0 sm:top-2 z-20 pointer-events-none">
             <div
               ref={numRef}
-              className="font-bayon text-[#a43324] text-[48px] sm:text-[68px] md:text-[84px] leading-none tracking-tighter opacity-90"
+              className="font-friendly font-extrabold text-accent text-[48px] sm:text-[68px] md:text-[84px] leading-none tracking-tighter opacity-90"
             >
               {service.num}
             </div>
@@ -222,95 +285,105 @@ export const OurServicesStage: React.FC = () => {
           <div
             ref={circleRef}
             className="relative w-[180px] h-[180px] sm:w-[240px] sm:h-[240px] md:w-[280px] md:h-[280px] lg:w-[320px] lg:h-[320px] rounded-full flex items-center justify-center shadow-[0_20px_45px_rgba(164,51,36,0.08)] transition-colors duration-500"
-            style={{ backgroundColor: service.circleBg }}
+            style={{ backgroundColor: service.meta.circleBg }}
           >
             <img
               ref={imgRef}
-              src={service.img}
-              alt={service.title}
+              src={service.meta.img}
+              alt=""
               className="w-[84%] h-[84%] object-contain drop-shadow-[0_16px_28px_rgba(105,52,19,0.16)]"
             />
           </div>
 
-          {/* Right: icon dots + connecting line */}
-          <div className="absolute right-0 sm:right-2 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2.5 sm:gap-3 items-center">
-            <div className="absolute inset-x-1/2 top-5 bottom-5 -translate-x-1/2 w-[1.5px] bg-[#a43324]/20 -z-10 rounded-full" />
-            {SERVICES.map((s, idx) => {
-              const isActive = idx === activeIndex
-              return (
-                <button
-                  key={s.id}
-                  onClick={() => {
-                    if (unlocked) {
-                      prevIndexRef.current = activeIndex
-                      setActiveIndex(idx)
-                    } else {
-                      const section = sectionRef.current
-                      if (!section) return
-                      const SCROLL_PER = 500
-                      const sectionTop = section.getBoundingClientRect().top + window.scrollY
-                      window.scrollTo({ top: sectionTop + idx * SCROLL_PER, behavior: 'smooth' })
-                    }
-                  }}
-                  aria-label={`Dịch vụ ${s.title}`}
-                  className={`rounded-full flex items-center justify-center transition-all duration-300 shadow-md ${
-                    isActive
-                      ? 'w-10 h-10 sm:w-11 sm:h-11 bg-[#a43324] text-white ring-2 ring-white scale-110'
-                      : 'w-8 h-8 sm:w-9 sm:h-9 bg-white/90 text-[#a43324] hover:bg-white hover:scale-105 border border-[#a43324]/20'
-                  }`}
-                >
-                  {s.icon}
-                </button>
-              )
-            })}
-          </div>
+          {/* Right: icon dots + connecting line (một bước thì không cần điều hướng) */}
+          {count > 1 && (
+            <div className="absolute right-0 sm:right-2 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2.5 sm:gap-3 items-center">
+              <div className="absolute inset-x-1/2 top-5 bottom-5 -translate-x-1/2 w-[1.5px] bg-accent/20 -z-10 rounded-full" />
+              {slides.map((s, idx) => {
+                const isActive = idx === index
+                return (
+                  <button
+                    key={s.id}
+                    onClick={() => {
+                      if (unlocked || !stRef.current) {
+                        prevIndexRef.current = activeIndex
+                        setActiveIndex(idx)
+                      } else {
+                        const st = stRef.current
+                        const targetScroll = st.start + (idx / (count - 1)) * (st.end - st.start)
+                        window.scrollTo({ top: targetScroll, behavior: 'smooth' })
+                      }
+                    }}
+                    aria-label={`Dịch vụ ${s.meta.title}`}
+                    aria-current={isActive ? 'true' : undefined}
+                    className={`rounded-full flex items-center justify-center transition-all duration-300 shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                      isActive
+                        ? 'w-10 h-10 sm:w-11 sm:h-11 bg-accent text-white ring-2 ring-white scale-110'
+                        : 'w-8 h-8 sm:w-9 sm:h-9 bg-white/90 text-accent hover:bg-white hover:scale-105 border border-accent/20'
+                    }`}
+                  >
+                    {s.meta.icon}
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </div>
 
         {/* 3. BOTTOM: info + CTA */}
-        <div className="relative w-full max-w-6xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-2.5 sm:gap-3 z-20 pt-2 border-t border-[#a43324]/15 shrink-0">
+        <div className="relative w-full max-w-6xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-2.5 sm:gap-3 z-20 pt-2 border-t border-accent/15 shrink-0">
           <div className="max-w-lg">
             <div
               ref={perkRef}
-              className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/95 rounded-full text-[10px] sm:text-[11px] font-black tracking-wider text-[#a43324] uppercase mb-1.5 shadow-sm border border-[#a43324]/10"
+              className="inline-flex max-w-full items-center gap-1.5 px-3 py-1 bg-white/95 rounded-full text-[10px] sm:text-[11px] font-black tracking-wider text-accent uppercase mb-1.5 shadow-sm border border-accent/10"
             >
               <Sparkles size={12} className="text-amber-500 shrink-0" />
-              <span>{service.perk}</span>
+              <span className="truncate">{service.perk}</span>
             </div>
             <h3
               ref={titleRef}
-              className="font-bayon text-[#a43324] text-[22px] sm:text-[30px] md:text-[36px] leading-[0.95] tracking-tight uppercase"
+              className="font-friendly font-bold text-accent text-[22px] sm:text-[30px] md:text-[36px] leading-[1.05] tracking-tight uppercase"
             >
-              {service.title}
+              {service.meta.title}
             </h3>
             <p
               ref={descRef}
               className="mt-1 text-xs sm:text-[13px] font-semibold text-[#70584b] leading-relaxed line-clamp-2 max-w-md"
             >
-              {service.desc}
+              {service.meta.desc}
             </p>
           </div>
 
-          <div className="flex items-center pb-1">
+          <div className="flex flex-col items-end gap-1.5 pb-1">
+            {/* Starting Price Pill */}
+            <span className="bg-[#faebe4] text-accent text-xs font-bold px-3 py-1 rounded-full border border-accent/15 whitespace-nowrap">
+              {service.price}
+            </span>
+            {service.doctorNote && (
+              <span className="max-w-[16rem] text-right text-[11px] font-medium leading-snug text-[#70584b]">
+                Chi phí thực tế phụ thuộc chỉ định của bác sĩ
+              </span>
+            )}
             <Link
-              to="/booking"
-              className="inline-flex items-center gap-2 rounded-full bg-[#a43324] hover:bg-[#89271b] px-6 sm:px-8 py-2.5 sm:py-3 font-bayon text-lg sm:text-xl text-white uppercase tracking-wider shadow-[0_10px_22px_rgba(164,51,36,0.3)] -rotate-2 hover:rotate-0 hover:scale-105 active:scale-95 transition-all duration-200"
+              to={service.meta.cta.to}
+              className="inline-flex items-center gap-2 rounded-full bg-accent hover:bg-accent-hover px-6 sm:px-8 py-2.5 sm:py-3 font-friendly font-bold text-lg sm:text-xl text-white uppercase tracking-wider shadow-[0_10px_22px_rgba(164,51,36,0.3)] -rotate-2 hover:rotate-0 hover:scale-105 active:scale-95 transition-all duration-200 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
-              <span>ĐẶT LỊCH NGAY</span>
+              <span>{service.meta.cta.label}</span>
               <ArrowRight size={16} className="rotate-2" />
             </Link>
           </div>
         </div>
 
         {/* 4. Bottom progress bar */}
-        <div className="absolute bottom-0 left-0 right-0 h-1 bg-[#a43324]/15 z-30">
+        <div className="absolute bottom-0 left-0 right-0 h-1 bg-accent/15 z-30">
           <div
-            className="h-full bg-[#a43324] transition-all duration-300 ease-out"
-            style={{ width: `${((activeIndex + 1) / SERVICES.length) * 100}%` }}
+            className="h-full bg-accent transition-all duration-300 ease-out"
+            style={{ width: `${((index + 1) / count) * 100}%` }}
           />
         </div>
       </div>
 
-      {/* Seamless transition into StackingProcessCards (#faebe4) */}
+      {/* Seamless transition into StackingProcessCards (#382417 slab toi) */}
       <div className="w-full overflow-hidden leading-none absolute bottom-0 left-0 right-0 z-20 pointer-events-none">
         <svg
           viewBox="0 0 1440 32"
@@ -321,7 +394,7 @@ export const OurServicesStage: React.FC = () => {
         >
           <path
             d="M0,32 C480,0 960,0 1440,32 L1440,32 L0,32 Z"
-            fill="#faebe4"
+            fill="#382417"
           />
         </svg>
       </div>

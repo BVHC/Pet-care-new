@@ -1,15 +1,16 @@
 package com.petcare.platform.exception;
 
 /**
- * Optimistic lock conflict (docs/convention/backend/04-exception-handling.md §4.1).
+ * Dữ liệu bị thao tác khác thay đổi đồng thời (khóa, tranh chấp chỗ cuối cùng...). Client nên tải lại rồi thử lại.
  */
-public class ConcurrencyConflictException extends RuntimeException {
+public class ConcurrencyConflictException extends PlatformException {
 
     private final String resourceType;
-    private final Object resourceId;
+    private final transient Object resourceId;
 
     public ConcurrencyConflictException(String resourceType, Object resourceId) {
-        super(String.format("Concurrency conflict on %s: %s", resourceType, resourceId));
+        super(ErrorCode.CONCURRENCY_CONFLICT,
+                resourceType + " #" + resourceId + " vừa bị thay đổi bởi thao tác khác, vui lòng tải lại và thử lại");
         this.resourceType = resourceType;
         this.resourceId = resourceId;
     }

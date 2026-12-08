@@ -1,164 +1,107 @@
-# Appointment API v1 — Thiết kế từ `docs/` (Source of Truth)
+# Appointment API v1 — Pet Care v16
 
-> **Phạm vi:** Domain Appointment & Scheduling (Module 06): giữ chỗ 15 phút,
-> vòng đời lịch hẹn (FSM-4.2), kiểm tra xung đột 3 chiều, đổi lịch nguyên tử.
-> **Nguồn chân lý:** `docs/01-business-operations.md` (`01#6`), `docs/02-business-rules.md`
-> (RULE-06-01→14), `docs/03-state-machines.md` (FSM-4.1 BookingHold, FSM-4.2 Appointment),
-> `docs/04-glossary.md` (`06`), `docs/05-domain-model.md` (`4.6`),
-> `docs/06-erd.md` (`booking_holds`/`appointments`/`appointment_stage_histories`).
-> **Contract máy đọc:** [`./openapi/appointment-v1.yaml`](./openapi/appointment-v1.yaml).
+> **Module:** LH · **Owner:** BE-1. Khung giờ trống, đặt lịch, xem, đổi khung, hủy lịch hẹn; hạn chế đặt online.
+> **Nguồn chân lý:** 01 UC39, UC40; 02 BR-LH-01…12, BR-TK-19, BR-KH-05, BR-TB-01, 06; 03 #3 Lịch hẹn; 04 §5; 05 §5 (appointments, booking_restrictions).
+> **Contract máy đọc:** [`./openapi/appointment-v1.yaml`](./openapi/appointment-v1.yaml) — sinh cùng lúc với file này nên luôn khớp.
 
-**Legend:** `CONFIRMED` = có trong docs · `ASSUMPTION (A#)` = suy luận ít-nhất ·
-`TBD (Q#)` = cần PO quyết định (xem mục E). Mọi method/path/shape là **PROPOSED**.
-Envelope DECIDED theo convention `04-exception-handling`.
+**Legend:** `CONFIRMED` = có trong docs · `ASSUMPTION (A#)` = suy luận ít phát minh nhất · `TBD (Q#)` = cần quyết định (mục E). Method/path/shape là **PROPOSED** theo quy ước chung ở [`00-method.md`](./00-method.md); envelope, mã lỗi, phân trang, kiểu dữ liệu theo mục 3 của file đó.
 
-**Đóng băng phạm vi:**
-- `ExpireHold`, `ReleaseStoreResource`, `ReleaseStaffSlot`, `SendAppointmentReminder`
-  là system-internal/effects — không expose API.
-- `ManageStoreSchedule`/`CoordinateSchedule` (điều phối lịch toàn Store) thuộc về
-  Module 08 Workforce — ở đây chỉ có `AssignStaff` gắn staff vào appointment cụ thể.
-- `CheckAvailability` là op của System — expose dạng read `GET …/availability`
-  phục vụ FE chọn slot (derived read, không thêm hiệu ứng).
-- Walk-in tạo appointment nội bộ qua cầu nối M07 (`channel=WALK_IN` + `queue_entry_id`
-  bắt buộc theo CHECK constraint) — không tạo trực tiếp qua `POST /appointments`
-  với channel WALK_IN (server từ chối, A1).
-- Chính sách cọc/hoàn-phạt cọc (RULE-06-05/09) chưa số hóa → TBD Q8; contract chỉ chốt
-  `cancellation_reason` bắt buộc + giải phóng tài nguyên.
+**Đóng băng phạm vi (không có endpoint):**
+- Check-in lịch hẹn (Lịch hẹn#3) là một phần của tiếp nhận Visit: `POST /visits` ở module visit. Hoàn tất (#7) và hủy lượt (#8) cũng đi từ Visit.
+- Hủy do phòng khám (#5) không có endpoint: chạy theo sự kiện ngày nghỉ / thu hẹp giờ, thú mất, chuyển chủ (06-module-contracts §3).
+- ST03 nhắc lịch hẹn, ST05 chuyển NO_SHOW (#6) là tác vụ hệ thống.
+- Cấu hình quota (UC42) thuộc module branch.
 
 ---
 
-## A. Confirmed Appointment API (16 endpoints)
+## A. Danh sách endpoint (9)
 
-| # | Endpoint (proposed) | Business operation (CONFIRMED) |
+| # | Endpoint | Thao tác | Use case | Rule |
+|---|---|---|---|---|
+| 1 | `GET /branches/{branchId}/available-slots` | Xem khung giờ trống | UC39 | BR-LH-01, 02, 03, 04, BR-LT-18 |
+| 2 | `POST /appointments` | Đặt lịch hẹn | UC39 | BR-LH-01…05, 09, BR-KH-05, BR-TK-19, BR-LT-18 |
+| 3 | `GET /appointments` | Danh sách lịch hẹn | UC40, UC44 | BR-LH-11, BR-TN-02 |
+| 4 | `GET /appointments/{appointmentId}` | Chi tiết lịch hẹn | UC40 | — |
+| 5 | `POST /appointments/{appointmentId}/reschedule` | Đổi khung giờ | UC40 | BR-LH-02, 03, 04, 05, 06 |
+| 6 | `POST /appointments/{appointmentId}/cancel` | Hủy lịch hẹn | UC40 | BR-LH-07, 09 |
+| 7 | `GET /me/booking-restriction` | Tình trạng hạn chế đặt online của tôi | UC39, UC58 | BR-LH-09 |
+| 8 | `GET /customers/{customerId}/booking-restriction` | Tình trạng hạn chế đặt online của khách | UC39 | BR-LH-09 |
+| 9 | `POST /customers/{customerId}/booking-restriction/lift` | Gỡ hạn chế sớm | UC39 | BR-LH-09, BR-QT-15 |
+
+---
+
+## B. Ma trận thiết kế
+
+| Thao tác | Actor | Quyền / phạm vi | Chuyển trạng thái | Idempotent | Ghi chú |
+|---|---|---|---|---|---|
+| Xem khung giờ trống | A02, A06 | Khách; lễ tân chi nhánh | — | — | Ngày nghỉ hoặc ngày không có giờ mở cửa trả mảng rỗng (A1). Khách chỉ thấy khung bắt đầu từ now + 24 giờ [CFG] và ngày hẹn ≤ hôm nay + 30 ngày [CFG]; lễ tân thấy mọi khung chưa bắt đầu (BR-LH-04). Khung AVAILABLE chưa giữ chỗ: đặt lịch kiểm lại (docs/adr/0046). |
+| Đặt lịch hẹn | A02, A06 | Khách: thú của mình · lễ tân: chi nhánh mình | — → BOOKED (Lịch hẹn#1); nhóm MEDICAL → Care Task#6 | — | Khách → channel ONLINE, lễ tân → COUNTER (A2). Nhóm MEDICAL: hủy nhắc tái khám đang chờ của thú và Care Task tái khám tương ứng (BR-TB-06, docs/adr/0084). |
+| Danh sách lịch hẹn | A02, A05, A06 | Khách: lịch của mình · nhân viên: chi nhánh mình | — | — | Khách: chỉ lịch có `customerId` là hồ sơ của mình (chủ lúc đặt); nhân viên: chi nhánh của mình, `branchId` khác → 403. Mọi bộ lọc là AND; `from > to` → trang rỗng; `checkInReady` rỗng / vắng / false = không lọc. `checkInReady=true`: lịch BOOKED, ngày hẹn hôm nay, giờ hẹn − `visit.check_in_early_minutes` ≤ now ≤ giờ hẹn + `appointment.no_show_after_minutes` [CFG] (BR-TN-02, 03, BR-LH-08). Tăng dần theo `slotDate`, `slotStart`, `appointmentId`. `page` < 0 → 0, `size` kẹp 1–100. `canReschedule` / `canCancel` theo người xem; BRANCH_MANAGER luôn false (docs/adr/0048). |
+| Chi tiết lịch hẹn | A02, A05, A06, A07, A08 | Khách: lịch của mình · nhân viên chi nhánh | — | — | `canReschedule` / `canCancel` theo người xem; BRANCH_MANAGER, VET, CARETAKER luôn false (docs/adr/0048). |
+| Đổi khung giờ | A02, A06 | Khách: lịch của mình · lễ tân chi nhánh | BOOKED → BOOKED (Lịch hẹn#2) | — | Cùng chi nhánh, cùng thú, cùng dịch vụ; muốn đổi khác thì hủy rồi đặt lại. Giữ mã lịch hẹn. Khung mới trùng khung hiện tại → 200, không ghi, không tăng số lần đổi. BR-LH-05 trên mọi chi nhánh, không tính chính lịch này. Không kiểm lại BR-LH-01, BR-LH-09, BR-KH-05; đổi khung xóa mốc đã nhắc (BR-LH-12) (docs/adr/0049). |
+| Hủy lịch hẹn | A02, A06 | Khách: lịch của mình · lễ tân chi nhánh | BOOKED → CANCELLED (Lịch hẹn#4) | — | Body không bắt buộc. Còn < 12 giờ [CFG] trước giờ hẹn → lateCancel = true và đánh giá hạn chế đặt online (BR-LH-09: đếm NO_SHOW + hủy muộn của lịch hẹn và đặt chỗ sau mốc max(now − 90 ngày, lần hạn chế gần nhất); đủ 3 [CFG] → hạn chế 30 ngày [CFG]). cancelSource = CUSTOMER (khách) / STAFF (lễ tân) (docs/adr/0049). |
+| Tình trạng hạn chế đặt online của tôi | A02 | Khách đang đăng nhập | — | — | FE hiển thị lý do và ngày hết hạn chế. Không bị hạn chế (chưa từng, đã hết hạn, đã gỡ) → restricted = false, restriction = null. Không chặn khi hồ sơ còn chờ quyết định liên kết (docs/adr/0055). |
+| Tình trạng hạn chế đặt online của khách | A05, A06 | Nhân viên | — | — | Toàn chuỗi: hạn chế gắn với khách, nhân viên chi nhánh nào cũng xem được. Không bị hạn chế → restricted = false, restriction = null (docs/adr/0055). |
+| Gỡ hạn chế sớm | A05, A06 | Lễ tân, BRANCH_MANAGER | — | — | Toàn chuỗi. Ghi audit BOOKING_RESTRICTION_LIFTED; không gửi thông báo cho khách. Thành công → restricted = false, restriction = null. Lần đánh giá vi phạm sau vẫn đếm từ starts_at của lần hạn chế vừa gỡ, nên vi phạm cũ không bị tính lại (docs/adr/0049, 0055). |
+
+---
+
+## C. Chi tiết endpoint
+
+### Slots
+
+- **`GET /branches/{branchId}/available-slots`** — Xem khung giờ trống. Query: `serviceId`, `date`. Response `200` mảng `Slot`. Lỗi: `400` `BR-LH-01` dịch vụ không đặt được tại chi nhánh (ngừng kinh doanh, nhóm Lưu trú, đang tắt) hoặc chi nhánh chưa nhận đặt lịch (lễ tân của chi nhánh DRAFT) · `BR-LT-18` dịch vụ nội trú (chỉ dùng qua nhập viện) · `401` · `403` Lễ tân xem chi nhánh khác · `404` Chi nhánh không tồn tại (khách: cả chi nhánh chưa hoạt động) hoặc dịch vụ không tồn tại.
+### Appointments
+
+- **`POST /appointments`** — Đặt lịch hẹn. Request `BookAppointmentRequest`. Response `201` `Appointment`. Lỗi: `400` `BR-LH-01` dịch vụ không đặt được / đang tắt tại chi nhánh, chi nhánh chưa ACTIVE · `BR-LT-18` dịch vụ nội trú (chỉ dùng qua nhập viện) · `BR-LH-02` khung không hợp lệ · `BR-LH-03` khung đã đủ quota · `BR-LH-04` ngoài khoảng 24 giờ – 30 ngày [CFG] (khách) hoặc khung đã bắt đầu (lễ tân) · `BR-LH-05` thú đã có 2 lịch BOOKED, trùng nhóm trong ngày hoặc trùng khung · `BR-LH-09` khách đang bị hạn chế đặt online (message kèm thời điểm hết hạn chế, giờ Việt Nam) · `BR-KH-05` thú đã mất · `BR-TK-19` hồ sơ còn chờ quyết định liên kết · `401` · `403` Lễ tân đặt lịch cho chi nhánh khác · `404` Thú cưng (kể cả thú của khách khác), dịch vụ hoặc chi nhánh không tồn tại (khách: cả chi nhánh chưa hoạt động).
+- **`GET /appointments`** — Danh sách lịch hẹn. Query: `branchId?`, `date?`, `from?`, `to?`, `status?`, `petId?`, `customerId?`, `checkInReady?`, `page?`, `size?`. Response `200` trang `Appointment`. Lỗi: `400` Tham số sai kiểu (`MALFORMED_REQUEST`); BR-TK-17 · `401` · `403` Sai vai trò hoặc nhân viên lọc chi nhánh khác.
+- **`GET /appointments/{appointmentId}`** — Chi tiết lịch hẹn. Response `200` `Appointment`. Lỗi: `400` Tham số sai kiểu (`MALFORMED_REQUEST`); BR-TK-17 · `401` · `403` Nhân viên xem lịch của chi nhánh khác · `404` Lịch hẹn không tồn tại hoặc không phải của khách đang đăng nhập.
+- **`POST /appointments/{appointmentId}/reschedule`** — Đổi khung giờ. Request `RescheduleRequest`. Response `200` `Appointment`. Lỗi: `400` `BR-LH-06` hết lượt đổi (3 [CFG]), khách đổi khi còn < 12 giờ [CFG] hoặc lễ tân đổi khi đã tới giờ hẹn · `BR-LH-04`, `BR-LH-02`, `BR-LH-05`, `BR-LH-03` với khung mới; tham số / body sai kiểu (`MALFORMED_REQUEST`, `VALIDATION_FAILED`); BR-TK-17 · `401` · `403` Sai vai trò hoặc lễ tân đổi lịch của chi nhánh khác · `404` Lịch hẹn không tồn tại hoặc không phải của khách đang đăng nhập · `409` Lịch không còn BOOKED (kiểm ngay sau khi khóa, trước mọi rule).
+- **`POST /appointments/{appointmentId}/cancel`** — Hủy lịch hẹn. Request `CancelAppointmentRequest`. Response `200` `Appointment`. Lỗi: `400` `BR-LH-07` đã tới giờ hẹn; tham số / body sai kiểu (`MALFORMED_REQUEST`, `VALIDATION_FAILED`); BR-TK-17 · `401` · `403` Sai vai trò hoặc lễ tân hủy lịch của chi nhánh khác · `404` Lịch hẹn không tồn tại hoặc không phải của khách đang đăng nhập · `409` Lịch không còn BOOKED, kể cả CHECKED_IN (kiểm ngay sau khi khóa, trước mọi rule).
+### Booking restrictions
+
+- **`GET /me/booking-restriction`** — Tình trạng hạn chế đặt online của tôi. Response `200` `RestrictionStatus`. Lỗi: `400` BR-TK-17 · `401` · `403`.
+- **`GET /customers/{customerId}/booking-restriction`** — Tình trạng hạn chế đặt online của khách. Response `200` `RestrictionStatus`. Lỗi: `400` Tham số sai kiểu (`MALFORMED_REQUEST`); BR-TK-17 · `401` · `403` Sai vai trò · `404` Khách hàng không tồn tại.
+- **`POST /customers/{customerId}/booking-restriction/lift`** — Gỡ hạn chế sớm. Request `LiftRestrictionRequest`. Response `200` `RestrictionStatus`. Lỗi: `400` Thiếu lý do / lý do quá 300 ký tự (`VALIDATION_FAILED`); body sai (`MALFORMED_REQUEST`); BR-TK-17 · `401` · `403` Sai vai trò · `404` Khách hàng không tồn tại · `409` Khách không đang bị hạn chế (chưa từng, đã hết hạn hoặc đã gỡ).
+
+### Schema
+
+Trường có `?` là không bắt buộc / có thể null. Kiểu `email`, `date`, `datetime`… theo mục 3 của `00-method.md`.
+
+- **`AppointmentStatus`** — enum: `BOOKED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `NO_SHOW`. 03 #3
+- **`Slot`** — {`slotStart`: string, `slotEnd`: string, `quota`: int32, `booked`: int32, `status`: AVAILABLE|FULL}
+- **`BookAppointmentRequest`** — {`petId`: int64, `branchId`: int64, `serviceId`: int64, `slotDate`: date, `slotStart`: string, `note?`: string}
+- **`Appointment`** — {`appointmentId`: int64, `code`: string, `customerId`: int64, `customerName`: string, `petId`: int64, `petName`: string, `branchId`: int64, `branchName`: string, `serviceId`: int64, `serviceName`: string, `serviceGroup`: MEDICAL|GROOMING, `slotDate`: date, `slotStart`: string, `status`: AppointmentStatus, `channel`: ONLINE|COUNTER, `rescheduleCount`: int32, `lateCancel`: boolean, `cancelSource?`: CUSTOMER|STAFF|CLINIC, `cancelReason?`: string, `cancelledAt?`: date-time, `note?`: string, `visitId?`: int64, `canReschedule`: boolean, `canCancel`: boolean}
+- **`RescheduleRequest`** — {`slotDate`: date, `slotStart`: string}
+- **`CancelAppointmentRequest`** — {`reason?`: string}
+- **`BookingRestriction`** — {`restrictionId`: int64, `customerId`: int64, `startsAt`: date-time, `endsAt`: date-time, `violationCount`: int32}
+- **`RestrictionStatus`** — {`restricted`: boolean, `restriction?`: BookingRestriction}
+- **`LiftRestrictionRequest`** — {`reason`: string}
+
+---
+
+## D. Bảo mật & độ tin cậy
+
+1. Khách đặt lịch cho thú mình là chủ hiện tại; xem / đổi / hủy lịch có `customerId` là hồ sơ của mình (chủ lúc đặt). Nhân viên chỉ thao tác lịch của chi nhánh mình.
+2. Đếm quota và INSERT trong cùng transaction có khóa theo chi nhánh × nhóm × khung (05 `appointments`), nên hai người không cùng lấy được chỗ cuối.
+3. Khách: kiểm thời hạn đặt 24 giờ / 30 ngày [CFG], hạn chế online, cờ chờ liên kết. Lễ tân: đặt mọi khung chưa bắt đầu và còn quota; giới hạn số lịch của thú vẫn áp dụng (BR-LH-04, 05).
+4. Gỡ hạn chế đặt online ghi audit (BR-LH-09).
+
+---
+
+## E. Giả định & câu hỏi mở
+
+| ID | Giả định | Lý do |
 |---|---|---|
-| 1 | `POST /holds` | `HoldSlot` (TTL 15m) — `01#6`, RULE-06-01 |
-| 2 | `POST /holds/{id}/release` | `ReleaseHold` — `01#6`, RULE-06-01 |
-| 3 | `POST /appointments` | `BookAppointment` (→ BOOKED) — `01#6`, RULE-06-01/02/10/11 |
-| 4 | `GET /appointments` | `ViewAppointment` (list, phân quyền RULE-06-14) |
-| 5 | `GET /appointments/{id}` | `ViewAppointment` (detail) |
-| 6 | `POST /appointments/{id}/confirm` | `ConfirmAppointment` (→ CONFIRMED) — RULE-06-01/03/10 |
-| 7 | `PATCH /appointments/{id}` | `UpdateAppointment` (trước check-in) — RULE-06-03 |
-| 8 | `POST /appointments/{id}/reschedule` | `RescheduleAppointment` (nguyên tử → BOOKED) — RULE-06-03/04/10/11 |
-| 9 | `POST /appointments/{id}/cancel` | `CancelAppointment` (→ CANCELLED) — RULE-06-05 |
-| 10 | `POST /appointments/{id}/check-in` | `CheckInAppointment` (→ CHECKED_IN) — RULE-06-06 |
-| 11 | `POST /appointments/{id}/start-service` | `StartAppointmentService` (→ IN_PROGRESS) — RULE-06-06 |
-| 12 | `POST /appointments/{id}/check-out` | `CheckOutAppointment` (→ COMPLETED) — RULE-06-06/07 |
-| 13 | `POST /appointments/{id}/no-show` | `MarkNoShow` (→ NO_SHOW) — RULE-06-09 |
-| 14 | `POST /appointments/{id}/abort` | `AbortAppointment` (→ ABORTED) — RULE-06-08 |
-| 15 | `POST /appointments/{id}/assign-staff` | `AssignStaff` — `01#6`, RULE-06-12 |
-| 16 | `GET /stores/{id}/availability` | `CheckAvailability` (read) — `01#6`, RULE-06-10/11 |
+| A1 | Khung giờ trống trả theo từng ngày; khách chỉ thấy khung trong khoảng đặt được, khung hết quota hiện FULL | BR-LH-02, 03, 04: không hiển thị khung ngoài khoảng, khung đủ quota hiện 'Hết chỗ' |
+| A2 | Lễ tân đặt hộ không truyền customerId; khách của lịch là chủ hiện tại của thú | BR-LH-01: lịch gồm 1 thú; 05 `appointments.customer_id` = chủ |
+| A3 | Danh sách chờ check-in là bộ lọc `checkInReady=true` của danh sách lịch hẹn | BR-TN-02: chỉ hiển thị lịch trong cửa sổ check-in |
+| A4 | Lý do hủy không bắt buộc khi khách / lễ tân hủy lịch BOOKED | BR-LH-07 không yêu cầu lý do |
+
+Không có câu hỏi mở.
 
 ---
 
-## B. API Design Matrix
+## F. OpenAPI 3.1
 
-| Operation | Actor | Preconditions | Business Rules | Method | Endpoint (proposed) | Auth | Authorization | State Transition | Idempotency | Notes / Trace |
-|---|---|---|---|---|---|---|---|---|---|---|
-| HoldSlot | Customer / Receptionist | Slot còn trống | RULE-06-01 (TTL 900s) | POST | `/holds` | Bearer | Owner intent | `[*] → HOLDING` + `SlotHeld` (`expires_at=+15m`) | Mỗi call là hold mới (non-idempotent) | Khóa resource+staff+pet 15m |
-| ReleaseHold | Customer / Receptionist | Hold còn `HOLDING` | RULE-06-01 | POST | `/holds/{id}/release` | Bearer | Owner hold | `HOLDING → RELEASED` | Idempotent | — |
-| BookAppointment | Customer/Receptionist/Caregiver | 4 điều kiện RULE-06-02 | RULE-06-01/02/10/11 (triple guard) | POST | `/appointments` | Bearer | Quyền trên Pet (owner/caregiver ACTIVE) | `[*] → BOOKED` + `AppointmentBooked` (hold dùng → CONFIRMED hold) | Non-idempotent (slot tiêu thụ) | Fail guard nào → 409 + code tương ứng (`RESOURCE_CAPACITY_EXCEEDED` / `PET_SCHEDULE_COLLISION` CONFIRMED) |
-| ViewAppointment | Customer/Caregiver/Staff/Manager | — | RULE-06-14 (customer chỉ pet mình; staff all-store) | GET | `/appointments…` | Bearer | Scope theo role | none | Idempotent | — |
-| ConfirmAppointment | Receptionist (/System) | `BOOKED` + đủ resource/staff | RULE-06-01/03/10 | POST | `…/confirm` | Bearer | Receptionist (System auto-confirm TBD Q9) | `BOOKED → CONFIRMED` | Idempotent | — |
-| UpdateAppointment | Receptionist | Trước check-in | RULE-06-03 | PATCH | `/appointments/{id}` | Bearer | Receptionist | none (đổi service/notes) | Idempotent | Đổi giờ → dùng reschedule, không PATCH. Đổi nhân sự → dùng `…/assign-staff` (RULE-06-12 guard), không PATCH — RULE-06-03 không hậu thuẫn sửa `staffId` qua UpdateAppointment |
-| RescheduleAppointment | Customer / Receptionist | `BOOKED`/`CONFIRMED` | RULE-06-03/04/10/11 (atomic swap + rollback) | POST | `…/reschedule` | Bearer | Owner booking / receptionist | `BOOKED/CONFIRMED → BOOKED` + `AppointmentRescheduled` | Non-idempotent (giữ slot mới) | Thất bại → giữ nguyên lịch cũ (rollback CONFIRMED) |
-| CancelAppointment | Customer / Receptionist | `BOOKED`/`CONFIRMED`/`CHECKED_IN` | RULE-06-05 (`cancellation_reason` bắt buộc + release + cọc theo policy TBD Q8) | POST | `…/cancel` | Bearer | Owner / receptionist | `→ CANCELLED` + `AppointmentCancelled` | Idempotent | — |
-| CheckInAppointment | Receptionist | `BOOKED`/`CONFIRMED` | RULE-06-06 | POST | `…/check-in` | Bearer | Receptionist | `→ CHECKED_IN` | Idempotent | Từ `BOOKED` thẳng được (FSM CONFIRMED) |
-| StartAppointmentService | Vet / Groomer | `CHECKED_IN` | RULE-06-06 (+ chuyên môn 09/11) | POST | `…/start-service` | Bearer | Staff chuyên môn được phân công | `CHECKED_IN → IN_PROGRESS` | Idempotent | — |
-| CheckOutAppointment | Receptionist | `IN_PROGRESS` + phiên chuyên môn xong | RULE-06-06/07 (cấm nhảy `CHECKED_IN→COMPLETED`) | POST | `…/check-out` | Bearer | Receptionist | `IN_PROGRESS → COMPLETED` + handoff `CreateInvoice` | Idempotent | COMPLETED/CANCELLED bất biến |
-| MarkNoShow | Receptionist (/System) | Quá grace period, `BOOKED`/`CONFIRMED` | RULE-06-09 (release + trừ cọc theo policy TBD Q8) | POST | `…/no-show` | Bearer | Receptionist | `→ NO_SHOW` | Idempotent | Grace period PROPOSED 15m (docs "ví dụ", TBD Q7) |
-| AbortAppointment | Vet / Groomer | `IN_PROGRESS` + nguy cơ | RULE-06-08 (`abort_reason` bắt buộc + incident + hoàn phần chưa làm) | POST | `…/abort` | Bearer | Staff chuyên môn | `IN_PROGRESS → ABORTED` + `AppointmentAborted` | Idempotent | Kích hoạt incident M21 |
-| AssignStaff | StoreManager | Staff thuộc Store + rảnh + đúng role | RULE-06-12 (+ va chạm lịch M08) | POST | `…/assign-staff` | Bearer | StoreManager | none | Idempotent | — |
-| CheckAvailability | (System/FE) | — | RULE-06-10/11 | GET | `/stores/{id}/availability` | Bearer | Trong scope | none (read) | Idempotent | Params PROPOSED (Q10) |
-
-**ASSUMPTIONS dùng chung:** A1 `POST /appointments` từ chối `channel=WALK_IN`
-(cầu nối M07 tạo nội bộ; CHECK constraint ERD) · A2 `POST /appointments` nhận
-`holdId?` để tiêu thụ hold (docs nối Hold→Book nhưng không chốt cơ chế, TBD Q11) ·
-A3 grace period No-Show = 15m (docs "ví dụ: 15 phút").
-
----
-
-## C. Detailed endpoint contract
-
-### C1. Holds (proposed)
-
-- **`POST /holds`** — Request `{storeId (req), petId (req), serviceId (req),
-  staffId?, resourceId?, startTime (req), endTime (req)}`.
-  Guards: slot trống (staff + resource + pet theo RULE-06-10/11 — hold đã khóa thì
-  hold sau → `409`). Response `201 {holdId, status: "HOLDING", expiresAt (+15m)}`.
-  Status: `201` · `400` · `401` · `403` · `409` (`RESOURCE_CAPACITY_EXCEEDED` /
-  `PET_SCHEDULE_COLLISION` CONFIRMED).
-- **`POST /holds/{id}/release`** — Response `200 {holdId, status: "RELEASED"}`.
-  Hết hạn tự `EXPIRED` (job nền, không endpoint).
-
-### C2. Booking (proposed)
-
-- **`POST /appointments`** — Request `{storeId, petId, serviceId, staffId?,
-  startTime, endTime, channel? (`ONLINE`/`PHONE`, default `ONLINE`; `WALK_IN` bị từ
-  chối — A1), holdId? (A2), notes?}`. Guards 4 điều kiện RULE-06-02 CONFIRMED:
-  giờ mở cửa (RULE-03-07) · service ACTIVE tại Store · quyền trên Pet ·
-  triple guard. Response `201 {appointmentId, appointmentNumber, status: "BOOKED"}`.
-  Status: `201` · `400` · `401` · `403` (pet ngoài quyền) · `404` · `409` guard-fail.
-- **`GET /appointments`** — Scope RULE-06-14 CONFIRMED: customer/caregiver chỉ pet
-  mình; staff/manager all-store. Query PROPOSED: `page`, `pageSize`, `status?`,
-  `petId?`, `from?`, `to?`.
-
-### C3. Lifecycle actions (proposed)
-
-- **`…/confirm`** — `{}`. Từ `BOOKED`, đủ resource/staff → `CONFIRMED`.
-- **`PATCH /appointments/{id}`** — `{serviceId?, notes?}` (trước check-in;
-  đổi giờ phải reschedule, đổi nhân sự phải `…/assign-staff` — RULE-06-03 chỉ hậu
-  thuẫn "điều chỉnh dịch vụ, bổ sung ghi chú", không hậu thuẫn sửa `staffId`;
-  `staffId` chỉ nên sửa qua `…/assign-staff` để luôn đi qua guard RULE-06-12).
-  Status: `200` · `400` · `401` · `403` · `404` · `409`.
-- **`…/reschedule`** — `{newStartTime (req), newEndTime (req)}`. Atomic CONFIRMED:
-  khóa slot mới trước, xong mới thả cũ + về `BOOKED`; fail → rollback giữ lịch cũ.
-- **`…/cancel`** — `{cancellationReason (req CONFIRMED)}`. Từ
-  `BOOKED`/`CONFIRMED`/`CHECKED_IN`. Release resource+staff CONFIRMED; cọc TBD Q8.
-- **`…/check-in`**, **`…/start-service`**, **`…/check-out`** — `{}` (check-out có thể
-  `{actualEndTime?}` PROPOSED). Check-out handoff sang `CreateInvoice` (M15).
-- **`…/no-show`** — `{}`. Quá grace (A3) + `BOOKED`/`CONFIRMED`. Release + phạt cọc TBD Q8.
-- **`…/abort`** — `{abortReason (req CONFIRMED)}`. Chỉ `IN_PROGRESS`. Auto tạo
-  incident (M21) + hoàn phần chưa làm (M17) — cross-domain effects.
-- **`…/assign-staff`** — `{staffId (req)}`. Guards RULE-06-12: thuộc Store, đúng
-  vai trò chuyên môn, lịch trống (va chạm lịch chi tiết thuộc M08).
-- **Status chung actions:** `200` · `400` · `401` · `403` · `404` · `409` sai trạng thái.
-
-### C4. Availability read (proposed)
-
-- **`GET /stores/{id}/availability`** — Query PROPOSED (Q10): `serviceId (req)`,
-  `from (req)`, `to (req)`. Response `200 {slots: [{startTime, endTime, available,
-  staffId?, resourceId?}]}` (shape PROPOSED). Không giữ chỗ — chỉ đọc.
-
----
-
-## D. Security & reliability
-
-1. Triple guard (staff + resource + pet) enforce server-side trong cùng transaction
-   khi hold/book (chống double-book).
-2. Reschedule atomic + rollback (RULE-06-04) — test bắt buộc.
-3. Cấm `CHECKED_IN → COMPLETED` (invariant FSM-4.2 CONFIRMED).
-4. `appointmentNumber` unique (ERD); book trùng do đồng thời → 409 `CONCURRENCY_CONFLICT`.
-
----
-
-## E. Open Questions / Decision Log
-
-| ID | Câu hỏi | Trạng thái | Gốc |
-|---|---|---|---|
-| Q1 | Base URL + versioning | TBD (PO, chung) | — |
-| Q2 | Envelope | DECIDED theo convention | convention |
-| Q3 | `appointmentNumber` format/sequence theo Store hay toàn hệ thống? | TBD (BE) | ERD (có cột, thiếu format) |
-| Q4 | `channel=PHONE` ai tạo (receptionist?) và khác gì ONLINE? | TBD (PO) | ERD có channel, ops không phân biệt |
-| Q5 | `actual_start/end_time` ai ghi (staff tự bấm hay receptionist)? | TBD (PO) | ERD có cột, ops không nêu |
-| Q6 | Hủy sau check-in có khác hủy trước (phí đến trễ)? | TBD (PO) | RULE-06-05 chung |
-| Q7 | Grace period No-Show chốt bao nhiêu (A3 PROPOSED 15m)? | TBD (PO) | docs "ví dụ: 15 phút" |
-| Q8 | Chính sách cọc/phạt cọc/hoàn cọc số hóa ở đâu? | TBD (PO) | RULE-06-05/09 nhắc, thiếu số |
-| Q9 | System auto-confirm khi nào (hay luôn cần receptionist)? | TBD (PO) | `01#6` ghi "Receptionist / System" |
-| Q10 | Params/shape `availability` | TBD (BE/FE) — PROPOSED | op của System, thiếu shape |
-| Q11 | `holdId` tiêu thụ khi book bằng cơ chế nào (A2)? | TBD (BE) | docs nối Hold→Book, thiếu cơ chế |
-
----
-
-## F. OpenAPI 3.1 YAML
-
-Single source of truth: [`./openapi/appointment-v1.yaml`](./openapi/appointment-v1.yaml).
+[`./openapi/appointment-v1.yaml`](./openapi/appointment-v1.yaml)

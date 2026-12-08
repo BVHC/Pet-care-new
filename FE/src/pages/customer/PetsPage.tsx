@@ -1,198 +1,79 @@
+/**
+ * Thú cưng của tôi (UC24, A02) và hồ sơ sức khỏe (UC25) — customer-v1 #13–21, visit-v1 #21.
+ * Route nằm sau RequireLinkDecision: hồ sơ còn chờ quyết định liên kết không vào được trang này (BR-TK-19).
+ */
 import { useState } from 'react';
-import { Plus, Edit2, Trash2, PawPrint, Calendar, Award } from 'lucide-react';
+import { PawPrint, Plus } from 'lucide-react';
+import { AccountSidebar } from '@/components/customer/AccountSidebar';
+import { PetCard } from '@/components/customer/pets/PetCard';
+import { PetDetailDrawer } from '@/components/customer/pets/PetDetailDrawer';
+import { PetFormDialog } from '@/components/customer/pets/PetFormDialog';
+import { CommonPageHero } from '@/shared/components/layout/CommonPageHero';
+import { plainMessage, toApiError } from '@/shared/api/api-error';
+import { useMyPets } from '@/domains/pets/hooks/useCustomerPet';
 
-interface Pet {
-  id: number;
-  name: string;
-  type: 'dog' | 'cat';
-  breed: string;
-  age: string;
-  weight: string;
-  image: string;
-}
-
-const MOCK_PETS: Pet[] = [
-  { id: 1, name: 'Milo', type: 'dog', breed: 'Golden Retriever', age: '3 tuổi', weight: '25kg', image: 'https://images.unsplash.com/photo-1552053831-71594a27632a?w=400' },
-  { id: 2, name: 'Luna', type: 'cat', breed: 'Maine Coon', age: '2 tuổi', weight: '6kg', image: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=400' },
-];
-
-export function PetsPage() {
-  const [pets, setPets] = useState<Pet[]>(MOCK_PETS);
-  const [showForm, setShowForm] = useState(false);
-  const [editingPet, setEditingPet] = useState<Pet | null>(null);
-  const [form, setForm] = useState({ name: '', type: 'dog' as 'dog' | 'cat', breed: '', age: '', weight: '' });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (editingPet) {
-      setPets(pets.map(p => p.id === editingPet.id ? { ...editingPet, ...form } : p));
-    } else {
-      setPets([...pets, { id: Date.now(), ...form, image: 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?w=400' }]);
-    }
-    setShowForm(false);
-    setEditingPet(null);
-    setForm({ name: '', type: 'dog', breed: '', age: '', weight: '' });
-  };
-
-  const handleEdit = (pet: Pet) => {
-    setEditingPet(pet);
-    setForm({ name: pet.name, type: pet.type, breed: pet.breed, age: pet.age, weight: pet.weight });
-    setShowForm(true);
-  };
-
-  const handleDelete = (id: number) => {
-    if (confirm('Xóa thú cưng này?')) {
-      setPets(pets.filter(p => p.id !== id));
-    }
-  };
+export default function PetsPage() {
+  const pets = useMyPets();
+  const [openPetId, setOpenPetId] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
+  const list = pets.data ?? [];
 
   return (
-    <div className="mx-auto max-w-[1000px] px-4 py-8 sm:px-6">
-      <div className="flex items-center justify-between mb-8">
-        <h1 className="font-[var(--font-friendly)] text-3xl font-bold text-gray-900">
-          Hồ sơ thú cưng
-        </h1>
-        <button
-          onClick={() => { setShowForm(true); setEditingPet(null); setForm({ name: '', type: 'dog', breed: '', age: '', weight: '' }); }}
-          className="flex items-center gap-2 rounded-full bg-[#843122] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#6a2517] transition-colors"
-        >
-          <Plus size={18} /> Thêm thú cưng
-        </button>
-      </div>
-
-      {pets.length === 0 ? (
-        <div className="text-center py-20">
-          <PawPrint size={48} className="mx-auto mb-4 text-gray-300" />
-          <p className="text-gray-500">Chưa có thú cưng nào</p>
-          <button
-            onClick={() => setShowForm(true)}
-            className="mt-4 text-[#843122] font-semibold hover:underline"
-          >
-            Thêm thú cưng đầu tiên
-          </button>
-        </div>
-      ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {pets.map((pet) => (
-            <div key={pet.id} className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm hover:shadow-md transition-shadow">
-              <div className="aspect-[4/3] bg-gray-100">
-                <img src={pet.image} alt={pet.name} className="h-full w-full object-cover" />
-              </div>
-              <div className="p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <div>
-                    <h3 className="font-[var(--font-friendly)] text-xl font-bold text-gray-900">{pet.name}</h3>
-                    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-bold ${pet.type === 'dog' ? 'bg-blue-100 text-blue-600' : 'bg-purple-100 text-purple-600'}`}>
-                      {pet.type === 'dog' ? 'Chó' : 'Mèo'}
-                    </span>
-                  </div>
-                  <div className="flex gap-1">
-                    <button onClick={() => handleEdit(pet)} className="p-2 text-gray-400 hover:text-[#843122] transition-colors">
-                      <Edit2 size={16} />
-                    </button>
-                    <button onClick={() => handleDelete(pet.id)} className="p-2 text-gray-400 hover:text-red-500 transition-colors">
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                </div>
-                <div className="space-y-2 text-sm text-gray-600">
-                  <div className="flex items-center gap-2">
-                    <Award size={14} className="text-gray-400" /> {pet.breed}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Calendar size={14} className="text-gray-400" /> {pet.age}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <PawPrint size={14} className="text-gray-400" /> {pet.weight}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Modal Form */}
-      {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
-            <h2 className="mb-4 font-[var(--font-friendly)] text-xl font-bold text-gray-900">
-              {editingPet ? 'Sửa thông tin' : 'Thêm thú cưng mới'}
-            </h2>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="mb-1 block text-sm font-semibold text-gray-700">Tên thú cưng</label>
-                <input
-                  type="text"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  required
-                  className="w-full rounded-lg border border-gray-200 px-4 py-2.5 focus:border-[#843122] focus:outline-none"
-                  placeholder="VD: Milo, Luna"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-semibold text-gray-700">Loại</label>
-                <select
-                  value={form.type}
-                  onChange={(e) => setForm({ ...form, type: e.target.value as 'dog' | 'cat' })}
-                  className="w-full rounded-lg border border-gray-200 px-4 py-2.5 focus:border-[#843122] focus:outline-none"
-                >
-                  <option value="dog">Chó</option>
-                  <option value="cat">Mèo</option>
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-semibold text-gray-700">Giống</label>
-                <input
-                  type="text"
-                  value={form.breed}
-                  onChange={(e) => setForm({ ...form, breed: e.target.value })}
-                  className="w-full rounded-lg border border-gray-200 px-4 py-2.5 focus:border-[#843122] focus:outline-none"
-                  placeholder="VD: Golden Retriever"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="mb-1 block text-sm font-semibold text-gray-700">Tuổi</label>
-                  <input
-                    type="text"
-                    value={form.age}
-                    onChange={(e) => setForm({ ...form, age: e.target.value })}
-                    className="w-full rounded-lg border border-gray-200 px-4 py-2.5 focus:border-[#843122] focus:outline-none"
-                    placeholder="VD: 2 tuổi"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-semibold text-gray-700">Cân nặng</label>
-                  <input
-                    type="text"
-                    value={form.weight}
-                    onChange={(e) => setForm({ ...form, weight: e.target.value })}
-                    className="w-full rounded-lg border border-gray-200 px-4 py-2.5 focus:border-[#843122] focus:outline-none"
-                    placeholder="VD: 5kg"
-                  />
-                </div>
-              </div>
-              <div className="flex gap-3 pt-2">
+    <div className="bg-(--color-surface-page) pb-24">
+      <CommonPageHero
+        eyebrow="Hồ sơ thú cưng"
+        title="Thú cưng của tôi"
+        subtitle="Thông tin, cân nặng và hồ sơ sức khỏe của từng bé."
+        breadcrumbs={[{ label: 'Thú cưng' }]}
+      />
+      <div className="mx-auto max-w-[1280px] px-5 pt-8 sm:px-8">
+        <div className="grid gap-8 lg:grid-cols-[260px_1fr] xl:grid-cols-[280px_1fr]">
+          <AccountSidebar active="pets" />
+          <div className="min-w-0 space-y-4">
+            {pets.isError && (
+              <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+                {plainMessage(toApiError(pets.error))}
+              </p>
+            )}
+            {pets.isPending && <p className="text-sm text-(--color-text-secondary)">Đang tải thú cưng…</p>}
+            {pets.isSuccess && list.length === 0 && (
+              <div className="flex flex-col items-center rounded-2xl border border-dashed border-(--color-border-default) bg-white py-16 text-center">
+                <PawPrint className="mb-3 h-10 w-10 text-(--color-text-secondary) opacity-40" aria-hidden />
+                <p className="font-bold">Chưa có thú cưng nào</p>
+                <p className="mb-5 text-sm text-(--color-text-secondary)">Thêm thú cưng để đặt lịch và theo dõi sức khỏe.</p>
                 <button
                   type="button"
-                  onClick={() => { setShowForm(false); setEditingPet(null); }}
-                  className="flex-1 rounded-lg border border-gray-200 py-2.5 font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+                  onClick={() => setAdding(true)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-bold text-white"
                 >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 rounded-lg bg-[#843122] py-2.5 font-semibold text-white hover:bg-[#6a2517] transition-colors"
-                >
-                  {editingPet ? 'Lưu' : 'Thêm'}
+                  <Plus className="h-4 w-4" aria-hidden /> Thêm thú cưng đầu tiên
                 </button>
               </div>
-            </form>
+            )}
+            {list.length > 0 && (
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4" aria-label="Thú cưng của tôi">
+                {list.map((pet) => (
+                  <li key={pet.petId}>
+                    <PetCard pet={pet} selected={openPetId === pet.petId} onClick={() => setOpenPetId(pet.petId)} />
+                  </li>
+                ))}
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setAdding(true)}
+                    className="flex h-full min-h-[150px] w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-(--color-border-default) bg-white text-sm font-bold text-(--color-text-secondary) hover:border-accent hover:text-accent"
+                  >
+                    <Plus className="h-6 w-6" aria-hidden /> Thêm thú cưng
+                  </button>
+                </li>
+              </ul>
+            )}
           </div>
         </div>
-      )}
+      </div>
+
+      <PetDetailDrawer petId={openPetId} onClose={() => setOpenPetId(null)} />
+      <PetFormDialog open={adding} onOpenChange={setAdding} mode="create" onSaved={(pet) => setOpenPetId(pet.petId)} />
     </div>
   );
 }

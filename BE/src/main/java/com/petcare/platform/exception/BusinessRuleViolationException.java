@@ -1,14 +1,15 @@
 package com.petcare.platform.exception;
 
 /**
- * Vi phạm RULE-ID ở docs/02-business-rules.md (docs/convention/backend/04-exception-handling.md §4.1).
+ * Vi phạm một business rule {@code BR-<MODULE>-<n>} trong docs/02-business-rules.md.
+ * Mã rule được nhúng vào message trả client, ví dụ {@code "Thú cưng đã có 2 lịch BOOKED (BR-LH-05)"}.
  */
-public class BusinessRuleViolationException extends RuntimeException {
+public class BusinessRuleViolationException extends PlatformException {
 
     private final String ruleId;
 
     public BusinessRuleViolationException(String ruleId, String message) {
-        super(message);
+        super(ErrorCode.BUSINESS_RULE_VIOLATION, message + " (" + ruleId + ")");
         this.ruleId = ruleId;
     }
 

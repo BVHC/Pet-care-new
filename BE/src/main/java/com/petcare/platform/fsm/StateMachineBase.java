@@ -1,20 +1,35 @@
 package com.petcare.platform.fsm;
 
-import com.petcare.platform.exception.InvalidStateTransitionException;
-
 import java.util.Set;
 
+import org.springframework.util.ClassUtils;
+
+import com.petcare.platform.exception.InvalidStateTransitionException;
+
 /**
- * docs/convention/backend/05-fsm-pattern.md — mọi {Entity}TransitionHandler ở module/<feature>/fsm/
- * sẽ extend class này; transition map lấy trực tiếp từ bảng mermaid stateDiagram-v2 tương ứng
- * trong docs/03-state-machines.md, không tự suy diễn thêm cạnh.
+ * Lớp cha của mọi {@code {Entity}TransitionHandler} ở {@code module/<feature>/fsm/}.
+ * Guard nghiệp vụ (ném {@code BusinessRuleViolationException}) phải chạy <b>trước</b> các hàm validate ở đây.
  */
 public abstract class StateMachineBase<S extends Enum<S>> implements Transitionable<S> {
 
+    public boolean canTransition(S from, S to) {
+        return allowedTransitions().getOrDefault(from, Set.of()).contains(to);
+    }
+
     public void validateTransition(S from, S to) {
-        Set<S> allowed = allowedTransitions().getOrDefault(from, Set.of());
-        if (!allowed.contains(to)) {
-            throw new InvalidStateTransitionException(getClass().getSimpleName(), from.name(), to.name());
+        if (!canTransition(from, to)) {
+            throw new InvalidStateTransitionException(fsmName(), from.name(), to.name());
         }
+    }
+
+    public void validateInitial(S to) {
+        if (!initialStates().contains(to)) {
+            throw new InvalidStateTransitionException(fsmName(), null, to.name());
+        }
+    }
+
+    /** Tên lớp thật, kể cả khi handler bị Spring proxy bằng CGLIB. */
+    protected String fsmName() {
+        return ClassUtils.getUserClass(getClass()).getSimpleName();
     }
 }

@@ -1,323 +1,222 @@
-# Pet Care Payment API v1 — OpenAPI 3.1 (derived strictly from docs/)
-#
-# Source of truth: docs/01-business-operations.md (01#16),
-# docs/02-business-rules.md (RULE-16-01..07), docs/03-state-machines.md (FSM-7),
-# docs/04-glossary.md (16), docs/05-domain-model.md (4.16),
-# docs/06-erd.md (payments).
-# Redirect verification is an internal online step (surfaced as gatewayUrl).
-# Callbacks are externally invoked and signed. Reconciliation is a back-office
-# batch (no endpoint). Refund-driven states are Module 17 effects.
-#
-# Traceability legend: CONFIRMED = in docs / ASSUMPTION (A#) = least invention /
-# TBD (Q#) = needs PO (see ../payment-v1.md section E). No `servers` (TBD Q1).
-# Error envelope follows docs/convention/backend/04-exception-handling. No 422.
+# Pet Care Online Payment API v1 (tầng 3) — OpenAPI 3.1, sinh từ khai báo; không sửa tay, sửa khai báo rồi sinh lại.
+# Module TG (thanh toán online) · owner BE-2
+# Nguồn: 01 UC63, ST11; 08-tang3-be2-spec.md §C (BR-TG-06…09; 03 #15 Giao dịch thanh toán online); 05 bổ sung payment_transactions
+# Truy vết: CONFIRMED = có trong docs · ASSUMPTION (A#) · TBD (Q#) — xem file .md cùng tên.
 
-openapi: 3.1.0
+openapi: "3.1.0"
 info:
-  title: Pet Care Payment API v1
-  version: 1.0.0
-  description: >-
-    Strictly derived from docs/ (01#16 operations, RULE-16-01..07, FSM-7
-    PENDING->PROCESSING->SUCCESS with cash settling instantly). One invoice
-    takes many payments but every payment serves exactly one invoice. Gateway
-    callbacks are signature-verified and processed exactly once.
+  title: "Pet Care Online Payment API v1 (tầng 3)"
+  version: "1.0.0"
+  description: "Module TG (thanh toán online) · owner BE-2. Nguồn: 01 UC63, ST11; 08-tang3-be2-spec.md §C (BR-TG-06…09; 03 #15 Giao dịch thanh toán online); 05 bổ sung payment_transactions. Chi tiết và truy vết: ../payment-v1.md"
+servers:
+  - url: "/api"
+    description: "Mọi path bên dưới nằm sau tiền tố /api"
 tags:
-  - name: Payments
-    description: Online payments, instant cash settlement, signed callbacks, cancellation.
+  - name: "Online payment"
+    description: "Thanh toán đơn online của tôi (UC63)"
+  - name: "Gateway callback"
+    description: "Kết quả do cổng thanh toán gọi về (S02)"
 paths:
-  /payments:
+  "/me/online-orders/{onlineOrderId}/pay":
     post:
-      tags: [Payments]
-      summary: Start online payment (MakePayment)
-      description: CONFIRMED (RULE-16-01/02). Invoice must be ISSUED with headroom left. Idempotency keys deduplicate (ASSUMPTION A2 in md).
-      operationId: makePayment
+      tags: ["Online payment"]
+      summary: "Bắt đầu thanh toán đơn online"
+      description: "UC63 · BR-TG-06, 09, 11. Actor: A02. Quyền: CUSTOMER, chỉ đơn của mình. Chuyển trạng thái: — → PENDING (Giao dịch#1). Giao diện chuyển khách tới `redirectUrl`. Kết quả chỉ tin từ callback đã ký (A3)."
+      operationId: payOnlineOrder
       security:
         - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/MakePaymentRequest'
+      parameters:
+        - $ref: "#/components/parameters/OnlineOrderId"
       responses:
-        '201':
-          description: Payment pending with gateway redirect.
+        "201":
+          description: "Đã tạo"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/PaymentResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Not the invoice owner.
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PaymentSession"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          description: "`BR-TG-06` đơn đã quá hạn thanh toán (`BR-BH-12`)"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Invoice not ISSUED, or amount overruns the total (CONFIRMED RULE-16-01), or duplicate key.
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "Đơn không ở `PENDING_PAYMENT` · đã có giao dịch `PENDING` (`BR-TG-06`)"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-  /payments/cash:
-    post:
-      tags: [Payments]
-      summary: Record cash payment (RecordCashPayment)
-      description: CONFIRMED instant settlement (RULE-16-02/04). Receptionists inside the POS transaction. Unique transaction codes stop double tendering.
-      operationId: recordCashPayment
+                $ref: "#/components/schemas/Error"
+  "/me/payment-transactions/{transactionId}":
+    get:
+      tags: ["Online payment"]
+      summary: "Trạng thái giao dịch của tôi"
+      description: "UC63 · BR-TG-06. Actor: A02. Quyền: CUSTOMER, chỉ đơn của mình. Chuyển trạng thái: —. Trang kết quả sau khi quay lại từ cổng hỏi endpoint này."
+      operationId: getMyPaymentTransaction
       security:
         - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CashPaymentRequest'
+      parameters:
+        - $ref: "#/components/parameters/TransactionId"
       responses:
-        '201':
-          description: Cash settled with SUCCESS.
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/PaymentResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Receptionists only.
+                type: object
+                required: [data, message, code]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PaymentTransaction"
+                  message:
+                    type: string
+                  code:
+                    type: integer
+                    description: "HTTP status của kết quả, ví dụ 200, 201"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Không tìm thấy giao dịch — cả khi thuộc người khác"
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Invoice not ISSUED or amount overruns the total.
+                $ref: "#/components/schemas/Error"
+  "/public/payment-gateway/callback":
+    get:
+      tags: ["Gateway callback"]
+      summary: "Nhận kết quả thanh toán từ cổng"
+      description: "UC63 · BR-TG-07, 08, 09. Actor: S02. Quyền: Public, kiểm chữ ký. Chuyển trạng thái: PENDING → SUCCEEDED / FAILED (Giao dịch#2, #3). IPN của VNPay: luôn HTTP 200 với `{RspCode, Message}` (không bọc envelope, không có lỗi 4xx). Idempotent theo mã tham chiếu: gọi lại sau khi đã ghi trả `02` và không đổi gì. Số tiền lệch → `FAILED`, `04` (BR-TG-08). Lỗi giữa chừng → rollback, `99`, VNPay gọi lại."
+      operationId: receivePaymentGatewayCallback
+      security: []
+      parameters:
+        - name: vnp_TmnCode
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "Mã website, phải bằng PAYMENT_MERCHANT_CODE"
+        - name: vnp_TxnRef
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "Mã tham chiếu giao dịch của hệ thống (`code`)"
+        - name: vnp_Amount
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "Số tiền × 100"
+        - name: vnp_ResponseCode
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: vnp_TransactionStatus
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: vnp_TransactionNo
+          in: query
+          required: false
+          schema:
+            type: string
+          description: "Mã giao dịch phía VNPay"
+        - name: vnp_PayDate
+          in: query
+          required: false
+          schema:
+            type: string
+          description: "yyyyMMddHHmmss giờ Việt Nam"
+        - name: vnp_SecureHash
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "HMAC-SHA512 trên mọi tham số `vnp_*` còn lại"
+      responses:
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/Error'
-  /payments/callbacks:
+                $ref: "#/components/schemas/VnpayIpnAck"
+  "/public/payment-gateway/sepay-webhook":
     post:
-      tags: [Payments]
-      summary: Gateway callback (ReceivePaymentCallback)
-      description: CONFIRMED verification and exactly-once processing (RULE-16-03/04). Signature-gated, amount-matched, replay-safe.
-      operationId: receivePaymentCallback
+      tags: ["Gateway callback"]
+      summary: "Nhận webhook biến động số dư SePay (VietQR)"
+      description: "UC63 · BR-TG-07, 08. Actor: S02. Quyền: Public, kiểm header `Authorization: Apikey`. Chuyển trạng thái: PENDING → SUCCEEDED / FAILED (Giao dịch#2, #3). SePay gọi POST kèm `Authorization: Apikey <SEPAY_WEBHOOK_API_KEY>`. Tách mã `TT...` từ `code` / `content` / `description`, kiểm tra `transferType = in` và số tiền khớp rồi áp dụng cùng `PaymentOutcomeApplier`."
+      operationId: receiveSepayWebhook
       security: []
       requestBody:
-        required: true
+        required: false
         content:
-          application/json:
+          "application/json":
             schema:
-              $ref: '#/components/schemas/CallbackRequest'
+              $ref: "#/components/schemas/SepayWebhookPayload"
       responses:
-        '200':
-          description: Callback accepted (replays return the stored outcome).
+        "200":
+          description: OK
           content:
-            application/json:
+            "application/json":
               schema:
-                $ref: '#/components/schemas/CallbackResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          description: Bad gateway signature (PROPOSED minimal disclosure).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: No matching payment.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '409':
-          description: Amount mismatch (PROPOSED code AMOUNT_MISMATCH).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /payments/{id}:
-    get:
-      tags: [Payments]
-      summary: Get payment (derived read)
-      description: Minimal read for cashiers and reconciliation prep (ASSUMPTION A1 in md).
-      operationId: getPayment
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/PaymentId'
-      responses:
-        '200':
-          description: Payment detail.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PaymentResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Outside owner or staff scope.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /payments/{id}/cancel:
-    post:
-      tags: [Payments]
-      summary: Cancel payment (CancelPayment)
-      description: CONFIRMED (RULE-16-05). Online PENDING or PROCESSING only; cash has no waiting states (PROPOSED 409).
-      operationId: cancelPayment
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/PaymentId'
-      responses:
-        '200':
-          description: Payment cancelled.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PaymentResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Payment owner or system only.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Not cancellable (cash channel or terminal state).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+                $ref: "#/components/schemas/SepayWebhookAck"
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: JWT
-      description: JWT/Session Token (RULE-01-01 CONFIRMED existence; Bearer transport ASSUMPTION A2 in auth-v1).
+      description: "Access token trả về từ POST /auth/login, gắn với một phiên (sessions). Phiên bị hủy thì token hết hiệu lực ngay (BR-TK-11, 13, 14)."
   parameters:
-    PaymentId:
-      name: id
+    OnlineOrderId:
+      name: onlineOrderId
       in: path
       required: true
       schema:
-        type: string
-        format: uuid
+        type: integer
+        format: int64
+    TransactionId:
+      name: transactionId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
   schemas:
-    Money:
-      type: string
-      pattern: '^-?\d+\.\d{2}$'
-      example: "199000.00"
-      description: Decimal string, 2 fractional digits, matching DB DECIMAL(12,2) (docs/06-erd.md) — sent/received as string to avoid IEEE-754 float rounding. Parse server-side as BigDecimal, not double.
-    PaymentStatus:
-      type: string
-      enum: [PENDING, PROCESSING, SUCCESS, FAILED, CANCELLED, PARTIALLY_REFUNDED, REFUNDED]
-      description: CONFIRMED (FSM-7, 04 glossary).
-    PaymentMethod:
-      type: string
-      enum: [CASH, ONLINE_GATEWAY]
-      description: CONFIRMED (RULE-16-02; POS_CARD removed per current docs).
-    GatewayProvider:
-      type: string
-      enum: [VNPAY, MOMO, ZALOPAY, CARD]
-      description: PROPOSED from RULE-16-02 examples (TBD Q6 in md).
-    MakePaymentRequest:
-      type: object
-      required: [invoiceId, amount]
-      properties:
-        invoiceId:
-          type: string
-          format: uuid
-        amount:
-          $ref: '#/components/schemas/Money'
-        provider:
-          $ref: '#/components/schemas/GatewayProvider'
-        idempotencyKey:
-          type: string
-          description: Optional stable key; duplicates replay instead of double-charging (ASSUMPTION A2 in md).
-    CashPaymentRequest:
-      type: object
-      required: [invoiceId, amount]
-      properties:
-        invoiceId:
-          type: string
-          format: uuid
-        amount:
-          $ref: '#/components/schemas/Money'
-    PaymentResponse:
-      type: object
-      required: [paymentId, invoiceId, transactionCode, paymentMethod, status, amount]
-      properties:
-        paymentId:
-          type: string
-          format: uuid
-        invoiceId:
-          type: string
-          format: uuid
-        transactionCode:
-          type: string
-        paymentMethod:
-          $ref: '#/components/schemas/PaymentMethod'
-        status:
-          $ref: '#/components/schemas/PaymentStatus'
-        amount:
-          $ref: '#/components/schemas/Money'
-        gatewayUrl:
-          type: string
-          description: Online redirect surfaced from VerifyPayment (PROPOSED, TBD Q5 in md).
-    CallbackStatus:
-      type: string
-      enum: [SUCCESS, FAILED]
-      description: PROPOSED gateway callback outcome (TBD scheme in md Q8).
-    CallbackRequest:
-      type: object
-      required: [provider, transactionId, status, amount, signature]
-      properties:
-        provider:
-          $ref: '#/components/schemas/GatewayProvider'
-        transactionId:
-          type: string
-        status:
-          $ref: '#/components/schemas/CallbackStatus'
-        amount:
-          $ref: '#/components/schemas/Money'
-        signature:
-          type: string
-          description: "HMAC over the payload (CONFIRMED RULE-16-03; scheme TBD Q8 in md). Not modeled as an OpenAPI securityScheme - this is a per-request body-signed callback, not a bearer/apiKey/OAuth flow, so the auth mechanism is verified in the field description here rather than at operation-level security (security: [] on this operation reflects only 'no bearer JWT required')."
-    CallbackResponse:
-      type: object
-      required: [received]
-      properties:
-        received:
-          type: boolean
-          example: true
     Error:
       type: object
-      required: [success, errorCode, message, statusCode, timestamp]
+      description: "Envelope lỗi duy nhất, do GlobalExceptionHandler (platform/exception) sinh. Vi phạm business rule: errorCode = BUSINESS_RULE_VIOLATION, message kết thúc bằng mã rule, ví dụ \"… (BR-LH-05)\"."
+      required: [success, errorCode, message, statusCode, timestamp, traceId]
       properties:
         success:
           type: boolean
-          example: false
+          enum: [false]
         errorCode:
           type: string
-          description: ACCESS_DENIED_SCOPE_MISMATCH is CONFIRMED (RULE-02-01, 403); VALIDATION_FAILED, BUSINESS_RULE_VIOLATION, INVALID_STATE_TRANSITION, RESOURCE_NOT_FOUND, CONCURRENCY_CONFLICT follow docs/convention/backend/04-exception-handling; AMOUNT_MISMATCH is PROPOSED.
+          enum: [BUSINESS_RULE_VIOLATION, INVALID_STATE_TRANSITION, RESOURCE_NOT_FOUND, ACCESS_DENIED_SCOPE_MISMATCH, CONCURRENCY_CONFLICT, VALIDATION_FAILED, MALFORMED_REQUEST, METHOD_NOT_ALLOWED, UNSUPPORTED_MEDIA_TYPE, UNAUTHENTICATED, ACCESS_DENIED, TOO_MANY_REQUESTS, SERVICE_UNAVAILABLE, INTERNAL_ERROR]
+          description: platform/exception/ErrorCode
         message:
           type: string
+          description: "Thông điệp tiếng Việt hiển thị được; với BUSINESS_RULE_VIOLATION kết thúc bằng \" (BR-…)\""
         statusCode:
           type: integer
         timestamp:
@@ -325,25 +224,149 @@ components:
           format: date-time
         traceId:
           type: string
-        details:
-          type: object
-          additionalProperties: true
+    PaymentTransactionStatus:
+      type: string
+      enum: [PENDING, SUCCEEDED, FAILED, EXPIRED, CANCELLED]
+      description: "03 #15"
+    PaymentSession:
+      type: object
+      required: [transactionId, code, amount, redirectUrl, expiresAt]
+      properties:
+        transactionId:
+          type: integer
+          format: int64
+        code:
+          type: string
+          description: "Mã tham chiếu gửi cổng"
+        amount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "Tiền hàng + phí vận chuyển (BR-TG-06)"
+        redirectUrl:
+          type: string
+          maxLength: 500
+          description: "Địa chỉ chuyển khách sang cổng"
+        expiresAt:
+          type: string
+          format: date-time
+          description: "Bây giờ + 15 phút [CFG] (BR-TG-09)"
+    VietQrInfo:
+      type: object
+      required: [qrImageUrl, bankBin, bankName, accountNo, accountName, transferContent]
+      properties:
+        qrImageUrl:
+          type: string
+          maxLength: 500
+          description: "URL ảnh QR VietQR QuickLink"
+        bankBin:
+          type: string
+          description: "Mã BIN ngân hàng nhận"
+        bankName:
+          type: string
+          description: "Tên ngân hàng nhận"
+        accountNo:
+          type: string
+          description: "Số tài khoản nhận"
+        accountName:
+          type: string
+          description: "Tên chủ tài khoản nhận"
+        transferContent:
+          type: string
+          description: "Nội dung chuyển khoản bắt buộc (TT...)"
+    PaymentTransaction:
+      type: object
+      required: [transactionId, onlineOrderId, status, amount, expiresAt]
+      properties:
+        transactionId:
+          type: integer
+          format: int64
+        onlineOrderId:
+          type: integer
+          format: int64
+        status:
+          $ref: "#/components/schemas/PaymentTransactionStatus"
+        amount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: VND
+        expiresAt:
+          type: string
+          format: date-time
+        paidAt:
+          type: [string, "null"]
+          format: date-time
+        failureReason:
+          type: [string, "null"]
+        vietQr:
+          $ref: "#/components/schemas/VietQrInfo"
+          description: "Thông tin chuyển khoản VietQR (chỉ có với giao dịch VIETQR)"
+    SepayWebhookPayload:
+      type: object
+      properties:
+        id:
+          type: [integer, "null"]
+          format: int64
+        gateway:
+          type: [string, "null"]
+        transactionDate:
+          type: [string, "null"]
+        accountNumber:
+          type: [string, "null"]
+        code:
+          type: [string, "null"]
+        content:
+          type: [string, "null"]
+        transferType:
+          type: [string, "null"]
+        transferAmount:
+          type: [integer, "null"]
+          format: int64
+        referenceCode:
+          type: [string, "null"]
+        description:
+          type: [string, "null"]
+    SepayWebhookAck:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+    VnpayIpnAck:
+      type: object
+      required: [RspCode, Message]
+      properties:
+        RspCode:
+          type: string
+          description: "00 đã ghi nhận · 01 không thấy giao dịch · 02 đã xử lý trước đó · 04 sai số tiền · 97 sai chữ ký · 99 lỗi khác (VNPay gọi lại)"
+        Message:
+          type: string
+          description: "Mô tả ngắn"
   responses:
     BadRequest:
-      description: Validation failed.
+      description: "VALIDATION_FAILED / MALFORMED_REQUEST: dữ liệu không hợp lệ · BUSINESS_RULE_VIOLATION: vi phạm rule, message kết thúc bằng mã rule \"(BR-…)\"."
       content:
-        application/json:
+        "application/json":
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"
     Unauthorized:
-      description: Missing or invalid authentication.
+      description: "UNAUTHENTICATED: chưa đăng nhập hoặc phiên đã hết hạn / bị hủy."
       content:
-        application/json:
+        "application/json":
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: "ACCESS_DENIED: sai vai trò · ACCESS_DENIED_SCOPE_MISMATCH: ngoài phạm vi (chi nhánh, chủ sở hữu). Message chung, không lộ cấu trúc phân quyền."
+      content:
+        "application/json":
+          schema:
+            $ref: "#/components/schemas/Error"
     NotFound:
-      description: Resource not found.
+      description: "Không tìm thấy (RESOURCE_NOT_FOUND)."
       content:
-        application/json:
+        "application/json":
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"

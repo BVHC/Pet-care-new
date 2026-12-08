@@ -1,6 +1,7 @@
 // ===========================================
 // Shared Types - Pet-care Frontend
 // ===========================================
+import type { Role } from './auth';
 
 // API Response wrapper
 export interface ApiResponse<T> {
@@ -9,58 +10,25 @@ export interface ApiResponse<T> {
   code: number;
 }
 
-// Pagination
+// Pagination — BE platform/model/PageResponse (00-method §3.4), `page` bắt đầu từ 0.
 export interface PageResponse<T> {
   content: T[];
   page: number;
   size: number;
   totalElements: number;
   totalPages: number;
-  first: boolean;
-  last: boolean;
 }
 
-// User & Auth
+// User (model cũ, dùng trong Appointment / MedicalRecord bên dưới).
+// Tài khoản & phiên theo identity-v1 nằm ở ./auth.
 export interface User {
-  userId: number;
-  accountId: number;
+  userId: string;
+  accountId: string;
   name: string;
-  phone: string;
+  phone?: string;
   email?: string;
   avatar?: string;
-  role: UserRole;
-  storeId?: number;
-  organizationId?: number;
-}
-
-export type UserRole =
-  | 'SUPER_ADMIN'
-  | 'ORG_ADMIN'
-  | 'STORE_MANAGER'
-  | 'FINANCE_STAFF'
-  | 'INVENTORY_STAFF'
-  | 'RECEPTIONIST'
-  | 'VETERINARIAN'
-  | 'GROOMER'
-  | 'CUSTOMER';
-
-export interface AuthTokens {
-  accessToken: string;
-  refreshToken: string;
-  tokenType: string;
-  expiresIn: number;
-}
-
-export interface LoginRequest {
-  phone: string;
-  password: string;
-}
-
-export interface RegisterRequest {
-  phone: string;
-  email?: string;
-  password: string;
-  name: string;
+  role: Role;
 }
 
 // Pet
@@ -286,7 +254,7 @@ export interface MedicalRecord {
   examinationDate: string;
   chiefComplaint?: string;
   symptoms?: string[];
-  examinationResults?: Record<string, any>;
+  examinationResults?: Record<string, unknown>;
   diagnosis?: string;
   treatmentPlan?: string;
   status: string;

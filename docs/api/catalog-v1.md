@@ -1,139 +1,166 @@
-# Catalog API v1 — Thiết kế từ `docs/` (Source of Truth)
+# Catalog API v1 — Pet Care v16
 
-> **Phạm vi:** Domain Service & Product Catalog (Module 05): danh mục gốc cấp
-> Organization + override giá/khả dụng cấp Store. Đây là owner của
-> `ConfigureServiceAvailability` — chốt org-store-v1 Q8 tại đây (định nghĩa một lần).
-> **Nguồn chân lý:** `docs/01-business-operations.md` (`01#5`), `docs/02-business-rules.md`
-> (RULE-05-01→07), `docs/04-glossary.md` (`05`), `docs/05-domain-model.md` (`4.5`),
-> `docs/06-erd.md` (`services`/`service_required_resources`/`products`/
-> `store_products`/`store_services`). Không có FSM riêng (N/A CONFIRMED).
-> **Contract máy đọc:** [`./openapi/catalog-v1.yaml`](./openapi/catalog-v1.yaml).
+> **Module:** SP (và phần sản phẩm / dịch vụ của CK) · **Owner:** BE-2. Danh mục sản phẩm, sản phẩm, dịch vụ (gồm loại chuồng), loại vaccine, phác đồ tiêm; trang công khai dịch vụ và sản phẩm.
+> **Nguồn chân lý:** 01 UC15, UC16, UC28–UC31; 02 BR-SP-01…07, BR-CK-01…03; 04 §4; 05 §4 (product_categories, products, services, kennel_types, vaccine_types, vaccination_protocols).
+> **Contract máy đọc:** [`./openapi/catalog-v1.yaml`](./openapi/catalog-v1.yaml) — sinh cùng lúc với file này nên luôn khớp.
 
-**Legend:** `CONFIRMED` = có trong docs · `ASSUMPTION (A#)` = suy luận ít-nhất ·
-`TBD (Q#)` = cần PO quyết định (xem mục E). Mọi method/path/shape là **PROPOSED**.
-Envelope DECIDED theo convention `04-exception-handling`.
+**Legend:** `CONFIRMED` = có trong docs · `ASSUMPTION (A#)` = suy luận ít phát minh nhất · `TBD (Q#)` = cần quyết định (mục E). Method/path/shape là **PROPOSED** theo quy ước chung ở [`00-method.md`](./00-method.md); envelope, mã lỗi, phân trang, kiểu dữ liệu theo mục 3 của file đó.
 
-**Đóng băng phạm vi:**
-- Không hard-delete Product đã phát sinh giao dịch/kho (RULE-05-02 CONFIRMED) —
-  không có endpoint DELETE nào trong v1; gỡ mở bán bằng `PATCH …/isActive=false`.
-- Override records (`store_products`/`store_services`) do hệ thống tự khởi tạo khi
-  Store `ACTIVE` (RULE-05-07) — không có endpoint tạo override, chỉ có PUT sửa.
-- Giá giao dịch = override tại Store tại thời điểm phát sinh (không override thì giá
-  gốc Org) — logic tính giá thuộc về modules giao dịch (06/14), ở đây chỉ quản trị số liệu.
+**Đóng băng phạm vi (không có endpoint):**
+- UC32 phí vận chuyển là tầng 3, không có endpoint.
+- Định mức vật tư tiêu hao của dịch vụ (UC30, ST07) là tầng 3.
+- Bật / tắt dịch vụ tại chi nhánh (UC33) thuộc module branch.
+- Tồn kho thuộc module inventory; trang công khai chỉ nhận danh sách chi nhánh còn hàng qua `StockQueryApi`.
 
 ---
 
-## A. Confirmed Catalog API (12 endpoints)
+## A. Danh sách endpoint (22)
 
-| # | Endpoint (proposed) | Business operation (CONFIRMED) |
+| # | Endpoint | Thao tác | Use case | Rule |
+|---|---|---|---|---|
+| 1 | `GET /product-categories` | Danh mục sản phẩm | UC28 | — |
+| 2 | `POST /product-categories` | Tạo danh mục | UC28 | — |
+| 3 | `PATCH /product-categories/{categoryId}` | Sửa / ẩn danh mục | UC28 | — |
+| 4 | `GET /products` | Danh sách sản phẩm | UC29, UC66 | BR-SP-01 |
+| 5 | `POST /products` | Tạo sản phẩm | UC29 | BR-SP-01, 05, 07 |
+| 6 | `GET /products/{productId}` | Chi tiết sản phẩm | UC29 | — |
+| 7 | `PATCH /products/{productId}` | Sửa sản phẩm / đổi giá / ngừng kinh doanh | UC29 | BR-SP-01, 05, 07, BR-BH-03, BR-QT-15 |
+| 8 | `GET /services` | Danh sách dịch vụ | UC30 | BR-SP-04, 06 |
+| 9 | `POST /services` | Tạo dịch vụ / loại chuồng | UC30 | BR-SP-04, 06 |
+| 10 | `GET /services/{serviceId}` | Chi tiết dịch vụ | UC30 | — |
+| 11 | `PATCH /services/{serviceId}` | Sửa dịch vụ / đổi giá / ngừng | UC30 | BR-SP-04, 06, BR-BH-03, BR-QT-15, BR-LT-18 |
+| 12 | `GET /vaccine-types` | Danh sách loại vaccine | UC31, UC49 | BR-SP-07 |
+| 13 | `POST /vaccine-types` | Tạo loại vaccine | UC31 | BR-SP-07 |
+| 14 | `PATCH /vaccine-types/{vaccineTypeId}` | Sửa / ngừng loại vaccine | UC31 | BR-SP-07 |
+| 15 | `DELETE /vaccine-types/{vaccineTypeId}` | Xóa loại vaccine chưa dùng | UC31 | BR-SP-07 |
+| 16 | `GET /vaccination-protocols` | Phác đồ tiêm chủng | UC31, UC49 | BR-SP-02 |
+| 17 | `POST /vaccination-protocols` | Thêm dòng phác đồ | UC31 | BR-SP-02, 07 |
+| 18 | `PATCH /vaccination-protocols/{protocolId}` | Sửa dòng phác đồ | UC31 | BR-SP-02, 03 |
+| 19 | `GET /public/services` | Dịch vụ công khai | UC15 | BR-CK-01, 02, BR-SP-04 |
+| 20 | `GET /public/product-categories` | Danh mục sản phẩm công khai | UC16 | BR-CK-01 |
+| 21 | `GET /public/products` | Xem & tìm sản phẩm | UC16 | BR-CK-01, 02, 03, BR-SP-01 |
+| 22 | `GET /public/products/{productId}` | Chi tiết sản phẩm công khai | UC16 | BR-CK-01, 03, BR-SP-01 |
+
+---
+
+## B. Ma trận thiết kế
+
+| Thao tác | Actor | Quyền / phạm vi | Chuyển trạng thái | Idempotent | Ghi chú |
+|---|---|---|---|---|---|
+| Danh mục sản phẩm | A04–A08 | Mọi nhân viên | — | — | — |
+| Tạo danh mục | A04 | Chỉ SUPER_MANAGER | — | — | — |
+| Sửa / ẩn danh mục | A04 | Chỉ SUPER_MANAGER | — | — | — |
+| Danh sách sản phẩm | A04–A08 | Mọi nhân viên | — | — | — |
+| Tạo sản phẩm | A04 | Chỉ SUPER_MANAGER | — | — | — |
+| Chi tiết sản phẩm | A04–A08 | Mọi nhân viên | — | — | — |
+| Sửa sản phẩm / đổi giá / ngừng kinh doanh | A04 | Chỉ SUPER_MANAGER | — | — | Đổi giá ghi audit, không ảnh hưởng dòng Order đã có. `galleryUrls`: vắng / null = không đổi, `[]` = xóa hết, mảng = thay cả danh sách (A5); đổi ảnh không ghi audit. |
+| Danh sách dịch vụ | A04–A08 | Mọi nhân viên | — | — | — |
+| Tạo dịch vụ / loại chuồng | A04 | Chỉ SUPER_MANAGER | — | — | — |
+| Chi tiết dịch vụ | A04–A08 | Mọi nhân viên | — | — | — |
+| Sửa dịch vụ / đổi giá / ngừng | A04 | Chỉ SUPER_MANAGER | — | — | Đổi giá ghi audit; giá đêm đã snapshot ở đặt chỗ lưu trú không đổi (BR-LT-02). |
+| Danh sách loại vaccine | A04–A08 | Mọi nhân viên | — | — | — |
+| Tạo loại vaccine | A04 | Chỉ SUPER_MANAGER | — | — | — |
+| Sửa / ngừng loại vaccine | A04 | Chỉ SUPER_MANAGER | — | — | — |
+| Xóa loại vaccine chưa dùng | A04 | Chỉ SUPER_MANAGER | — | — | — |
+| Phác đồ tiêm chủng | A04–A08 | Mọi nhân viên | — | — | — |
+| Thêm dòng phác đồ | A04 | Chỉ SUPER_MANAGER | — | — | — |
+| Sửa dòng phác đồ | A04 | Chỉ SUPER_MANAGER | — | — | Ngày tái chủng đã tính giữ nguyên (BR-SP-03). |
+| Dịch vụ công khai | A01, A02 | Public | — | — | Chỉ dịch vụ đang kinh doanh và bật ở ≥ 1 chi nhánh ACTIVE; không gồm loại `INPATIENT` (BR-LT-18). |
+| Danh mục sản phẩm công khai | A01, A02 | Public | — | — | — |
+| Xem & tìm sản phẩm | A01, A02 | Public | — | — | — |
+| Chi tiết sản phẩm công khai | A01, A02 | Public | — | — | Thuốc kê đơn hoặc ngừng kinh doanh trả 404. |
+
+---
+
+## C. Chi tiết endpoint
+
+### Product categories
+
+- **`GET /product-categories`** — Danh mục sản phẩm. Query: `isActive?`. Response `200` mảng `ProductCategory`. Lỗi: `401` · `403`.
+- **`POST /product-categories`** — Tạo danh mục. Request `ProductCategoryRequest`. Response `201` `ProductCategory`. Lỗi: `400` Tên trùng · `401` · `403`.
+- **`PATCH /product-categories/{categoryId}`** — Sửa / ẩn danh mục. Request `UpdateProductCategoryRequest`. Response `200` `ProductCategory`. Lỗi: `400` · `401` · `403` · `404`.
+### Products
+
+- **`GET /products`** — Danh sách sản phẩm. Query: `q?`, `categoryId?`, `productType?`, `vaccineTypeId?`, `isActive?`, `retailOnly?`, `page?`, `size?`. Response `200` trang `Product`. Lỗi: `401` · `403`.
+- **`POST /products`** — Tạo sản phẩm. Request `CreateProductRequest`. Response `201` `Product`. Lỗi: `400` SKU trùng · `BR-SP-01` cờ kê đơn trên loại khác DRUG · `BR-SP-05` thuốc kê đơn / vaccine tắt quản lý hạn dùng · `BR-SP-07` vaccine chưa gắn loại vaccine · `VALIDATION_FAILED` `galleryUrls` quá 8 phần tử, phần tử rỗng / null hoặc quá 500 ký tự (A5) · `401` · `403`.
+- **`GET /products/{productId}`** — Chi tiết sản phẩm. Response `200` `Product`. Lỗi: `401` · `403` · `404`.
+- **`PATCH /products/{productId}`** — Sửa sản phẩm / đổi giá / ngừng kinh doanh. Request `UpdateProductRequest`. Response `200` `Product`. Lỗi: `400` `BR-SP-05` tắt quản lý hạn dùng khi còn tồn ở bất kỳ chi nhánh nào · `BR-SP-01`, `BR-SP-07` như khi tạo · `VALIDATION_FAILED` `galleryUrls` như khi tạo (A5) · `401` · `403` · `404`.
+### Services
+
+- **`GET /services`** — Danh sách dịch vụ. Query: `group?`, `isActive?`. Response `200` mảng `Service`. Lỗi: `401` · `403`.
+- **`POST /services`** — Tạo dịch vụ / loại chuồng. Request `CreateServiceRequest`. Response `201` `Service`. Lỗi: `400` `BR-SP-06` nhóm MEDICAL chưa chọn loại · `BR-SP-04` loại chuồng thiếu loài hoặc giá ≤ 0 · tên trùng · `401` · `403`.
+- **`GET /services/{serviceId}`** — Chi tiết dịch vụ. Response `200` `Service`. Lỗi: `401` · `403` · `404`.
+- **`PATCH /services/{serviceId}`** — Sửa dịch vụ / đổi giá / ngừng. Request `UpdateServiceRequest`. Response `200` `Service`. Lỗi: `400` `BR-SP-06`, `BR-SP-04` như khi tạo · đổi nhóm (A1) · `BR-LT-18` đổi loại dịch vụ sang hoặc khỏi nội trú (tạo dịch vụ mới) · `401` · `403` · `404`.
+### Vaccines
+
+- **`GET /vaccine-types`** — Danh sách loại vaccine. Query: `species?`, `isActive?`. Response `200` mảng `VaccineType`. Lỗi: `401` · `403`.
+- **`POST /vaccine-types`** — Tạo loại vaccine. Request `VaccineTypeRequest`. Response `201` `VaccineType`. Lỗi: `400` Trùng tên trong cùng loài · `401` · `403`.
+- **`PATCH /vaccine-types/{vaccineTypeId}`** — Sửa / ngừng loại vaccine. Request `UpdateVaccineTypeRequest`. Response `200` `VaccineType`. Lỗi: `400` · `401` · `403` · `404`.
+- **`DELETE /vaccine-types/{vaccineTypeId}`** — Xóa loại vaccine chưa dùng. Response `204` rỗng. Lỗi: `400` `BR-SP-07` đã có phác đồ, sản phẩm hoặc mũi tiêm — chỉ ngừng sử dụng · `401` · `403` · `404`.
+- **`GET /vaccination-protocols`** — Phác đồ tiêm chủng. Query: `species?`, `vaccineTypeId?`, `isActive?`. Response `200` mảng `VaccinationProtocol`. Lỗi: `401` · `403`.
+- **`POST /vaccination-protocols`** — Thêm dòng phác đồ. Request `CreateProtocolRequest`. Response `201` `VaccinationProtocol`. Lỗi: `400` `BR-SP-02` thiếu trường hoặc khoảng cách ≤ 0 · trùng (loài, loại vaccine, mũi) · loài khác loài của loại vaccine · `401` · `403`.
+- **`PATCH /vaccination-protocols/{protocolId}`** — Sửa dòng phác đồ. Request `UpdateProtocolRequest`. Response `200` `VaccinationProtocol`. Lỗi: `400` · `401` · `403` · `404`.
+### Public
+
+- **`GET /public/services`** — Dịch vụ công khai. Public. Query: `group?`, `branchId?`. Response `200` mảng `PublicService`. Lỗi: `400`.
+- **`GET /public/product-categories`** — Danh mục sản phẩm công khai. Public. Response `200` mảng `ProductCategory`. Lỗi: `400`.
+- **`GET /public/products`** — Xem & tìm sản phẩm. Public. Query: `q?`, `categoryId?`, `branchId?`, `page?`, `size?`. Response `200` trang `PublicProduct`. Lỗi: `400`.
+- **`GET /public/products/{productId}`** — Chi tiết sản phẩm công khai. Public. Response `200` `PublicProduct`. Lỗi: `404`.
+
+### Schema
+
+Trường có `?` là không bắt buộc / có thể null. Kiểu `email`, `date`, `datetime`… theo mục 3 của `00-method.md`.
+
+- **`Species`** — enum: `DOG`, `CAT`, `OTHER`.
+- **`ServiceGroup`** — enum: `MEDICAL`, `GROOMING`, `BOARDING`. Khám/Tiêm, Thẩm mỹ, Lưu trú (05 §0)
+- **`MedicalType`** — enum: `EXAM`, `VACCINE`, `INPATIENT`. Chỉ nhóm MEDICAL (BR-SP-06). `INPATIENT`: dịch vụ nội trú, giá theo ngày, chỉ dùng qua nhập viện (BR-LT-18, ADR-0148)
+- **`ProductType`** — enum: `GOODS`, `DRUG`, `VACCINE`.
+- **`ProductCategory`** — {`categoryId`: int64, `name`: string, `isActive`: boolean}
+- **`ProductCategoryRequest`** — {`name`: string}
+- **`UpdateProductCategoryRequest`** — {`name?`: string, `isActive?`: boolean}
+- **`Product`** — {`productId`: int64, `categoryId`: int64, `sku`: string, `name`: string, `productType`: ProductType, `isPrescription`: boolean, `tracksExpiry`: boolean, `vaccineTypeId?`: int64, `unit`: string, `price`: int64, `description?`: string, `imageUrl?`: string, `galleryUrls`: [string], `isActive`: boolean}
+- **`CreateProductRequest`** — {`categoryId`: int64, `sku`: string, `name`: string, `productType`: ProductType, `isPrescription`: boolean, `tracksExpiry`: boolean, `vaccineTypeId?`: int64, `unit`: string, `price`: int64, `description?`: string, `imageUrl?`: string, `galleryUrls?`: [string]}
+- **`UpdateProductRequest`** — {`categoryId?`: int64, `name?`: string, `isPrescription?`: boolean, `tracksExpiry?`: boolean, `vaccineTypeId?`: int64, `unit?`: string, `price?`: int64, `description?`: string, `imageUrl?`: string, `galleryUrls?`: [string], `isActive?`: boolean}
+- **`KennelTypeSpec`** — {`species`: Species, `maxWeightKg`: number} — Chỉ với dịch vụ nhóm BOARDING (BR-SP-04)
+- **`Service`** — {`serviceId`: int64, `name`: string, `group`: ServiceGroup, `medicalType?`: MedicalType, `price`: int64, `priceIsFrom`: boolean, `description?`: string, `isActive`: boolean, `kennelType?`: KennelTypeSpec}
+- **`CreateServiceRequest`** — {`name`: string, `group`: ServiceGroup, `medicalType?`: MedicalType, `price`: int64, `priceIsFrom?`: boolean, `description?`: string, `kennelType?`: KennelTypeSpec}
+- **`UpdateServiceRequest`** — {`name?`: string, `medicalType?`: MedicalType, `price?`: int64, `priceIsFrom?`: boolean, `description?`: string, `isActive?`: boolean, `kennelType?`: KennelTypeSpec}
+- **`VaccineType`** — {`vaccineTypeId`: int64, `name`: string, `species`: Species, `isActive`: boolean}
+- **`VaccineTypeRequest`** — {`name`: string, `species`: Species}
+- **`UpdateVaccineTypeRequest`** — {`name?`: string, `isActive?`: boolean}
+- **`VaccinationProtocol`** — {`protocolId`: int64, `species`: Species, `vaccineTypeId`: int64, `doseNumber`: int32, `intervalDays`: int32, `minAgeWeeks`: int32, `requiredForBoarding`: boolean, `isActive`: boolean}
+- **`CreateProtocolRequest`** — {`species`: Species, `vaccineTypeId`: int64, `doseNumber`: int32, `intervalDays`: int32, `minAgeWeeks`: int32, `requiredForBoarding`: boolean}
+- **`UpdateProtocolRequest`** — {`intervalDays?`: int32, `minAgeWeeks?`: int32, `requiredForBoarding?`: boolean, `isActive?`: boolean} — Chỉ áp dụng cho mũi tiêm sau thời điểm sửa (BR-SP-03)
+- **`PublicService`** — {`serviceId`: int64, `name`: string, `group`: ServiceGroup, `price`: int64, `priceIsFrom`: boolean, `description?`: string, `kennelType?`: KennelTypeSpec, `branchIds`: [integer]}
+- **`PublicProduct`** — {`productId`: int64, `name`: string, `categoryId`: int64, `categoryName`: string, `price`: int64, `unit`: string, `description?`: string, `imageUrl?`: string, `galleryUrls`: [string], `purchasableOnline`: boolean, `inStockBranchIds`: [integer]}
+
+---
+
+## D. Bảo mật & độ tin cậy
+
+1. Ghi danh mục chỉ SUPER_MANAGER. Đọc (không public) mở cho mọi nhân viên để dùng ở POS, kê đơn, tiêm.
+2. Đổi giá sản phẩm / dịch vụ ghi audit (BR-QT-15); dòng Order đã có giữ giá snapshot (BR-BH-03).
+3. API public không bao giờ trả thuốc kê đơn, sản phẩm / dịch vụ ngừng kinh doanh, hay số lượng tồn (BR-CK-01, 03, BR-SP-01).
+
+---
+
+## E. Giả định & câu hỏi mở
+
+| ID | Giả định | Lý do |
 |---|---|---|
-| 1 | `POST /products` | `ManageProduct` (create) — `01#5`, RULE-05-01/02 |
-| 2 | `GET /products` | (list trong Org) |
-| 3 | `GET /products/{id}` | (detail) |
-| 4 | `PATCH /products/{id}` | `ManageProduct` (sửa/vô hiệu hóa) — `01#5`, RULE-05-02 |
-| 5 | `POST /services` | `ManageService` (create) — `01#5`, RULE-05-03 |
-| 6 | `GET /services` | (list trong Org) |
-| 7 | `GET /services/{id}` | (detail + required resources) |
-| 8 | `PATCH /services/{id}` | `ManageService` (sửa/đổi trạng thái) — `01#5` |
-| 9 | `PUT /stores/{id}/products/{pid}/price` | `ConfigureProductPrice` — `01#5`, RULE-05-05 |
-| 10 | `PUT /stores/{id}/services/{sid}/price` | `ConfigureServicePrice` — `01#5`, RULE-05-05 |
-| 11 | `PUT /stores/{id}/services/{sid}/availability` | `ConfigureServiceAvailability` (+ `ConfigureStoreService` `01#3` — owner chốt tại đây, Q8 org-store) — RULE-05-04 |
-| 12 | `GET /stores/{id}/products` | `ViewProduct` (+ list nội bộ) — `01#5`, RULE-05-06 |
-| 13 | `GET /stores/{id}/services` | `ViewService` (+ list nội bộ) — `01#5`, RULE-05-06 |
-
----
-
-## B. API Design Matrix
-
-| Operation | Actor | Preconditions | Business Rules | Method | Endpoint (proposed) | Auth | Authorization | State Transition | Idempotency | Notes / Trace |
-|---|---|---|---|---|---|---|---|---|---|---|
-| ManageProduct | OrgAdmin | Trong Org mình | RULE-05-01 (toàn quyền Org), RULE-05-02 (UK org+sku; cấm hard-delete có giao dịch) | POST/PATCH | `/products…` | Bearer | `ORGANIZATION_ADMIN` Org mình | none (flag `isActive`) | POST 409 nhờ UK; PATCH idempotent | Category/unit sets CONFIRMED (ERD) |
-| ManageService | OrgAdmin | Trong Org mình | RULE-05-03 (+ required resources cho Triple Guard) | POST/PATCH | `/services…` | Bearer | như trên | none | như trên | `service_required_resources` tạo cùng service (A1) |
-| ConfigureProductPrice | StoreManager | Override đã được hệ thống khởi tạo (RULE-05-07) | RULE-05-05/07 | PUT | `/stores/{id}/products/{pid}/price` | Bearer | StoreManager Store mình (OrgAdmin cũng được, A2) | none | Idempotent | Không vượt khung giá Org — khung chưa số hóa → TBD Q7 |
-| ConfigureServicePrice | StoreManager | như trên | RULE-05-05/07 | PUT | `/stores/{id}/services/{sid}/price` | Bearer | như trên | none | Idempotent | như trên |
-| ConfigureServiceAvailability | StoreManager | như trên | RULE-05-04 (override `is_active`, không đụng gốc) | PUT | `/stores/{id}/services/{sid}/availability` | Bearer | như trên | none | Idempotent | Dịch vụ chỉ phục vụ khi override ACTIVE |
-| ViewProduct/ViewService | Customer | Item `ACTIVE` + Store công bố | RULE-05-06 | GET | `/stores/{id}/products`, `/stores/{id}/services` | Bearer (A3) | Lọc server-side theo role | none | Idempotent | Customer chỉ thấy `ACTIVE`; staff thấy cả tắt (A4) |
-
-**ASSUMPTIONS dùng chung:** A1 required-resources khai báo cùng lúc tạo/sửa service
-(ERD bảng con, docs không tách op riêng) · A2 OrgAdmin được override giá/khả dụng
-tại Store trực thuộc (docs chỉ gán StoreManager; OrgAdmin bao trùm theo RULE-02-05) ·
-A3 catalog xem cần đăng nhập (docs không nói public; Bearer để enforce RULE-05-06
-+ scope) · A4 staff thấy cả item tắt, customer chỉ thấy ACTIVE (RULE-05-06).
-
----
-
-## C. Detailed endpoint contract
-
-### C1. Org catalog (proposed)
-
-- **`POST /products`** — Request `{sku (req + UK trong Org CONFIRMED), barcode?,
-  name (req), category (req: `FOOD`/`MEDICINE`/`ACCESSORY`/`HYGIENE` CONFIRMED),
-  unit (req: `ITEM`/`BOX`/`BOTTLE`/`BAG` CONFIRMED), basePrice (req),
-  costPrice?, isActive?}`. Response `201 {productId, organizationId, sku, …}`.
-  Status: `201` · `400` · `401` · `403` · `409` trùng `(organization_id, sku)`.
-- **`PATCH /products/{id}`** — Request `{name?, barcode?, category?, unit?,
-  basePrice?, costPrice?, isActive?}` (`sku` immutable — UK, TBD Q8).
-  Vô hiệu hóa (`isActive=false`) thay cho xóa (RULE-05-02).
-  Status: `200` · `400` · `401` · `403` · `404`.
-- **`POST /services`** — Request `{code (req), name (req), category (req:
-  `CLINICAL`/`VACCINATION`/`GROOMING`/`SPA` CONFIRMED), basePrice (req),
-  durationMinutes (default 30 CONFIRMED ERD), isActive?,
-  requiredResources?: [{resourceType, quantityRequired}] (A1)}`.
-  Response `201`. Status như products (409 theo UK code trong Org — A5).
-- **`PATCH /services/{id}`** — tương tự products + `requiredResources?` (replace-all, A1).
-- **`GET /products`, `/services`, `/{id}`** — scope Org của caller; query PROPOSED:
-  `page`, `pageSize`, `category?`, `activeOnly?`. Response page shape như iam-v1.
-
-### C2. Store overrides (proposed)
-
-- **`PUT /stores/{id}/products/{pid}/price`** — Request `{price (req, ≥0)}`.
-  Guards: override tồn tại (store ACTIVE mới có — RULE-05-07; chưa có → `404`
-  PROPOSED `OVERRIDE_NOT_INITIALIZED`). Response `200 {storeId, productId, price}`.
-- **`PUT /stores/{id}/services/{sid}/price`** — tương tự.
-- **`PUT /stores/{id}/services/{sid}/availability`** — Request `{isActive (req)}`.
-  Chỉ đổi override, không đụng `services.is_active` gốc (RULE-05-04 CONFIRMED).
-  Response `200 {storeId, serviceId, isActive}`.
-- **Status chung:** `200` · `400` · `401` · `403` ngoài Store · `404`.
-- Khung giá chính sách Org (RULE-05-05 "không vượt khung") chưa số hóa → TBD Q7
-  (hiện chỉ validate `price ≥ 0`).
-
-### C3. Storefront views (proposed)
-
-- **`GET /stores/{id}/products`, `GET /stores/{id}/services`** — Response items kèm
-  giá/availability **hiệu dụng** (override nếu có, else gốc — RULE-05-05/07).
-  Customer: server lọc `isActive=true` (RULE-05-06 CONFIRMED); staff: full + param
-  `activeOnly?` (A4). Query: `page`, `pageSize`, `category?`, `q?` (PROPOSED).
-  Status: `200` · `401` · `403` (store ngoài Org của caller) · `404`.
-
----
-
-## D. Security & reliability
-
-1. Org isolation: product/service thuộc đúng 1 Org (`UNIQUE(organization_id, sku)`);
-   store endpoints check store ∈ Org của caller (RULE-02-01).
-2. Không hard-delete có giao dịch — server từ chối bằng `409` nếu lộ trình xóa
-   được thêm sau này (hiện không có endpoint xóa).
-3. Override auto-init khi `ActivateStore` là hiệu ứng hệ thống (RULE-05-07),
-   cần transaction cùng activate (BE concern, ghi nhận).
-
----
-
-## E. Open Questions / Decision Log
+| A1 | Nhóm dịch vụ (`group`) và loại sản phẩm (`productType`) không đổi sau khi tạo | Quota, gán nhân viên, dòng Order, phác đồ đều phụ thuộc; docs không có thao tác đổi |
+| A2 | Ngừng kinh doanh / ngừng sử dụng = PATCH `isActive = false`; không xóa sản phẩm, dịch vụ, danh mục | 04 nguyên tắc 2 (không xóa cứng); chỉ loại vaccine có rule xóa (BR-SP-07) |
+| A3 | Phác đồ: sửa `intervalDays`, `minAgeWeeks`, `requiredForBoarding`, `isActive`; loài, loại vaccine, mũi thứ không đổi | Bộ ba này là khóa duy nhất (05 `vaccination_protocols`); BR-SP-03 |
+| A4 | Danh sách sản phẩm cho nhân viên có bộ lọc `retailOnly` (bỏ thuốc kê đơn) để dùng ở POS | BR-SP-01: thuốc kê đơn không bán lẻ |
+| A5 | Ảnh phụ của sản phẩm là `galleryUrls`: danh sách URL có thứ tự, tối đa 8, lưu JSONB `products.gallery_urls` (V62); `imageUrl` vẫn là ảnh bìa; PATCH `galleryUrls` thay cả danh sách (null = không đổi); BE trim và bỏ trùng giữ lần đầu; không kiểm giao thức URL | Trang chi tiết cần nhiều ảnh; chưa có kho tệp nên chỉ nhận URL (Q1); docs/adr/0151 |
+| A6 | `PublicProduct.purchasableOnline` là cờ suy ra: `true` khi loại sản phẩm là GOODS, ngược lại `false` (thuốc không kê đơn, vaccine); không lộ `productType`. Không đổi bộ lọc: thuốc không kê đơn và vaccine vẫn hiện ở danh sách và chi tiết công khai, thuốc kê đơn và hàng ngừng bán vẫn không hiện | Giỏ online chỉ nhận hàng GOODS (BR-BH-07) nên FE cần biết sản phẩm nào bỏ vào giỏ được để thay nút giỏ bằng "Mua tại quầy"; chỉ lộ cờ suy ra theo luật, không lộ loại nội bộ (BR-CK-01) |
 
 | ID | Câu hỏi | Trạng thái | Gốc |
 |---|---|---|---|
-| Q1 | Base URL + versioning | TBD (PO, chung) | — |
-| Q2 | Envelope | DECIDED theo convention | convention |
-| Q3 | `sku`/`code` sửa được không (A5: UK code trong Org cho service — ERD không UK tường minh)? | TBD (PO) | ERD (service thiếu UK, product có) |
-| Q4 | `requiredResources` quản trị riêng hay luôn kèm service (A1)? | TBD (PO/BE) | docs không tách op |
-| Q5 | Customer xem catalog có cần đăng nhập (A3)? | TBD (PO) | docs không nêu |
-| Q6 | Category/unit sets có mở rộng được không hay enum cứng? | TBD (PO) | ERD liệt kê, thiếu rule |
-| Q7 | Khung giá Org số hóa ở đâu để enforce "không vượt khung"? | TBD (PO) | RULE-05-05 |
-| Q8 | Xem Q3 (`sku` immutable?) | TBD (PO) | — |
+| Q1 | Ảnh sản phẩm tải lên bằng cơ chế nào? Contract chỉ nhận URL. | TBD (BE + FE) | 05 `products.image_url` |
 
 ---
 
-## F. OpenAPI 3.1 YAML
+## F. OpenAPI 3.1
 
-Single source of truth: [`./openapi/catalog-v1.yaml`](./openapi/catalog-v1.yaml).
-OWNER chốt org-store-v1 Q8: availability override định nghĩa tại đây, không trùng lặp.
+[`./openapi/catalog-v1.yaml`](./openapi/catalog-v1.yaml)

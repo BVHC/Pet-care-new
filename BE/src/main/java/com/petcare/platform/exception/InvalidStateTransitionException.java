@@ -1,17 +1,18 @@
 package com.petcare.platform.exception;
 
 /**
- * Transition FSM không hợp lệ (docs/convention/backend/04-exception-handling.md §4.1,
- * docs/convention/backend/05-fsm-pattern.md).
+ * Chuyển trạng thái không có trong bảng của docs/03-state-machines.md.
+ * {@code from = null} nghĩa là tạo mới với trạng thái khởi tạo không hợp lệ.
  */
-public class InvalidStateTransitionException extends RuntimeException {
+public class InvalidStateTransitionException extends PlatformException {
 
     private final String fsmName;
     private final String from;
     private final String to;
 
     public InvalidStateTransitionException(String fsmName, String from, String to) {
-        super(String.format("Invalid transition in %s: %s -> %s", fsmName, from, to));
+        super(ErrorCode.INVALID_STATE_TRANSITION,
+                "Không thể chuyển trạng thái " + fsmName + " từ " + (from == null ? "—" : from) + " sang " + to);
         this.fsmName = fsmName;
         this.from = from;
         this.to = to;
