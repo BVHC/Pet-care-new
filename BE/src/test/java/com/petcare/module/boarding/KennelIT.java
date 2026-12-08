@@ -159,11 +159,14 @@ class KennelIT extends BoardingItSupport {
         long otherBranch = newBranch();
         String otherManager = token(newStaff("BRANCH_MANAGER", otherBranch));
         String receptionist = token(newStaff("RECEPTIONIST", branch));
+        String vet = token(newStaff("VET", branch));
         String caretaker = token(newStaff("CARETAKER", branch));
 
         assertThat(call(HttpMethod.PATCH, "/api/kennels/" + id, otherManager, Map.of("code", "X")).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(create(receptionist, type, "C-05").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(create(vet, type, "C-06").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.GET, "/api/kennels", vet, null).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(call(HttpMethod.GET, "/api/kennels", caretaker, null).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(call(HttpMethod.GET, "/api/kennels", null, null).getStatusCode())
                 .isEqualTo(HttpStatus.UNAUTHORIZED);

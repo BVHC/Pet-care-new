@@ -5,7 +5,7 @@ import { ClinicalDialog, inputClass, textareaClass } from '@/components/clinical
 import { useClinicalServices } from '@/components/clinical/useClinicalServices';
 import { cn } from '@/lib/utils';
 import { plainMessage, toApiError } from '@/shared/api/api-error';
-import { useBookingList } from '@/shared/hooks/useBoarding';
+import { useBookingList, useKennels } from '@/shared/hooks/useBoarding';
 import { useAdmit, useDischarge } from '@/shared/hooks/useInpatient';
 import { useMyQueue } from '@/shared/hooks/useVisits';
 import { DISCHARGE_OUTCOME_LABELS, DISCHARGE_OUTCOMES, INPATIENT_LIMITS, type Admission, type DischargeOutcome } from '@/shared/types/inpatient';
@@ -19,28 +19,31 @@ const SOURCES: { id: Source; label: string }[] = [
 const choice = (active: boolean) =>
   cn('flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm', active ? 'border-(--ws-accent) bg-(--ws-accent-soft)' : 'border-(--color-border-default) hover:bg-(--bg-secondary)');
 
-/**
- * Chuồng (BE đo 25/11/2026): nhập từ đặt chỗ lưu trú thì CẤM `kennelId` (thú ở nguyên chuồng); nhập từ lượt khám thì BẮT BUỘC `kennelId` (400 BR-LT-13). VET không đọc được danh sách chuồng
- * (GET /kennels chỉ cho quản lý chi nhánh, lễ tân, CARETAKER: 403) nên không chọn được chuồng điều trị: đường "từ lượt khám" vẫn gửi (không kèm chuồng) để hiện nguyên lỗi BE, kèm ghi chú.
- * Chờ BE mở GET /kennels cho VET (msg-manh-t79.md). Đặt chỗ lưu trú lấy theo `inStay` (CHECKED_IN và OVERDUE).
- */
+/** Nhập viện từ lượt khám đang mở (chọn chuồng điều trị còn trống) hoặc từ đặt chỗ lưu trú (giữ nguyên chuồng). */
 export function AdmitDialog({ onClose, onDone }: { onClose: () => void; onDone: (admission: Admission) => void }) {
   const [source, setSource] = useState<Source>('visit');
   const [pickedId, setPickedId] = useState<number | null>(null);
   const [serviceId, setServiceId] = useState('');
+  const [kennelId, setKennelId] = useState('');
   const [error, setError] = useState('');
   const queue = useMyQueue();
   const bookings = useBookingList({ inStay: true, size: 50 });
+  const kennelsQuery = useKennels({ status: 'AVAILABLE' }, source === 'visit');
   const { services, isPending: loadingServices } = useClinicalServices('INPATIENT');
   const admit = useAdmit();
   const visits = (queue.data ?? []).filter((v) => v.status === 'IN_PROGRESS' && v.serviceGroup === 'MEDICAL');
   const stays = bookings.data?.content ?? [];
+  const availableKennels = kennelsQuery.data ?? [];
 
   const submit = async () => {
     if (pickedId == null) return setError(source === 'visit' ? 'Chọn lượt khám đang mở.' : 'Chọn đặt chỗ lưu trú.');
     if (!serviceId) return setError('Chọn dịch vụ nội trú.');
+    if (source === 'visit' && !kennelId) return setError('Chọn chuồng điều trị.');
     try {
-      const body = source === 'visit' ? { visitId: pickedId, serviceId: Number(serviceId) } : { boardingBookingId: pickedId, serviceId: Number(serviceId) };
+      const body =
+        source === 'visit'
+          ? { visitId: pickedId, serviceId: Number(serviceId), kennelId: Number(kennelId) }
+          : { boardingBookingId: pickedId, serviceId: Number(serviceId) };
       onDone(await admit.mutateAsync(body));
     } catch (e) {
       setError(plainMessage(toApiError(e)));
@@ -71,6 +74,7 @@ export function AdmitDialog({ onClose, onDone }: { onClose: () => void; onDone: 
             onClick={() => {
               setSource(s.id);
               setPickedId(null);
+              setKennelId('');
               setError('');
             }}
             className={cn('h-9 rounded-md border px-3 text-sm font-medium', source === s.id ? 'border-accent bg-accent text-white' : 'border-(--color-border-default) bg-white')}
@@ -79,11 +83,6 @@ export function AdmitDialog({ onClose, onDone }: { onClose: () => void; onDone: 
           </button>
         ))}
       </div>
-      {source === 'visit' && (
-        <p className="rounded-lg bg-(--bg-tertiary) px-3 py-2 text-sm text-(--text-secondary)">
-          Nhập viện từ lượt khám cần chọn chuồng điều trị, nhưng bác sĩ chưa xem được danh sách chuồng nên chưa chọn được chuồng điều trị. Hiện nhập viện bằng cách chuyển thú từ đặt chỗ lưu trú.
-        </p>
-      )}
       <fieldset className="space-y-2">
         <legend className="mb-1.5 text-sm font-medium">{source === 'visit' ? 'Lượt khám đang mở' : 'Đặt chỗ đang lưu trú'}</legend>
         {!loading && options.length === 0 && (
@@ -110,6 +109,20 @@ export function AdmitDialog({ onClose, onDone }: { onClose: () => void; onDone: 
           </select>
         )}
       </Field>
+      {source === 'visit' && (
+        <Field label="Chuồng điều trị" hint={!kennelsQuery.isPending && availableKennels.length === 0 ? 'Chưa có chuồng trống tại chi nhánh.' : 'Chỉ hiển thị chuồng đang trống (AVAILABLE).'}>
+          {(id) => (
+            <select id={id} className={inputClass} value={kennelId} onChange={(e) => { setKennelId(e.target.value); setError(''); }}>
+              <option value="">Chọn chuồng trống</option>
+              {availableKennels.map((k) => (
+                <option key={k.kennelId} value={k.kennelId}>
+                  {k.code} · {k.kennelTypeName}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
     </ClinicalDialog>
   );
 }

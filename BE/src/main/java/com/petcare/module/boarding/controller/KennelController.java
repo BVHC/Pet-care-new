@@ -35,7 +35,7 @@ import jakarta.validation.Valid;
 public class KennelController {
 
     static final String BRANCH_MANAGER = "hasRole('BRANCH_MANAGER')";
-    static final String BRANCH_STAFF = "hasAnyRole('BRANCH_MANAGER', 'RECEPTIONIST', 'CARETAKER')";
+    static final String BRANCH_STAFF = "hasAnyRole('BRANCH_MANAGER', 'RECEPTIONIST', 'VET', 'CARETAKER')";
 
     private final KennelService kennels;
 
@@ -46,7 +46,7 @@ public class KennelController {
     /** boarding-v1 #1. */
     @Operation(operationId = "listKennels", tags = "Kennels",
             summary = "Danh sách chuồng của chi nhánh",
-            description = "UC54, UC59 · BR-LT-01. Actor: A05, A06, A08. Quyền: Nhân viên chi nhánh. "
+            description = "UC54, UC55, UC59 · BR-LT-01. Actor: A05, A06, A07, A08. Quyền: Nhân viên chi nhánh. "
                 + "Chuyển trạng thái: —.",
             parameters = {
                     @Parameter(name = "kennelTypeId", in = ParameterIn.QUERY, example = "5"),

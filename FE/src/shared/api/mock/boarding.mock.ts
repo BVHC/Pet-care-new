@@ -85,7 +85,7 @@ const CFG = BOARDING_MOCK_CFG;
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const BRANCH_STAFF_VIEW: readonly Role[] = ['BRANCH_MANAGER', 'RECEPTIONIST', 'CARETAKER'];
+const BRANCH_STAFF_VIEW: readonly Role[] = ['BRANCH_MANAGER', 'RECEPTIONIST', 'VET', 'CARETAKER'];
 const MANAGER: readonly Role[] = ['BRANCH_MANAGER'];
 const BOOKERS: readonly Role[] = ['CUSTOMER', 'RECEPTIONIST'];
 const VIEWERS: readonly Role[] = ['CUSTOMER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'VET', 'CARETAKER'];

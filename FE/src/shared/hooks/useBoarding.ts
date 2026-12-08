@@ -15,7 +15,7 @@ export const BOARDING_KEY = ['boarding'] as const;
 /** Các gốc khác mà một lệnh lưu trú có thể làm đổi. */
 const TOUCHED_KEYS = [['sales'], ['pets'], ['notifications'], ['appointments']] as const;
 
-/** VET bị 403 ở GET /kennels: chỉ gọi khi vai trò được phép (`enabled`). */
+/** Quản lý chi nhánh, lễ tân, bác sĩ (UC55 chọn chuồng điều trị) và CARETAKER xem được GET /kennels. */
 export const useKennels = (query: KennelQuery = {}, enabled = true) =>
   useQuery({ queryKey: ['boarding', 'kennels', query], queryFn: () => boardingApi.listKennels(query), enabled, ...retry });
 

@@ -49,11 +49,11 @@ describe('GET /kennels (#1)', () => {
     expect(codes(await kennels({}, auth))).toEqual(['C-01', 'C-02', 'C-03', 'C-04', 'C-10', 'C-2']);
   });
 
-  it('BRANCH_MANAGER, RECEPTIONIST, CARETAKER xem được; VET, khách, ADMIN, SUPER_MANAGER bị 403', async () => {
-    for (const email of [ACCOUNTS.manager, ACCOUNTS.desk, ACCOUNTS.caretaker]) {
+  it('BRANCH_MANAGER, RECEPTIONIST, VET, CARETAKER xem được; khách, ADMIN, SUPER_MANAGER bị 403', async () => {
+    for (const email of [ACCOUNTS.manager, ACCOUNTS.desk, ACCOUNTS.vet, ACCOUNTS.caretaker]) {
       expect((await client.get('/api/kennels', await as(email))).status).toBe(200);
     }
-    for (const email of [ACCOUNTS.vet, ACCOUNTS.customer, ACCOUNTS.admin, ACCOUNTS.chain]) {
+    for (const email of [ACCOUNTS.customer, ACCOUNTS.admin, ACCOUNTS.chain]) {
       const res = await failure(client.get('/api/kennels', await as(email)));
       expect(res.data).toMatchObject({ errorCode: 'ACCESS_DENIED', message: 'Không có quyền thực hiện thao tác này', statusCode: 403 });
     }
@@ -64,8 +64,8 @@ describe('GET /kennels (#1)', () => {
   });
 
   it('tham số sai kiểu → 400 trước cả kiểm vai trò', async () => {
-    const vet = await as(ACCOUNTS.vet);
-    const type = await failure(client.get('/api/kennels', { params: { kennelTypeId: 'abc' }, ...vet }));
+    const customer = await as(ACCOUNTS.customer);
+    const type = await failure(client.get('/api/kennels', { params: { kennelTypeId: 'abc' }, ...customer }));
     expect(type.data).toMatchObject({ errorCode: 'MALFORMED_REQUEST', message: "Tham số 'kennelTypeId' sai kiểu dữ liệu" });
     const status = await failure(client.get('/api/kennels', { params: { status: 'FULL' }, ...(await desk()) }));
     expect(status.data.message).toBe("Tham số 'status' sai kiểu dữ liệu");

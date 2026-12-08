@@ -1,296 +1,118 @@
-# Pet Care - Pet Shop Management System
+# Pet Care — Hệ thống quản lý chuỗi dịch vụ & chăm sóc thú cưng
 
-> **Version:** 2.0  
-> **Date:** 2026-08-26  
-> **Stack:** Java 21 + Spring Boot 3.5 + PostgreSQL + Redis  
-> **GitHub:** https://github.com/BVHC/Pet-care-new
-
----
-
-## 📋 Mục lục
-
-- [Giới thiệu](#giới-thiệu)
-- [Cấu trúc](#cấu-trúc)
-- [Bắt đầu](#bắt-đầu)
-- [Tài liệu](#tài-liệu)
-- [Team](#team)
-- [Database](#database)
-- [Architecture](#architecture)
+> **Cập nhật:** 2026-12-08 (`Flyway V74`)  
+> **Stack:** Java 21 · Spring Boot 3.5 · PostgreSQL 17 (`pgvector`) · Redis 7 · React 18 + TypeScript + Vite + Tailwind CSS v4  
+> **Repo:** https://github.com/BVHC/Pet-care-new
 
 ---
 
-## Giới thiệu
+## Kiến trúc & Công nghệ
 
-Hệ thống quản lý chuỗi cửa hàng chăm sóc thú cưng - **Pet Care 2.0**. Xây dựng theo kiến trúc Domain-Driven Design (DDD) với Event-Driven pattern.
-
-### Tính năng chính (22 modules)
-
-| Phase | Modules |
-|-------|---------|
-| **Foundation (W1)** | Auth + OTP, Users, Organizations, Stores, Pets, Products, Inventory |
-| **Core Domain (W2)** | Appointments FSM, Orders FSM, Payments FSM |
-| **Commerce (W3-W4)** | Invoices FSM, Refunds FSM, Clinical, Vaccinations, Promotions |
-| **Polish (W5-W6)** | FE Integration, Notifications, Walk-ins, Grooming FSM, Workforce, Reports, Audit |
-
-### Tech Stack
-
-| Layer | Tech |
-|-------|------|
-| Backend | Java 21, Spring Boot 3.5 |
-| Database | PostgreSQL 16 |
-| Cache | Redis 7 |
-| Auth | JWT + OTP |
-| Migration | Flyway |
-| Build | Maven |
-| Event | Transactional Outbox Pattern |
+| Tầng | Công nghệ chính |
+|---|---|
+| **Backend (`BE/`)** | Java 21, Spring Boot 3.5, Spring Security JWT + DB Session, Spring Data JPA + JDBC, Flyway (`V74`), Transactional Outbox, `@Scheduled` jobs |
+| **Database & Cache** | PostgreSQL 17 + `pgvector` (RAG embeddings), Redis 7 (rate limit + signed cache) |
+| **Frontend (`FE/`)** | React 18, TypeScript, Vite 5, Tailwind CSS v4, TanStack Query, React Router, Playwright + Vitest |
+| **Thanh toán & AI** | VNPay Sandbox IPN, COD, VietQR + SePay Webhook (HMAC-SHA256 / Apikey), Gemini LLM + Embedding (`pgvector`) |
+| **Vận hành & Giám sát** | Docker Compose, `ngrok` (public callback/webhook tunnel), Mailpit (SMTP dev), Prometheus + Grafana |
 
 ---
 
-## Cấu trúc
+## Cấu trúc thư mục
 
-```
+```text
 Pet-care-new/
-├── docs/                          # Tài liệu nghiệp vụ
-│   ├── INDEX.md                   # Mục lục tài liệu
-│   ├── MAPPING.md                 # Docs ↔ Plans mapping
-│   ├── 06-team-timeline.md        # Timeline 6 tuần
-│   ├── 01-business-operations.md  # Nghiệp vụ + Actors
-│   ├── 02-business-rules.md       # Tất cả Business Rules (~150+)
-│   ├── 03-state-machines.md       # FSM Specifications (8 core + 7 extended)
-│   └── 04-glossary.md             # Ubiquitous Language
-│
-├── plans/                          # Kế hoạch triển khai
-│   ├── Master-Plan.md             # Tổng hợp toàn bộ
-│   ├── 01-architecture-and-techstack.md
-│   ├── 02-database-and-implementation.md
-│   ├── 03-step-by-step-scaffolding.md
-│   ├── 04-api-contracts.md
-│   ├── 05-timeline-and-team-allocation.md
-│   ├── 07-fsm-detailed-specs.md
-│   ├── 08-event-bridges.md
-│   └── 09-module-checklist.md
-│
-├── docs/diagrams/                  # Database diagrams
-│   ├── README.md                   # Hướng dẫn xem diagram
-│   └── schema-overview.html        # Interactive schema viewer
-│
-├── BE/                            # Backend (Java Spring Boot)
-│   └── src/main/java/com/petcare
-│
-└── FE/                            # Frontend (React)
+├── BE/                        # Spring Boot API (18 module nghiệp vụ + platform)
+│   └── src/main/
+│       ├── java/com/petcare/module/
+│       │   ├── ai, appointment, boarding, branch, care, catalog,
+│       │   ├── content, customer, fees, identity, inpatient, inventory,
+│       │   ├── payment, report, sales, shop, visit, workforce
+│       └── resources/db/migration/   # Flyway V1..V74
+├── FE/                        # React + Vite web app + Vitest + mock API
+├── docs/                      # Đặc tả nghiệp vụ, OpenAPI/Swagger, ADR, testcases, báo cáo
+├── monitoring/                # Cấu hình Prometheus & dashboard Grafana
+├── docker-compose.yml         # Stack đầy đủ (postgres, redis, mailpit, backend, frontend, ngrok, monitoring)
+└── .env.example               # Mẫu biến môi trường gốc cho docker compose
 ```
 
 ---
 
-## 8 FSMs (Finite State Machines)
+## 7 Vai trò hệ thống
 
-| FSM | States | Transitions | Phase |
-|-----|--------|-------------|-------|
-| **Account** | PENDING_VERIFICATION → ACTIVE → LOCKED | 4 | W1 |
-| **Store** | ACTIVE → SUSPENDED → DEACTIVATED → ARCHIVED | 6 | W1 |
-| **Appointment** | BOOKED → CONFIRMED → CHECKED_IN → IN_PROGRESS → COMPLETED | 14 | W2 |
-| **Order** | PENDING_PAYMENT → PAID → CONFIRMED → PROCESSING → READY → DELIVERED | 13 | W2 |
-| **Payment** | PENDING → PROCESSING → SUCCESS → PARTIALLY_REFUNDED → REFUNDED | 10 | W2 |
-| **Invoice** | DRAFT → ISSUED → PARTIALLY_PAID → PAID → VOID | 11 | W3 |
-| **Refund** | REQUESTED → APPROVED → PROCESSING → COMPLETED | 8 | W3 |
-| **Grooming** | WAITING → IN_PROGRESS → AWAITING_CUSTOMER_APPROVAL → COMPLETED | 9 | W6 |
-
----
-
-## 9 Roles
-
-| Role | Scope | Mô tả |
-|------|-------|--------|
-| **SUPER_ADMIN** | Platform | Quản trị toàn hệ thống |
-| **ORG_ADMIN** | Organization | Quản lý chuỗi cửa hàng |
-| **STORE_MANAGER** | Store | Quản lý vận hành store |
-| **FINANCE_STAFF** | Store | Thu ngân, thanh toán, hoàn tiền |
-| **INVENTORY_STAFF** | Store | Quản lý kho, chuyển kho |
-| **RECEPTIONIST** | Store | Tiếp khách, check-in, tạo đơn |
-| **VETERINARIAN** | Store | Khám bệnh, kê đơn, tiêm phòng |
-| **GROOMER** | Store | Làm đẹp thú cưng |
-| **CUSTOMER** | User | Khách hàng |
+| Role | Phạm vi | Chức năng chính |
+|---|---|---|
+| `ADMIN` | Toàn hệ thống | Quản trị tài khoản nhân viên, khóa/mở khóa, cấu hình `[CFG]`, mẫu thông báo, audit log |
+| `SUPER_MANAGER` | Toàn chuỗi | Chi nhánh, danh mục sản phẩm/dịch vụ, phí vận chuyển, báo cáo chuỗi, nội dung/bài viết, kho tri thức AI |
+| `BRANCH_MANAGER` | Chi nhánh | Nhân sự & phân ca, giờ mở cửa/ngày nghỉ/quota, quản lý chuồng, đối soát ca thu ngân, báo cáo chi nhánh |
+| `RECEPTIONIST` | Chi nhánh | Tiếp nhận & check-in, bán lẻ & thu tiền (ca thu ngân), đặt chỗ lưu trú, Care Task, xử lý đơn online & duyệt VietQR |
+| `VET` | Chi nhánh | Hàng chờ khám, bệnh án SOAP, tiêm chủng, kê đơn, điều trị nội trú (nhập/xuất viện, y lệnh) |
+| `CARETAKER` | Chi nhánh | Thực hiện dịch vụ thẩm mỹ, nhận/trả thú & nhật ký lưu trú, thực hiện y lệnh & chỉ số nội trú |
+| `CUSTOMER` | Cá nhân | Đăng ký/OTP/Google OAuth, hồ sơ & thú cưng, đặt lịch, lưu trú, mua hàng online (VNPay / VietQR / COD), chatbot & gợi ý AI |
 
 ---
 
-## 4 Phases (6 tuần)
+## Chạy nhanh bằng Docker Compose
 
-| Phase | Tuần | Milestone | Deliverable |
-|-------|------|-----------|-------------|
-| **1. Foundation** | W1 | M1: CRUD Foundation | Auth, Users, Organizations, Stores, Pets, Products, Inventory |
-| **2. Core Domain** | W2 | M2: FSMs Working | Appointments, Orders, Payments FSMs |
-| **3. Commerce** | W3-W4 | M3: Full Commerce | Invoices, Refunds, Clinical, Vaccinations, Event Bridges |
-| **4. Polish** | W5-W6 | M4: Demo Ready | FE Integration, Docker, Reports, Audit |
+### 1. Chuẩn bị `.env`
+```bash
+cp .env.example .env
+# Điền khi cần: GEMINI_API_KEY, GOOGLE_CLIENT_ID, PAYMENT_*, VIETQR_*, SEPAY_WEBHOOK_API_KEY, NGROK_*
+```
+
+### 2. Build & khởi chạy toàn bộ stack
+```bash
+docker build -t pet-care-new-backend:latest ./BE
+docker compose up -d --build frontend
+docker compose up -d
+```
+
+### 3. Địa chỉ truy cập
+- **Frontend Web:** `http://localhost:5173`
+- **Backend API / Actuator:** `http://localhost:8081` (internal `8080`, management `9091`)
+- **Mailpit (SMTP dev):** `http://localhost:8025`
+- **Grafana / Prometheus:** `http://localhost:3001` / `http://localhost:9090`
+- **ngrok Inspector:** `http://127.0.0.1:4040`
+
+### 4. Chạy dev local (tách BE/FE)
+```bash
+# Hạ tầng nền
+docker compose up -d postgres redis mailpit
+
+# Backend (cổng theo SERVER_PORT, mặc định 8081)
+cd BE
+mvn spring-boot:run "-Dspring-boot.run.jvmArguments=-Duser.timezone=Asia/Ho_Chi_Minh"
+
+# Frontend (VITE_API_URL=http://localhost:8081 trong FE/.env)
+cd FE
+npm install && npm run dev
+```
 
 ---
 
-## Bắt đầu
-
-### Yêu cầu
-
-- Java 21+
-- Maven 3.9+
-- Docker Desktop
-- PostgreSQL 16
-- Redis 7
-
-### Setup
+## Kiểm thử & Hợp đồng API
 
 ```bash
-# 1. Clone repository
-git clone https://github.com/BVHC/Pet-care-new.git
-cd Pet-care-new
+# Backend unit tests
+cd BE && mvn test
 
-# 2. Setup Docker
-cd BE
-docker-compose up -d
+# Backend integration tests (cần Docker cho Testcontainers)
+cd BE && mvn verify
 
-# 3. Build
-mvn clean package -DskipTests
+# Frontend unit/component tests & build
+cd FE && npm test -- --run && npm run build
 
-# 4. Run
-java -jar target/petcare-api-1.0.0.jar
-
-# 5. Verify
-curl http://localhost:8080/actuator/health
-```
-
-Chi tiết: [plans/03-step-by-step-scaffolding.md](plans/03-step-by-step-scaffolding.md)
-
----
-
-## Tài liệu
-
-### Cho Developer
-
-| Tài liệu | Mô tả |
-|-----------|--------|
-| [Master Plan](plans/Master-Plan.md) | Tổng hợp toàn bộ kế hoạch |
-| [Architecture](plans/01-architecture-and-techstack.md) | Kiến trúc hệ thống |
-| [Database](plans/02-database-and-implementation.md) | Database design + Flyway migrations |
-| [Timeline](plans/05-timeline-and-team-allocation.md) | Chi tiết 6 tuần |
-| [API Contracts](plans/04-api-contracts.md) | REST API specifications |
-| [FSM Specs](plans/07-fsm-detailed-specs.md) | State Machine specifications |
-| [Event Bridges](plans/08-event-bridges.md) | Event-driven architecture |
-| [Module Checklist](plans/09-module-checklist.md) | Implementation checklist |
-| [Database Diagrams](docs/diagrams/) | Interactive schema viewer |
-
-### Cho Business
-
-| Tài liệu | Mô tả |
-|-----------|--------|
-| [Business Operations](docs/01-business-operations.md) | Danh mục nghiệp vụ + Actors |
-| [Business Rules](docs/02-business-rules.md) | Tất cả business rules (~150+) |
-| [State Machines](docs/03-state-machines.md) | FSM Specifications |
-| [Glossary](docs/04-glossary.md) | Ubiquitous language |
-
-### Reference
-
-| Tài liệu | Mô tả |
-|-----------|--------|
-| [Docs Index](docs/INDEX.md) | Mục lục tài liệu |
-| [Docs Mapping](docs/MAPPING.md) | Docs ↔ Plans cross-reference |
-| [Team Timeline](docs/06-team-timeline.md) | Team allocation + detailed schedule |
-
----
-
-## Database
-
-Xem chi tiết: [docs/diagrams/schema-overview.html](docs/diagrams/schema-overview.html)
-
-### Core Entities
-
-```
-Account (Auth)
-    └── User (9 roles)
-           ├── Organization (ORG_ADMIN)
-           │      └── Store (STORE_MANAGER + 5 store roles)
-           │             ├── StoreResource
-           │             ├── StoreOperatingHour
-           │             ├── Appointment
-           │             ├── Order
-           │             ├── Payment
-           │             ├── Invoice
-           │             ├── Refund
-           │             └── Grooming
-           ├── Pet
-           │      ├── MedicalRecord
-           │      ├── Prescription
-           │      ├── Vaccination
-           │      └── GroomingRecord
-           └── Cart → CartItem
-```
-
-### Key Design Patterns
-
-| Pattern | Usage |
-|---------|-------|
-| **Transactional Outbox** | Event-driven bridges (D-04 approved) |
-| **Optimistic Locking** | Concurrent FSM transitions |
-| **Soft Delete** | All entities support archival |
-| **Physical + Reserved Quantity** | Inventory with 15-min TTL reservation |
-
----
-
-## Architecture
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                         Frontend (FE)                           │
-│                    React + TypeScript + Vite                    │
-└────────────────────────────┬────────────────────────────────────┘
-                             │ REST API
-┌────────────────────────────▼────────────────────────────────────┐
-│                      API Layer (BE)                             │
-│  Controllers → DTOs → Services → Domain Events                  │
-├─────────────────────────────────────────────────────────────────┤
-│                     Domain Layer                                │
-│  ┌──────────────┐ ┌──────────────┐ ┌──────────────┐            │
-│  │   Aggregates │ │    Events    │ │   Guards     │            │
-│  │  (Entities)  │ │  (Outbox)    │ │  (Rules)     │            │
-│  └──────────────┘ └──────────────┘ └──────────────┘            │
-├─────────────────────────────────────────────────────────────────┤
-│                  Infrastructure Layer                            │
-│  Repository → PostgreSQL (Flyway) → Redis (Cache)              │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### Event Flow
-
-```
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│  Payment    │────▶│   Outbox    │────▶│   Invoice   │
-│  SUCCESS    │     │  (Async)    │     │   UPDATE    │
-└─────────────┘     └─────────────┘     └─────────────┘
+# Sinh OpenAPI YAML/Markdown từ docs/api/generator
+py docs/api/generator/generate.py
 ```
 
 ---
 
-## Team
+## Tài liệu tham khảo chính
 
-| Person | Role | Modules |
-|--------|------|---------|
-| P1 (Lead) | Backend Lead | Auth, Users, Organizations, Stores, Appointments, Invoices, Refunds, Workforce, Audit, Notifications |
-| P2 | Business Logic | Pets, Orders, Clinical, Promotions, Walk-ins, Reports |
-| P3 | Commerce + Integration | Products, Inventory, Payments, Vaccinations, Grooming, Docker |
-
-Chi tiết: [docs/06-team-timeline.md](docs/06-team-timeline.md)
-
----
-
-## Commit History
-
-| Commit | Date | Description |
-|--------|------|------------|
-| C-565e7b1 | 2026-08-24 | **Major Update**: 8 FSMs, StoreResources, Inventory Reserve TTL, Outbox Pattern |
-| ... | ... | Previous versions |
-
----
-
-## License
-
-MIT
-
----
-
-*Last updated: 2026-08-26*
+- [docs/INDEX.md](docs/INDEX.md) — Mục lục tài liệu hệ thống
+- [docs/time.md](docs/time.md) — Bảng theo dõi tiến độ task (`T1–T95`)
+- [docs/api/INDEX.md](docs/api/INDEX.md) — Hợp đồng REST API (`*-v1`) & OpenAPI
+- [docs/architecture/system-overview.md](docs/architecture/system-overview.md) — Tổng quan kiến trúc, DB & job định kỳ
+- [docs/payment-gateway-setup.md](docs/payment-gateway-setup.md) — Thiết lập VNPay Sandbox & ngrok
+- [docs/bao-cao/README.md](docs/bao-cao/README.md) — Tiến độ viết báo cáo đồ án tốt nghiệp

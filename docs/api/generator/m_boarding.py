@@ -125,8 +125,8 @@ m.schema("AddendumRequest", {"content": "string:2000|Tối đa 2000 ký tự"})
 
 BM = "BRANCH_MANAGER chi nhánh"
 OWN_OR_BRANCH = "Khách: thú của mình · lễ tân chi nhánh"
-m.op("get", "/kennels", "listKennels", "Danh sách chuồng của chi nhánh", "Kennels", "UC54, UC59", "BR-LT-01",
-     "A05, A06, A08", "Nhân viên chi nhánh", resp="array:Kennel",
+m.op("get", "/kennels", "listKennels", "Danh sách chuồng của chi nhánh", "Kennels", "UC54, UC55, UC59", "BR-LT-01",
+     "A05, A06, A07, A08", "Nhân viên chi nhánh", resp="array:Kennel",
      query=["kennelTypeId=int64", "status=enum:AVAILABLE,OCCUPIED,MAINTENANCE"], errors=(401, 403))
 m.op("post", "/kennels", "createKennel", "Tạo chuồng", "Kennels", "UC54", "BR-LT-01, BR-SP-04", "A05", BM,
      "— → AVAILABLE (Chuồng#1)", body="CreateKennelRequest", resp="Kennel", status=201, errors=(400, 401, 403, 404),
