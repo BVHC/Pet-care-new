@@ -5,8 +5,10 @@ import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -57,6 +59,21 @@ public class AiRecoEventRepository {
                 WHERE pet_id = ? AND event_type = 'DISMISSED' AND created_at >= ?""",
                 (rs, rowNum) -> rs.getString("item_key"), petId, Timestamp.from(since));
         return new HashSet<>(keys);
+    }
+
+    public Map<String, Integer> findEngagedBonusPoints(long petId, Instant since) {
+        Map<String, Integer> bonusByKey = new HashMap<>();
+        jdbc.query("""
+                SELECT item_type || ':' || item_id AS item_key,
+                       MAX(CASE WHEN event_type = 'ADDED_TO_CART' THEN 4 ELSE 2 END) AS bonus
+                FROM ai_reco_events
+                WHERE pet_id = ? AND event_type IN ('CLICKED', 'ADDED_TO_CART') AND created_at >= ?
+                GROUP BY item_type, item_id""",
+                rs -> {
+                    bonusByKey.put(rs.getString("item_key"), rs.getInt("bonus"));
+                },
+                petId, Timestamp.from(since));
+        return bonusByKey;
     }
 
     public List<RawStatsRow> aggregateStats(Instant from, Instant to) {

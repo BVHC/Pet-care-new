@@ -21,6 +21,7 @@ import type {
   RecommendationQuery,
   RecommendationResponse,
   RecordRecoEventsRequest,
+  RelatedProductItem,
   UpdateAiDocumentRequest,
   VaccinationSummary,
 } from '../types/ai';
@@ -71,4 +72,7 @@ export const aiApi = {
 
   /** #16 SUPER_MANAGER. Chỉ đọc thống kê phản hồi gợi ý trong `days` ngày (1–365). */
   getRecoStats: (days = 30) => get<RecoStatsResponse>('/api/ai/reco-stats', { days }),
+  /** Công khai cho /shop/:id: sản phẩm thường mua kèm & tương tự còn hàng. */
+  getRelatedProducts: (productId: number, limit = 4) =>
+    get<RelatedProductItem[]>(`/api/public/ai/products/${productId}/related`, { limit }),
 };

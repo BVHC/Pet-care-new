@@ -1,6 +1,7 @@
 // React Query cho trang công khai (T46: dịch vụ, chi nhánh, bác sĩ, sản phẩm, bài viết), khóa gốc ['public', …].
 // Chỉ đọc, không cần đăng nhập. Danh sách có phân trang giữ dữ liệu trang trước khi đổi trang / bộ lọc.
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { aiApi } from '../api/ai.api';
 import { toApiError } from '../api/api-error';
 import { catalogApi } from '../api/catalog.api';
 import { contentApi } from '../api/content.api';
@@ -58,6 +59,15 @@ export const usePublicProduct = (productId: number | null) =>
     queryKey: keys.product(productId ?? 0),
     queryFn: () => catalogApi.getPublicProduct(productId!),
     enabled: productId != null,
+    staleTime: STOCK_STALE_MS,
+    ...retry,
+  });
+
+export const useRelatedProducts = (productId: number | null, enabled = true, limit = 4) =>
+  useQuery({
+    queryKey: keys.relatedProducts(productId ?? 0),
+    queryFn: () => aiApi.getRelatedProducts(productId!, limit),
+    enabled: enabled && productId != null,
     staleTime: STOCK_STALE_MS,
     ...retry,
   });

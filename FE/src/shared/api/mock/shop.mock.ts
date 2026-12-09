@@ -35,8 +35,8 @@
 //      sau 7 ngày.
 import type { Role } from '../../types/auth';
 import type { Address } from '../../types/profile';
-import type { Cart, OnlineOrder, OnlineOrderStatus, OnlineOrderSummary, OnlinePaymentMethod } from '../../types/shop';
-import { FULFILLMENT_DEFAULT_STATUSES, ONLINE_ORDER_STATUSES, SHOP_LIMITS } from '../../types/shop';
+import type { Cart, OnlineOrder, OnlineOrderListScope, OnlineOrderStatus, OnlineOrderSummary, OnlinePaymentMethod } from '../../types/shop';
+import { FULFILLMENT_DEFAULT_STATUSES, FULFILLMENT_HISTORY_STATUSES, ONLINE_ORDER_STATUSES, SHOP_LIMITS } from '../../types/shop';
 import { branchBooking } from './branch.mock';
 import { catalogProducts } from './catalog.mock';
 import {
@@ -382,18 +382,42 @@ const confirmReceived: MockHandler = (req) => {
 
 // ─── Xử lý và giao đơn của chi nhánh: #12–18 (UC65, BR-BH-11) ───
 
-/** #12: chi nhánh của người gọi; `status` vắng = PAID + PROCESSING + DELIVERY_FAILED; cũ nhất trước. */
+/** #12: chi nhánh của người gọi; `status` vắng = TODO / HISTORY / ALL theo `scope`, lọc `q` theo mã đơn / người nhận / SĐT / mã vận đơn. */
+const LIST_SCOPES: readonly OnlineOrderListScope[] = ['TODO', 'HISTORY', 'ALL'];
 const listOrders: MockHandler = (req) => {
   const status = enumQuery(req, 'status', ONLINE_ORDER_STATUSES);
   if (isReply(status)) return status;
+  const scope = enumQuery(req, 'scope', LIST_SCOPES);
+  if (isReply(scope)) return scope;
   const p = paging(req);
   if (isReply(p)) return p;
   if (!hasRole(req, STAFF_VIEW)) return denied();
-  const wanted = status === undefined ? FULFILLMENT_DEFAULT_STATUSES : [status];
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+  const wanted =
+    status !== undefined
+      ? [status]
+      : scope === 'HISTORY'
+        ? FULFILLMENT_HISTORY_STATUSES
+        : scope === 'ALL'
+          ? ONLINE_ORDER_STATUSES
+          : FULFILLMENT_DEFAULT_STATUSES;
+  const sorter =
+    status === undefined && (scope === 'HISTORY' || scope === 'ALL')
+      ? newestFirst((o: { onlineOrderId: number; createdAt: string }) => o.onlineOrderId)
+      : oldestFirst((o: { onlineOrderId: number; createdAt: string }) => o.onlineOrderId);
   return pageReply(
     loadFresh()
-      .orders.filter((o) => o.branchId === myBranch(req) && wanted.includes(o.status))
-      .sort(oldestFirst((o) => o.onlineOrderId))
+      .orders.filter(
+        (o) =>
+          o.branchId === myBranch(req) &&
+          wanted.includes(o.status) &&
+          (!q ||
+            o.code.toLowerCase().includes(q) ||
+            o.receiverName.toLowerCase().includes(q) ||
+            o.receiverPhone.toLowerCase().includes(q) ||
+            (o.trackingCode ?? '').toLowerCase().includes(q)),
+      )
+      .sort(sorter)
       .map(summaryOf),
     p,
   );

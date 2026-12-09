@@ -77,6 +77,16 @@ export interface ChatActionLink {
   label: string;
   path: string;
 }
+export type RelatedProductRelation = 'CO_PURCHASE' | 'SIMILAR';
+export interface RelatedProductItem {
+  productId: number;
+  name: string;
+  price: number;
+  unit?: string | null;
+  imageUrl?: string | null;
+  relationType: RelatedProductRelation;
+  reason: string;
+}
 export interface ChatSource {
   documentId: number;
   title: string;

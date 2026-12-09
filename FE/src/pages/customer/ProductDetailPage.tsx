@@ -5,7 +5,7 @@ import { AddToCartButton } from '@/components/customer/shop/AddToCartButton'
 import { CounterOnlyNote } from '@/components/customer/shop/CounterOnlyNote'
 import { ProductGallery } from '@/components/customer/shop/ProductGallery'
 import { toApiError } from '@/shared/api/api-error'
-import { usePublicBranches, usePublicProduct } from '@/shared/hooks/usePublicSite'
+import { usePublicBranches, usePublicProduct, useRelatedProducts } from '@/shared/hooks/usePublicSite'
 import { useAccount } from '@/shared/stores/session.store'
 import { SHOP_LIMITS } from '@/shared/types/shop'
 import type { PublicBranch } from '@/shared/types/branch'
@@ -125,6 +125,7 @@ function ProductView({
   const outOfStock = p.inStockBranchIds.length === 0 || (branches !== undefined && stockedAt.length === 0)
   // Thuốc / vaccine (purchasableOnline = false) không vào giỏ online (BR-BH-07); vắng trường = true để BE cũ vẫn chạy.
   const counterOnly = p.purchasableOnline === false
+  const related = useRelatedProducts(p.productId, !counterOnly)
 
   return (
     <>
@@ -227,6 +228,43 @@ function ProductView({
           </section>
         </div>
       </article>
+
+      {!counterOnly && related.data && related.data.length > 0 && (
+        <section aria-labelledby="related-products" className="mt-12">
+          <h2 id="related-products" className="font-friendly text-[22px] font-extrabold text-(--color-surface-dark)">
+            Thường mua kèm &amp; sản phẩm tương tự
+          </h2>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {related.data.map((item) => (
+              <Link
+                key={item.productId}
+                to={`/shop/${item.productId}`}
+                className={`${CARD} group flex flex-col overflow-hidden p-4 transition-transform hover:-translate-y-0.5 ${FOCUS}`}
+              >
+                <div className="aspect-square overflow-hidden rounded-xl bg-(--color-surface-1)">
+                  {item.imageUrl ? (
+                    <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-accent/40">
+                      <PawPrint size={32} aria-hidden />
+                    </div>
+                  )}
+                </div>
+                <span className="mt-3 inline-flex w-fit rounded-full bg-(--color-accent-soft) px-2.5 py-0.5 text-[11px] font-bold text-accent">
+                  {item.relationType === 'CO_PURCHASE' ? 'Mua kèm' : 'Tương tự'}
+                </span>
+                <p className="mt-2 line-clamp-2 text-[14.5px] font-bold text-(--color-surface-dark) group-hover:text-accent">
+                  {item.name}
+                </p>
+                <p className="mt-1 text-[12px] text-(--color-text-secondary)">{item.reason}</p>
+                <p className="mt-auto pt-3 font-friendly text-[16px] font-extrabold text-accent tabular-nums">
+                  {productPriceLabel(item.price)}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   )
 }

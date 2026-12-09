@@ -1,5 +1,7 @@
 package com.petcare.module.ai.controller;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,9 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
 import com.petcare.module.ai.dto.RecoGroup;
 import com.petcare.module.ai.dto.RecommendationResponse;
 import com.petcare.module.ai.dto.RecordRecoEventsRequest;
+import com.petcare.module.ai.dto.RelatedProductItem;
 import com.petcare.module.ai.dto.VaccinationSummary;
 import com.petcare.module.ai.service.RecoEventService;
 import com.petcare.module.ai.service.RecommendationService;
+import com.petcare.module.ai.service.RelatedProductService;
 import com.petcare.module.ai.service.VaccinationSummaryService;
 import com.petcare.platform.config.ApiErrorDoc;
 import com.petcare.platform.model.ApiResponse;
@@ -46,13 +50,15 @@ public class PetAssistantController {
     private final VaccinationSummaryService vaccinations;
     private final RecommendationService recommendations;
     private final RecoEventService recoEvents;
+    private final RelatedProductService relatedProducts;
     private final BranchScope scope;
 
     public PetAssistantController(VaccinationSummaryService vaccinations, RecommendationService recommendations,
-            RecoEventService recoEvents, BranchScope scope) {
+            RecoEventService recoEvents, RelatedProductService relatedProducts, BranchScope scope) {
         this.vaccinations = vaccinations;
         this.recommendations = recommendations;
         this.recoEvents = recoEvents;
+        this.relatedProducts = relatedProducts;
         this.scope = scope;
     }
 
@@ -110,5 +116,20 @@ public class PetAssistantController {
     @PreAuthorize(OWNER_ONLY)
     public void recordRecommendationEvents(@Valid @RequestBody RecordRecoEventsRequest request) {
         recoEvents.recordEvents(scope.current().accountId(), request);
+    }
+
+    @Operation(operationId = "getRelatedProducts", tags = "Pet assistant",
+            summary = "Sản phẩm thường mua kèm và tương tự",
+            description = "Công khai cho trang chi tiết sản phẩm (/shop/:id). Ưu tiên đồng xuất hiện (co-purchase) rồi bổ sung sản phẩm cùng danh mục/loài còn hàng; không bao giờ trả thuốc kê đơn.",
+            parameters = {
+                    @Parameter(name = "productId", in = ParameterIn.PATH, example = "1"),
+                    @Parameter(name = "limit", in = ParameterIn.QUERY, example = "4",
+                            description = "Số lượng gợi ý tối đa, từ 1 tới 8")})
+    @ApiErrorDoc(status = 400, description = "`VALIDATION_FAILED` `limit` ngoài 1–8")
+    @GetMapping("/public/ai/products/{productId}/related")
+    public ApiResponse<List<RelatedProductItem>> getRelatedProducts(@PathVariable Long productId,
+            @RequestParam(defaultValue = "4") @Min(value = 1, message = "limit phải từ 1 tới 8")
+            @Max(value = 8, message = "limit phải từ 1 tới 8") int limit) {
+        return ApiResponse.ok(relatedProducts.findRelated(productId, limit));
     }
 }

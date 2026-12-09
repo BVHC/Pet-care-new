@@ -160,3 +160,37 @@ describe('vai trò', () => {
     expect(within(panel()).queryByRole('button', { name: /Bắt đầu xử lý|Bàn giao|Giao lại|Hủy đơn|Cập nhật đã giao|Giao thất bại/ })).not.toBeInTheDocument();
   });
 });
+
+describe('tab nhanh và tìm kiếm đơn hàng', () => {
+  it('tab Đang giao hiện đơn SHIPPED; tab Lịch sử hiện đơn đã giao/hoàn tất mới nhất trước; tab Tất cả hiện đủ đơn', async () => {
+    const user = renderPage();
+    await rows();
+
+    await user.click(screen.getByRole('button', { name: 'Đang giao' }));
+    await waitFor(async () => expect(await rows()).toHaveLength(1));
+    expect(within((await rows())[0]).getByText('Đã bàn giao vận chuyển')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Lịch sử' }));
+    await waitFor(async () => expect(await rows()).toHaveLength(4));
+    const historyRows = await rows();
+    expect(within(historyRows[0]).getByText('Đã giao')).toBeInTheDocument();
+    expect(within(historyRows[1]).getByText('Đã hủy')).toBeInTheDocument();
+    expect(within(historyRows[2]).getByText('Đã hủy')).toBeInTheDocument();
+    expect(within(historyRows[3]).getByText('Hoàn tất')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Tất cả' }));
+    await waitFor(async () => expect(await rows()).toHaveLength(10));
+  });
+
+  it('tìm theo mã vận đơn: khi đang ở Việc cần làm có nút "Tìm trong Tất cả đơn" để mở thẳng kết quả', async () => {
+    const user = renderPage();
+    await rows();
+
+    await user.type(screen.getByLabelText('Tìm đơn hàng'), 'VTP2611055');
+    expect(await screen.findByText('Không tìm thấy đơn phù hợp')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Tìm trong Tất cả đơn' }));
+    await waitFor(async () => expect(await rows()).toHaveLength(1));
+    expect(within((await rows())[0]).getByText('Đã bàn giao vận chuyển')).toBeInTheDocument();
+  });
+});

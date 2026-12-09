@@ -288,4 +288,16 @@ describe('ProductDetailPage (UC16)', () => {
     renderPage('1');
     expect(screen.getByRole('status', { name: 'Đang tải sản phẩm' })).toBeInTheDocument();
   });
+
+  it('hiện khối "Thường mua kèm & sản phẩm tương tự" cho GOODS, ẩn với vaccine', async () => {
+    renderPage('1');
+    await screen.findByRole('heading', { level: 1, name: 'Hạt Royal Canin Mini Adult 2kg' });
+    const relatedHeading = await screen.findByRole('heading', { level: 2, name: 'Thường mua kèm & sản phẩm tương tự' });
+    const section = relatedHeading.closest('section')!;
+    expect(within(section).getByRole('link', { name: /Pate Whiskas 85g/ })).toHaveAttribute('href', '/shop/2');
+
+    renderPage('5');
+    await screen.findByRole('heading', { level: 1, name: 'Vaccine Dại Rabisin' });
+    expect(screen.queryAllByRole('heading', { level: 2, name: 'Thường mua kèm & sản phẩm tương tự' })).toHaveLength(1);
+  });
 });

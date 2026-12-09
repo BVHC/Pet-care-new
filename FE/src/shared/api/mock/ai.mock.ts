@@ -66,6 +66,7 @@ import type {
   RecoWeightsSnapshot,
   RecommendedItem,
   RecommendationResponse,
+  RelatedProductItem,
   RiskLevel,
   SafetyNote,
   VaccinationItem,
@@ -2100,6 +2101,31 @@ export const aiRoutes: Record<string, MockHandler> = {
   'GET /api/me/ai/pets/:petId/recommendations': getRecommendations,
   'POST /api/me/ai/recommendations/events': recordRecoEvents,
   'GET /api/ai/reco-stats': getRecoStats,
+  'GET /api/public/ai/products/:productId/related': (req) => {
+    const rawId = Number(req.params.productId);
+    const rawLimit = req.query.limit !== undefined ? Number(req.query.limit) : 4;
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 8) {
+      return fail('VALIDATION_FAILED', 'limit phải từ 1 tới 8', 400);
+    }
+    const products = catalogProducts();
+    const anchor = products.find((p) => p.productId === rawId && p.productType === 'GOODS' && p.isActive && !p.isPrescription);
+    if (!anchor) return ok([]);
+    const branches = activeBranchSummaries();
+    const related: RelatedProductItem[] = products
+      .filter((p) => p.productId !== rawId && p.productType === 'GOODS' && p.isActive && !p.isPrescription)
+      .filter((p) => branches.some((b) => availableQuantity(b.branchId, p.productId) > 0))
+      .slice(0, rawLimit)
+      .map((p) => ({
+        productId: p.productId,
+        name: p.name,
+        price: p.price,
+        unit: p.unit,
+        imageUrl: p.imageUrl ?? null,
+        relationType: 'SIMILAR',
+        reason: p.categoryId === anchor.categoryId ? 'Cùng danh mục sản phẩm' : 'Phù hợp cùng thú cưng',
+      }));
+    return ok(related);
+  },
   'GET /api/ai/documents': listDocuments,
   'POST /api/ai/documents': createDocument,
   'POST /api/ai/documents/import': importDocument,

@@ -105,6 +105,21 @@ public interface OnlineOrderRepository extends JpaRepository<OnlineOrder, Long> 
     /** Đơn của một chi nhánh theo tập trạng thái (task 126), phân trang; sắp xếp do {@code Pageable} (cũ nhất trước). */
     Page<OnlineOrder> findByBranchIdAndStatusIn(Long branchId, Collection<OnlineOrderStatus> statuses, Pageable pageable);
 
+    /** Tìm đơn của chi nhánh trong tập trạng thái theo mã đơn, tên/SĐT người nhận hoặc mã vận đơn (không phân biệt hoa thường). */
+    @Query("""
+            SELECT o FROM OnlineOrder o
+            WHERE o.branchId = :branchId
+              AND o.status IN :statuses
+              AND (LOCATE(:q, LOWER(o.code)) > 0
+                OR LOCATE(:q, LOWER(o.receiverName)) > 0
+                OR LOCATE(:q, LOWER(o.receiverPhone)) > 0
+                OR LOCATE(:q, LOWER(COALESCE(o.trackingCode, ''))) > 0)
+            """)
+    Page<OnlineOrder> searchByBranchIdAndStatusIn(@Param("branchId") Long branchId,
+            @Param("statuses") Collection<OnlineOrderStatus> statuses,
+            @Param("q") String q,
+            Pageable pageable);
+
     /** Đơn của khách, phân trang; sắp xếp do {@code Pageable} (mới nhất trước, {@code ix_online_orders_customer_created}). */
     Page<OnlineOrder> findByCustomerId(Long customerId, Pageable pageable);
 
