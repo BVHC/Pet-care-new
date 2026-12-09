@@ -32,6 +32,9 @@ function OrderCard({ order }: { order: OnlineOrderSummary }) {
           {order.paymentMethod === 'VIETQR' && (
             <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[11.5px] font-bold text-sky-900">VietQR</span>
           )}
+          {order.paymentMethod === 'STRIPE' && (
+            <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11.5px] font-bold text-indigo-900">Stripe</span>
+          )}
           <OrderStatusBadge status={order.status} />
         </div>
       </div>

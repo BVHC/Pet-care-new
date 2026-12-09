@@ -283,7 +283,7 @@ const placeOnlineOrder: MockHandler = (req) => {
     !b ||
     (has(b.branchId) && !Number.isInteger(b.branchId)) ||
     (has(b.addressId) && !Number.isInteger(b.addressId)) ||
-    (has(b.paymentMethod) && b.paymentMethod !== 'ONLINE' && b.paymentMethod !== 'VIETQR' && b.paymentMethod !== 'COD')
+    (has(b.paymentMethod) && b.paymentMethod !== 'ONLINE' && b.paymentMethod !== 'VIETQR' && b.paymentMethod !== 'STRIPE' && b.paymentMethod !== 'COD')
   ) {
     return malformed();
   }

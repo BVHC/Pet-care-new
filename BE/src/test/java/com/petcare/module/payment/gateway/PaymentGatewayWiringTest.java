@@ -20,7 +20,21 @@ class PaymentGatewayWiringTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withBean(Clock.class, () -> Clock.fixed(Instant.parse("2026-11-17T03:00:00Z"), ZoneOffset.UTC))
-            .withUserConfiguration(PaymentGatewayConfig.class, FakeGatewayClient.class, VnpayGatewayClient.class);
+            .withUserConfiguration(PaymentGatewayConfig.class, FakeGatewayClient.class, VnpayGatewayClient.class,
+                    StripeGatewayClient.class);
+
+    @Test
+    void stripeSelectsOnlyStripeAndBindsSandboxDefaults() {
+        runner.withPropertyValues("app.payment.gateway=STRIPE", "app.payment.stripe.secret-key=sk_test_example",
+                "app.payment.return-url=http://localhost:5173/checkout/result").run(ctx -> {
+                    assertThat(ctx).hasSingleBean(PaymentGatewayClient.class);
+                    assertThat(ctx).hasSingleBean(StripeGatewayClient.class)
+                            .doesNotHaveBean(FakeGatewayClient.class).doesNotHaveBean(VnpayGatewayClient.class);
+                    var properties = ctx.getBean(StripeProperties.class);
+                    assertThat(properties.sandboxOnly()).isTrue();
+                    assertThat(properties.currency()).isEqualTo("vnd");
+                });
+    }
 
     @Test
     void fakeIsSelectedExplicitly() {

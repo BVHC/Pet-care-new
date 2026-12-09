@@ -4,6 +4,7 @@ package com.petcare.module.shop.api;
 public enum OnlinePaymentMethod {
     ONLINE,
     VIETQR,
+    STRIPE,
     COD
 }
 

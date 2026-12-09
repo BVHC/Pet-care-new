@@ -186,6 +186,13 @@ public class OnlineOrder extends TimestampedEntity {
                 receiverPhone, shipAddress, shippingFee, paymentDueAt);
     }
 
+    /** Đơn hàng online#1 bản Stripe (— → PENDING_PAYMENT): đang giữ hàng, chờ thanh toán Stripe trước {@code paymentDueAt}. */
+    public static OnlineOrder placeStripe(String code, Long orderId, Long customerId, Long branchId,
+            String receiverName, String receiverPhone, String shipAddress, long shippingFee, Instant paymentDueAt) {
+        return placePrepaid(code, orderId, customerId, branchId, OnlinePaymentMethod.STRIPE, receiverName,
+                receiverPhone, shipAddress, shippingFee, paymentDueAt);
+    }
+
     private static OnlineOrder placePrepaid(String code, Long orderId, Long customerId, Long branchId,
             OnlinePaymentMethod paymentMethod, String receiverName, String receiverPhone, String shipAddress,
             long shippingFee, Instant paymentDueAt) {
