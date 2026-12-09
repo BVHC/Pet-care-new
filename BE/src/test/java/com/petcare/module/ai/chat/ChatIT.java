@@ -142,7 +142,7 @@ class ChatIT {
         branches.forEach(id -> jdbc.update("DELETE FROM branches WHERE id = ?", id));
         branches.clear();
         setGeneralKnowledge(false);
-        setBusiness(false);
+        setBusiness(true);
     }
 
     // ================================================================ truy hồi thật (ChunkRetriever)
@@ -271,6 +271,7 @@ class ChatIT {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth("khong-phai-token-hop-le");
 
+        setBusiness(false);
         ResponseEntity<Map<String, Object>> response = http.exchange(URI.create(http.getRootUri() + CHAT),
                 HttpMethod.POST, new HttpEntity<>(Map.of("question", "Giá vàng hôm nay?"), headers), MAP);
 
@@ -289,7 +290,8 @@ class ChatIT {
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.setBearerAuth(token);
 
-            ResponseEntity<Map<String, Object>> response = http.exchange(URI.create(http.getRootUri() + CHAT),
+            setBusiness(false);
+        ResponseEntity<Map<String, Object>> response = http.exchange(URI.create(http.getRootUri() + CHAT),
                     HttpMethod.POST, new HttpEntity<>(Map.of("question", "Sắp tới tôi có lịch hẹn không?"), headers), MAP);
 
             assertThat(data(response)).containsEntry("result", "NEED_LOGIN");
@@ -504,9 +506,10 @@ class ChatIT {
     }
 
     @Test
-    void theBusinessSwitchIsOffByDefaultSoAPriceQuestionKeepsTheOldPipeline() {
+    void theBusinessSwitchCanBeTurnedOffSoAPriceQuestionKeepsTheOldPipeline() {
         assertThat(jdbc.queryForObject("SELECT value FROM system_configs WHERE key = 'ai.chat.business_intent_enabled'",
-                String.class)).isEqualTo("false");
+                String.class)).isEqualTo("true");
+        setBusiness(false);
         long branch = activeBranch(false);
         groomingService(TAG + " Hydro", 123_000, true, branch);
 

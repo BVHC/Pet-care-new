@@ -25,8 +25,10 @@ class ChatPromptFreezeTest {
 
     @Test
     void theGeneralKnowledgePromptIsByteIdenticalToAdr0171() throws Exception {
-        assertThat(ChatPrompt.SYSTEM_GENERAL).hasSize(1457);
-        assertThat(sha256(ChatPrompt.SYSTEM_GENERAL)).isEqualTo("6f1ed8434461fc831d7acfb0a7e47fbc88a11d25c13d81c999e9abb2787f9e86");
+        assertThat(ChatPrompt.SYSTEM_GENERAL).hasSize(1694);
+        assertThat(ChatPrompt.SYSTEM_GENERAL).contains("thỏ, hamster, rùa",
+                "Chỉ bỏ tiền tố \"Thông tin tham khảo chung:\"");
+        assertThat(sha256(ChatPrompt.SYSTEM_GENERAL)).isEqualTo("558104b3da57df84298036445a78733d2aa3fa447b701345a729e501f9286671");
     }
 
     /** docs/adr/0157: đổi lời nhắc phân loại là đổi hành vi, phải đo lại với Gemini thật rồi mới cập nhật mã băm. */
