@@ -58,6 +58,10 @@ public class ArticleService {
             int size) {
         Specification<Article> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            // Nháp / bị từ chối của bác sĩ chỉ tác giả xem; SUPER_MANAGER chỉ thấy bài của mình hoặc bài đã gửi duyệt / xuất bản / ẩn.
+            predicates.add(cb.or(
+                    cb.isNull(root.get("authorAccountId")),
+                    root.get("status").in(ArticleStatus.PENDING_REVIEW, ArticleStatus.PUBLISHED, ArticleStatus.HIDDEN)));
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
             }
@@ -133,11 +137,11 @@ public class ArticleService {
         return toResponse(articles.saveAndFlush(article));
     }
 
-    /** Bài đang PUBLISHED thì 409; lần đầu ghi {@code first_published_at} và khóa slug (BR-BV-01, 02). */
+    /** Bài đang PUBLISHED / PENDING_REVIEW / REJECTED thì 409; lần đầu ghi {@code first_published_at} và khóa slug (BR-BV-01, 02). */
     @Transactional
     public ArticleResponse publish(Long articleId) {
         Article article = articles.findByIdForUpdate(articleId).orElseThrow(() -> notFound(articleId));
-        if (article.getStatus() == ArticleStatus.PUBLISHED) {
+        if (article.getStatus() != ArticleStatus.DRAFT && article.getStatus() != ArticleStatus.HIDDEN) {
             throw new InvalidStateTransitionException("Article", article.getStatus().name(),
                     ArticleStatus.PUBLISHED.name());
         }

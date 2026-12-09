@@ -2,8 +2,9 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '../../shared/api/axios';
+import { inventoryApi } from '../../shared/api/inventory.api';
 import { MOCK_PASSWORD } from '../../shared/api/mock/identity.mock';
 import { installMockApi } from '../../shared/api/mock/mock-api';
 import { useSession } from '../../shared/stores/session.store';
@@ -48,6 +49,24 @@ function renderAt(path: string) {
 const tabNames = () => screen.getAllByRole('tab').map((t) => t.textContent);
 
 describe('AdminWarehousePage — tab theo vai trò (UC77–79)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('bác sĩ: dropdown sản phẩm truy vết lô gọi riêng DRUG + VACCINE (không gọi GOODS hay bỏ lọc) và đủ vaccine/thuốc', async () => {
+    const spy = vi.spyOn(inventoryApi, 'listInventory');
+    await signIn('doctor@store1.vn');
+    renderAt('/admin/warehouse/trace');
+
+    const select = await screen.findByLabelText('Sản phẩm');
+    await waitFor(() => expect(within(select).getByRole('option', { name: 'Vaccine Dại Rabisin' })).toBeInTheDocument());
+    expect(within(select).getByRole('option', { name: 'Amoxicillin 250mg' })).toBeInTheDocument();
+    expect(within(select).queryByRole('option', { name: 'Hạt Royal Canin Mini Adult 2kg' })).not.toBeInTheDocument();
+
+    const queries = spy.mock.calls.map(([q]) => q);
+    expect(queries.some((q) => q.productType === 'DRUG')).toBe(true);
+    expect(queries.some((q) => q.productType === 'VACCINE')).toBe(true);
+    expect(queries.some((q) => q.productType === 'GOODS' || q.productType == null)).toBe(false);
+  });
+
   it('bác sĩ: mở thẳng Truy vết lô, tab khác (kể cả đường dẫn cũ /stock) bị đưa về đó và không có tab quản lý', async () => {
     await signIn('doctor@store1.vn');
     renderAt('/admin/warehouse/stock?productType=VACCINE');

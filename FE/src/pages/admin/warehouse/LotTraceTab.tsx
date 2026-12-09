@@ -22,7 +22,10 @@ const PAGE_SIZE = 20;
  */
 export function LotTraceTab() {
   const vet = useAccount()?.role === 'VET';
-  const items = useInventoryItems({ page: 0, size: 100 });
+  const drugs = useInventoryItems({ productType: 'DRUG', page: 0, size: 100 });
+  const vaccines = useInventoryItems({ productType: 'VACCINE', page: 0, size: 100 });
+  const goods = useInventoryItems({ productType: 'GOODS', page: 0, size: 100 }, !vet);
+  const goodsPage2 = useInventoryItems({ productType: 'GOODS', page: 1, size: 100 }, !vet && (goods.data?.totalPages ?? 0) > 1);
   const [lotNumber, setLotNumber] = useState('');
   const [productId, setProductId] = useState('');
   const [submitted, setSubmitted] = useState<LotSearchQuery>({});
@@ -32,7 +35,14 @@ export function LotTraceTab() {
   const [error, setError] = useState('');
   const lots = useStockLotSearch({ ...submitted, page, size });
   const trace = useLotTrace(traceId);
-  const products = (items.data?.content ?? []).filter((it) => !vet || it.productType !== 'GOODS');
+  const merged = [
+    ...(drugs.data?.content ?? []),
+    ...(vaccines.data?.content ?? []),
+    ...(vet ? [] : [...(goods.data?.content ?? []), ...(goodsPage2.data?.content ?? [])]),
+  ];
+  const products = Array.from(new Map(merged.map((it) => [it.productId, it])).values()).sort((a, b) =>
+    a.productName.localeCompare(b.productName, 'vi'),
+  );
   const searched = Boolean(submitted.lotNumber) || submitted.productId != null;
   const data = lots.data;
   const t = trace.data;

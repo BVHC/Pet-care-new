@@ -24,9 +24,16 @@ public interface ArticleRepository extends JpaRepository<Article, Long>, JpaSpec
 
     long countByCategoryId(Long categoryId);
 
-    /** Số bài (mọi trạng thái) theo chuyên mục: cặp {@code [categoryId, count]}. */
-    @Query("SELECT a.categoryId, COUNT(a) FROM Article a GROUP BY a.categoryId")
+    /** Số bài (mọi trạng thái đã gắn chuyên mục) theo chuyên mục: cặp {@code [categoryId, count]}. */
+    @Query("SELECT a.categoryId, COUNT(a) FROM Article a WHERE a.categoryId IS NOT NULL GROUP BY a.categoryId")
     java.util.List<Object[]> countByCategory();
+
+    Optional<Article> findByIdAndAuthorAccountId(Long id, Long authorAccountId);
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM Article a WHERE a.id = :id AND a.authorAccountId = :authorId")
+    Optional<Article> findByIdAndAuthorAccountIdForUpdate(@Param("id") Long id, @Param("authorId") Long authorId);
 
     @Transactional(propagation = Propagation.MANDATORY)
     @Lock(LockModeType.PESSIMISTIC_WRITE)

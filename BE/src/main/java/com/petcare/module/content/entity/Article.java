@@ -35,7 +35,7 @@ public class Article extends TimestampedEntity {
     private Long id;
 
     @Setter
-    @Column(name = "category_id", nullable = false)
+    @Column(name = "category_id")
     private Long categoryId;
 
     @Setter
@@ -74,6 +74,25 @@ public class Article extends TimestampedEntity {
     @Column(name = "created_by", nullable = false, updatable = false)
     private Long createdBy;
 
+    @Column(name = "author_account_id", updatable = false)
+    private Long authorAccountId;
+
+    @Setter
+    @Column(name = "review_note", length = 300)
+    private String reviewNote;
+
+    @Setter
+    @Column(name = "submitted_at")
+    private Instant submittedAt;
+
+    @Setter
+    @Column(name = "reviewed_by")
+    private Long reviewedBy;
+
+    @Setter
+    @Column(name = "reviewed_at")
+    private Instant reviewedAt;
+
     public Article(Long categoryId, String title, String slug, String coverImageUrl, String summary, String content,
             String authorDisplayName, Long createdBy) {
         this.categoryId = categoryId;
@@ -84,5 +103,15 @@ public class Article extends TimestampedEntity {
         this.content = content;
         this.authorDisplayName = authorDisplayName;
         this.createdBy = createdBy;
+    }
+
+    /** Tạo bản nháp bài viết của bác sĩ (UC80, BR-BV-05): {@code categoryId} có thể null khi còn nháp. */
+    public static Article doctorDraft(Long categoryId, String title, String slug, String coverImageUrl, String summary,
+            String content, String authorDisplayName, Long authorAccountId) {
+        Article article = new Article(categoryId, title, slug, coverImageUrl, summary, content, authorDisplayName,
+                authorAccountId);
+        article.authorAccountId = authorAccountId;
+        article.status = ArticleStatus.DRAFT;
+        return article;
     }
 }

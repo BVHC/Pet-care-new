@@ -37,7 +37,12 @@ public class ArticleQueryService implements ContentQueryApi {
     }
 
     private static ArticleInfo toInfo(Article article) {
+        ArticleState state = switch (article.getStatus()) {
+            case PUBLISHED -> ArticleState.PUBLISHED;
+            case HIDDEN -> ArticleState.HIDDEN;
+            case DRAFT, PENDING_REVIEW, REJECTED -> ArticleState.DRAFT;
+        };
         return new ArticleInfo(article.getId(), article.getTitle(), article.getContent(), article.getAuthorDisplayName(),
-                article.getFirstPublishedAt(), article.getUpdatedAt(), ArticleState.valueOf(article.getStatus().name()));
+                article.getFirstPublishedAt(), article.getUpdatedAt(), state);
     }
 }

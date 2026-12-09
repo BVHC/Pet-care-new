@@ -13,8 +13,8 @@ export const useReceipts = (query: ReceiptQuery) =>
 export const useReceipt = (receiptId: number | null) =>
   useQuery({ queryKey: ['inventory', 'receipt', receiptId], queryFn: () => inventoryApi.getReceipt(receiptId!), enabled: receiptId != null });
 
-export const useInventoryItems = (query: InventoryQuery) =>
-  useQuery({ queryKey: ['inventory', 'items', query], queryFn: () => inventoryApi.listInventory(query), placeholderData: keepPreviousData });
+export const useInventoryItems = (query: InventoryQuery, enabled = true) =>
+  useQuery({ queryKey: ['inventory', 'items', query], queryFn: () => inventoryApi.listInventory(query), placeholderData: keepPreviousData, enabled });
 
 export const useStockLots = (productId: number | null) =>
   useQuery({ queryKey: ['inventory', 'lots', productId], queryFn: () => inventoryApi.listLots(productId!), enabled: productId != null });
