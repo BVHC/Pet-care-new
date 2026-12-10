@@ -6,7 +6,7 @@ import { Input } from '../../../components/ui/input';
 import { FormModal } from '../../../components/ui/modal-templates';
 import { plainMessage, toApiError } from '../../../shared/api/api-error';
 import { stockopsApi } from '../../../shared/api/stockops.api';
-import { useInventoryItems } from '../../../shared/hooks/useInventory';
+import { useAllInventoryItems } from '../../../shared/hooks/useInventory';
 import { usePublicBranches } from '../../../shared/hooks/usePublicSite';
 import { useStockOpsMutation } from '../../../shared/hooks/useStockOps';
 import type { CreateStockTransferRequest, StockTransfer } from '../../../shared/types/stockops';
@@ -24,13 +24,13 @@ const emptyLine = (): LineDraft => ({ productId: '', quantity: '' });
  */
 export function TransferForm({ myBranchId, onClose, onSaved }: { myBranchId: number | null; onClose: () => void; onSaved: (saved: StockTransfer) => void }) {
   const branches = usePublicBranches();
-  const items = useInventoryItems({ page: 0, size: 100 });
+  const { items: products, totalElements } = useAllInventoryItems();
   const [destBranchId, setDestBranchId] = useState('');
   const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
   const [error, setError] = useState('');
   const save = useStockOpsMutation((body: CreateStockTransferRequest) => stockopsApi.createTransfer(body));
   const dests = (branches.data ?? []).filter((b) => b.branchId !== myBranchId);
-  const stocked = (items.data?.content ?? []).filter((it) => it.availableQuantity > 0);
+  const stocked = products.filter((it) => it.availableQuantity > 0);
   const set = (i: number, patch: Partial<LineDraft>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   const submit = async () => {
@@ -87,8 +87,8 @@ export function TransferForm({ myBranchId, onClose, onSaved }: { myBranchId: num
       )}
       <div className="space-y-2">
         <p className="text-sm font-medium text-(--text-primary)">Các dòng hàng</p>
-        {items.data && items.data.totalElements > items.data.content.length && (
-          <p role="note" className="text-xs text-(--text-tertiary)">{`Chỉ hiện ${items.data.content.length} / ${items.data.totalElements} sản phẩm đầu tiên.`}</p>
+        {totalElements > products.length && (
+          <p role="note" className="text-xs text-(--text-tertiary)">{`Chỉ hiện ${products.length} / ${totalElements} sản phẩm đầu tiên.`}</p>
         )}
         {lines.map((l, i) => (
           <div key={i} className="grid gap-2 rounded-lg border border-(--border-color) p-3 sm:grid-cols-[3fr_1fr_auto]">

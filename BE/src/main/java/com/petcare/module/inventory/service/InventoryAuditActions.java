@@ -9,6 +9,9 @@ final class InventoryAuditActions {
     /** Phiếu điều chỉnh tồn (BR-KO-06): {@code entity = stock_adjustments}, after = lý do + các dòng. */
     static final String STOCK_ADJUSTED = "STOCK_ADJUSTED";
 
+    /** Truy vết đường đi của lô (BR-KO-13): {@code entity = stock_lots}, after = lotId/productId/branchId. */
+    static final String STOCK_LOT_TRACED = "STOCK_LOT_TRACED";
+
     private InventoryAuditActions() {
     }
 }

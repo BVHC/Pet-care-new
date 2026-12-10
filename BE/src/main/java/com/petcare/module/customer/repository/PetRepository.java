@@ -1,10 +1,12 @@
 package com.petcare.module.customer.repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -54,4 +56,10 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
             """, nativeQuery = true)
     boolean existsDuplicateName(@Param("customerId") Long customerId, @Param("species") String species,
             @Param("name") String name, @Param("excludeId") Long excludeId);
+
+    /** UC27: chuyển toàn bộ thú cưng từ hồ sơ nguồn sang hồ sơ đích. */
+    @Modifying(flushAutomatically = true)
+    @Query(value = "UPDATE pets SET customer_id = :targetId, updated_at = :now WHERE customer_id = :sourceId",
+            nativeQuery = true)
+    int reassignCustomer(@Param("sourceId") Long sourceId, @Param("targetId") Long targetId, @Param("now") Instant now);
 }

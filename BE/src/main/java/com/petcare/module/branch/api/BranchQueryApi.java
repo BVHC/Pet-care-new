@@ -14,7 +14,7 @@ import java.util.Set;
 /** Owner: branch (CN) · BE-2. Ngày giờ hiểu theo giờ Việt Nam (Asia/Ho_Chi_Minh). */
 public interface BranchQueryApi {
 
-    enum BranchStatus { DRAFT, ACTIVE }
+    enum BranchStatus { DRAFT, ACTIVE, SUSPENDED, CLOSED }
 
     record BranchSummary(Long branchId, String name, String address, String phone,
                          BranchStatus status, boolean acceptsAfterHoursEmergency) {}

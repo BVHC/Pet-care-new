@@ -100,7 +100,7 @@ class RegistrationIT {
     void registersPendingAccountWithProfileOtpAndOutboxInOneTransaction() {
         String email = newEmail();
 
-        ResponseEntity<Map<String, Object>> response = postRaw(body(email.toUpperCase(), "abc12345", "Nguyễn Văn A",
+        ResponseEntity<Map<String, Object>> response = postRaw(body(email.toUpperCase(), "abc12345", "Nguyễn Minh Quân",
                 "0901234567", true, true), null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -123,7 +123,7 @@ class RegistrationIT {
         assertThat(passwordEncoder.matches("abc12345", (String) account.get("password_hash"))).isTrue();
 
         assertThat(jdbc.queryForMap("SELECT full_name, phone, created_channel FROM customers WHERE account_id = ?",
-                accountId)).containsEntry("full_name", "Nguyễn Văn A").containsEntry("phone", "0901234567")
+                accountId)).containsEntry("full_name", "Nguyễn Minh Quân").containsEntry("phone", "0901234567")
                 .containsEntry("created_channel", "ONLINE");
 
         Map<String, Object> otp = jdbc.queryForMap("SELECT * FROM otp_tokens WHERE account_id = ?", accountId);
@@ -141,7 +141,7 @@ class RegistrationIT {
         assertThat(outbox.get("recipient_account_id")).isNull();
         assertThat(((java.sql.Timestamp) outbox.get("next_attempt_at")).toInstant()).isEqualTo(T0);
         Map<String, Object> payload = payload(email);
-        assertThat(payload).containsEntry("ten_khach", "Nguyễn Văn A").containsEntry("thoi_han_phut", 5);
+        assertThat(payload).containsEntry("ten_khach", "Nguyễn Minh Quân").containsEntry("thoi_han_phut", 5);
         String code = (String) payload.get("ma_otp");
         assertThat(code).matches("\\d{6}").hasSize((Integer) data.get("otpCodeLength"));
         assertThat((String) otp.get("code_hash")).isNotEqualTo(code);

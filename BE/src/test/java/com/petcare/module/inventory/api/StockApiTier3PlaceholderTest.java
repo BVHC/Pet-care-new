@@ -40,11 +40,6 @@ class StockApiTier3PlaceholderTest {
     }
 
     @Test
-    void findMovementsOfLotThrowsUntilImplemented() {
-        assertPlaceholder(() -> query.findMovementsOfLot(1L), "StockQueryApi.findMovementsOfLot", "T74");
-    }
-
-    @Test
     void sumQuantityByBranchThrowsUntilImplemented() {
         assertPlaceholder(() -> query.sumQuantityByBranch(1L), "StockQueryApi.sumQuantityByBranch", "T75");
     }

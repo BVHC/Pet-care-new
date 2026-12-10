@@ -403,7 +403,7 @@ class BranchAdminIT {
         when(boardings.findBookedFrom(branchA, effective)).thenReturn(List.of(sundayCheckout));
         when(pets.findPets(anyCollection())).thenReturn(List.of(new PetSummary(7L, 8L, "Mực", Species.DOG, null, null, null)));
         when(customers.findContacts(anyCollection())).thenReturn(List.of(
-                new CustomerContact(8L, "Nguyễn Văn A", "0901234567", null, null, false)));
+                new CustomerContact(8L, "Nguyễn Minh Quân", "0901234567", null, null, false)));
         String path = "/api/branches/" + branchA + "/opening-hours";
         Map<String, Object> morningsOnly = hoursBody(effective, false, false);
         ((Map<String, Object>) ((List<?>) morningsOnly.get("days")).get(0)).put("ranges", List.of(range("08:00", "12:00")));
@@ -417,7 +417,7 @@ class BranchAdminIT {
         assertThat(affectedAppointments).extracting(m -> ((Number) m.get("appointmentId")).longValue())
                 .containsExactly(501L);
         assertThat(affectedAppointments.get(0)).containsEntry("code", "LH-501").containsEntry("slotStart", "15:00")
-                .containsEntry("petName", "Mực").containsEntry("customerName", "Nguyễn Văn A")
+                .containsEntry("petName", "Mực").containsEntry("customerName", "Nguyễn Minh Quân")
                 .containsEntry("customerPhone", "0901234567");
         assertThat((List<?>) impact.get("boardingBookings")).hasSize(1);
         assertThat(rowsAt(branchA, effective)).isZero();

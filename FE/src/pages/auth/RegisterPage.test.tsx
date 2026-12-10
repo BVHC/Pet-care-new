@@ -38,7 +38,7 @@ function renderPage() {
 }
 
 async function fill(user: ReturnType<typeof userEvent.setup>, { email = 'moi@petcare.vn', password = 'MatKhau1' } = {}) {
-  await user.type(screen.getByPlaceholderText('Nguyễn Văn A'), 'Khách Mới');
+  await user.type(screen.getByPlaceholderText('Nguyễn Minh Anh'), 'Khách Mới');
   await user.type(screen.getByPlaceholderText('ban@email.com'), email);
   await user.type(screen.getByPlaceholderText('Ít nhất 8 ký tự, có chữ và số'), password);
   await user.type(screen.getByPlaceholderText('Nhập lại mật khẩu'), password);

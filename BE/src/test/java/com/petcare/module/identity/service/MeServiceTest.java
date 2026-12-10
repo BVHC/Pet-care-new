@@ -188,6 +188,6 @@ class MeServiceTest {
     }
 
     private static CustomerContact contact(boolean linkDecisionPending) {
-        return new CustomerContact(CUSTOMER, "Nguyễn Văn A", "0912345678", EMAIL, ACCOUNT, linkDecisionPending);
+        return new CustomerContact(CUSTOMER, "Nguyễn Văn An", "0912345678", EMAIL, ACCOUNT, linkDecisionPending);
     }
 }

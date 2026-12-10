@@ -58,6 +58,9 @@ public class Customer extends TimestampedEntity {
     @Column(name = "link_decision_pending", nullable = false)
     private boolean linkDecisionPending;
 
+    @Column(name = "merged_into_id")
+    private Long mergedIntoId;
+
     /** Tài khoản#1: hồ sơ online gắn tài khoản (BR-KH-01). Họ tên bắt buộc, SĐT và email có thể null. */
     public static Customer createOnline(Long accountId, String fullName, String phone, String email) {
         Customer customer = new Customer();
@@ -137,5 +140,21 @@ public class Customer extends TimestampedEntity {
         this.fullName = newFullName;
         this.phone = newPhone;
         this.avatarUrl = newAvatarUrl;
+    }
+
+    public boolean isMerged() {
+        return mergedIntoId != null;
+    }
+
+    /** UC27 (BR-KH-12): đánh dấu hồ sơ nguồn đã gộp vào {@code targetId}, ẩn khỏi tra cứu. */
+    public void markMergedInto(Long targetId) {
+        if (this.mergedIntoId != null) {
+            throw new IllegalStateException("Customer " + id + " is already merged into " + mergedIntoId);
+        }
+        if (targetId == null || targetId.equals(this.id)) {
+            throw new IllegalArgumentException("targetId must differ from customer id " + id);
+        }
+        this.mergedIntoId = targetId;
+        this.linkDecisionPending = false;
     }
 }

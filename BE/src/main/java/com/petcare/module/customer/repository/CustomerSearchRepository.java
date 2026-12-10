@@ -55,7 +55,7 @@ public class CustomerSearchRepository {
 
     /** FROM … WHERE chỉ chứa điều kiện đã gửi; tham số đặt vào {@code params}. */
     static String from(CustomerSearchFilter filter, MapSqlParameterSource params) {
-        StringBuilder sql = new StringBuilder("FROM customers c WHERE 1 = 1");
+        StringBuilder sql = new StringBuilder("FROM customers c WHERE c.merged_into_id IS NULL");
         if (filter.phone() != null) {
             sql.append(" AND c.phone = :phone");
             params.addValue("phone", filter.phone());

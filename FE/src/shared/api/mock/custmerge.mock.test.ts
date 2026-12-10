@@ -113,8 +113,8 @@ describe('xem trước (#1)', () => {
   });
 
   it('địa chỉ trùng sẽ bỏ (so theo đường, phường, tỉnh, không phân biệt hoa thường)', async () => {
-    const a = await newProfile('Trần Văn A', '0911000111');
-    const b = await newProfile('Trần Văn A', '0911000111');
+    const a = await newProfile('Trần Hoàng Nam', '0911000111');
+    const b = await newProfile('Trần Hoàng Nam', '0911000111');
     await seedAddresses(a, b);
     expect(await preview(b, a)).toMatchObject({ addressCount: 2, duplicateAddressCount: 1 });
   });
@@ -148,7 +148,7 @@ async function seedAddresses(a: number, b: number, bHasDefault = true) {
   const line = (addressId: number, customerId: number, addressLine: string, isDefault: boolean) => ({
     addressId,
     customerId,
-    receiverName: 'Trần Văn A',
+    receiverName: 'Trần Hoàng Nam',
     receiverPhone: '0911000111',
     addressLine,
     ward: 'Láng Thượng',
@@ -190,8 +190,8 @@ describe('gộp (#2)', () => {
     // BR-KH-11 đến trước BR-KH-14: hồ sơ bị chặn mà chưa xác nhận vẫn báo BR-KH-11.
     expect((await failure(merge({ ...confirmed(3, 4), confirm: false }, mgr))).data.message).toMatch(/\(BR-KH-11\)$/);
 
-    const a = await newProfile('Lê A', '0905000001');
-    const b = await newProfile('Lê A', '0905000001');
+    const a = await newProfile('Lê Minh Đức', '0905000001');
+    const b = await newProfile('Lê Minh Đức', '0905000001');
     const noConfirm = await failure(merge({ ...confirmed(a, b), confirm: false }, mgr));
     expect(noConfirm.data).toMatchObject({ errorCode: 'BUSINESS_RULE_VIOLATION', statusCode: 400 });
     expect(noConfirm.data.message).toMatch(/\(BR-KH-14\)$/);
@@ -254,8 +254,8 @@ describe('gộp (#2)', () => {
   });
 
   it('địa chỉ: bỏ địa chỉ trùng, chuyển phần còn lại, đích giữ địa chỉ mặc định của mình; moved = count − duplicate', async () => {
-    const a = await newProfile('Trần Văn A', '0911000111');
-    const b = await newProfile('Trần Văn A', '0911000111');
+    const a = await newProfile('Trần Hoàng Nam', '0911000111');
+    const b = await newProfile('Trần Hoàng Nam', '0911000111');
     await seedAddresses(a, b);
     const p = await preview(b, a);
     const res = await merge(confirmed(a, b), await manager());
@@ -269,8 +269,8 @@ describe('gộp (#2)', () => {
   });
 
   it('đích chưa có địa chỉ: địa chỉ mặc định của nguồn lên mặc định, chỉ một địa chỉ mặc định', async () => {
-    const a = await newProfile('Trần Văn A', '0911000111');
-    const b = await newProfile('Trần Văn A', '0911000111');
+    const a = await newProfile('Trần Hoàng Nam', '0911000111');
+    const b = await newProfile('Trần Hoàng Nam', '0911000111');
     await seedAddresses(a, b, false);
     await merge(confirmed(a, b), await manager());
     const rows = (JSON.parse(localStorage.getItem('petcare-mock-customer')!).addresses as { customerId: number; isDefault: boolean; addressId: number }[]).filter((r) => r.customerId === b);

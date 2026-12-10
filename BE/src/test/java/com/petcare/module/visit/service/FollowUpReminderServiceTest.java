@@ -91,7 +91,7 @@ class FollowUpReminderServiceTest {
     }
 
     private static CustomerContact contact(String email, Long accountId, String phone) {
-        return new CustomerContact(CUSTOMER, "Nguyễn Văn A", phone, email, accountId, false);
+        return new CustomerContact(CUSTOMER, "Nguyễn Minh Quân", phone, email, accountId, false);
     }
 
     private void due(PetSummary pet, CustomerContact contact, AccountContact account) {
@@ -174,7 +174,7 @@ class FollowUpReminderServiceTest {
         assertThat(app.linkUrl()).isEqualTo("/booking?petId=9&branchId=3");
         assertThat(email.templateCode()).isEqualTo("FOLLOW_UP_REMINDER");
         assertThat(email.recipientEmail()).isEqualTo("a@x.vn");
-        assertThat(app.payload()).containsEntry("ten_khach", "Nguyễn Văn A").containsEntry("ten_thu_cung", "Mi")
+        assertThat(app.payload()).containsEntry("ten_khach", "Nguyễn Minh Quân").containsEntry("ten_thu_cung", "Mi")
                 .containsEntry("ngay_tai_kham", "30/10/2026").containsEntry("chi_nhanh", "Chi nhánh Q1")
                 .containsEntry("so_dien_thoai_chi_nhanh", "0281234567");
     }

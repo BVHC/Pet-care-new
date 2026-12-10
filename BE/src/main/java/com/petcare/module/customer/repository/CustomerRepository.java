@@ -37,19 +37,19 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
     /** BR-TK-19: có ít nhất một hồ sơ tại quầy chưa liên kết cùng SĐT (dùng {@code ix_customers_phone}). */
     @Query(value = """
             SELECT EXISTS (SELECT 1 FROM customers
-                           WHERE created_channel = 'COUNTER' AND account_id IS NULL AND phone = :phone)
+                           WHERE created_channel = 'COUNTER' AND account_id IS NULL AND merged_into_id IS NULL AND phone = :phone)
             """, nativeQuery = true)
     boolean existsUnlinkedCounterProfileWithPhone(@Param("phone") String phone);
 
     /** UC07: ứng viên liên kết của SĐT, theo id tăng dần. */
     @Query(value = """
             SELECT * FROM customers
-            WHERE created_channel = 'COUNTER' AND account_id IS NULL AND phone = :phone ORDER BY id
+            WHERE created_channel = 'COUNTER' AND account_id IS NULL AND merged_into_id IS NULL AND phone = :phone ORDER BY id
             """, nativeQuery = true)
     List<Customer> findUnlinkedCounterProfilesByPhone(@Param("phone") String phone);
 
     /** BR-KH-10: hồ sơ khác (mọi nguồn) cùng SĐT, theo id, tối đa {@code limit} dòng. */
-    @Query(value = "SELECT * FROM customers WHERE phone = :phone AND id <> :excludeId ORDER BY id LIMIT :limit",
+    @Query(value = "SELECT * FROM customers WHERE phone = :phone AND merged_into_id IS NULL AND id <> :excludeId ORDER BY id LIMIT :limit",
             nativeQuery = true)
     List<Customer> findOtherProfilesByPhone(@Param("phone") String phone, @Param("excludeId") Long excludeId,
             @Param("limit") int limit);

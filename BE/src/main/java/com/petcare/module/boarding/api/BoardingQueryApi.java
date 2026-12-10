@@ -98,6 +98,11 @@ public interface BoardingQueryApi {
         throw placeholder("countActiveStaysByBranch", "T75");
     }
 
+    /** BR-CN-07, BR-CN-09 (UC13): số đặt chỗ lưu trú {@code BOOKED} của chi nhánh. */
+    default long countBookedByBranch(Long branchId) {
+        return 0;
+    }
+
     private static UnsupportedOperationException placeholder(String method, String task) {
         return new UnsupportedOperationException("BoardingQueryApi." + method + " chưa cài (placeholder T55c, docs/06 §6b); "
                 + "bản thật ở " + task);

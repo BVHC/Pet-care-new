@@ -8,7 +8,7 @@ class MaskersTest {
 
     @Test
     void fullNameFollowsTheBrTk19Example() {
-        assertThat(Maskers.fullName("Nguyễn Văn A")).isEqualTo("Ng*** V** A");
+        assertThat(Maskers.fullName("Nguyễn Văn An")).isEqualTo("Ng*** V** A");
     }
 
     @Test

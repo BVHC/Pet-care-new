@@ -1,12 +1,12 @@
 # Chương 6. Phân hệ trí tuệ nhân tạo
 
-> Trạng thái: bản nháp (T86-3 và T86-4, 25/11/2026). Số đo AI: Bảng S.5 của [`00-so-lieu.md`](./00-so-lieu.md) — ghi nhận từ tài liệu và tệp kết quả, không đo lại.
+> Trạng thái: bản nháp (T86-3 và T86-4, 25/11/2026; đồng bộ mã & DB demo `petcare_seed` ngày 09/12/2026). Số đo AI: Bảng S.5 của [`00-so-lieu.md`](./00-so-lieu.md).
 
 > **Câu giữ nguyên ở mọi bản của chương này (quy tắc trung thực).** Người rà soát kho tri thức trong hệ thống là một **nhãn giả định** ("BS. Nguyễn Văn Nam", quyết định ngày 9/11/2026) dùng cho bản demo. Nội dung y khoa trong kho **chưa được bác sĩ thú y thật xác nhận**; tài liệu có mức rủi ro cao cần được bác sĩ thật duyệt trước khi dùng ngoài demo. Đạt bộ câu hỏi kiểm thử **không** phải bằng chứng an toàn tuyệt đối (ADR-0136, D6). Không được viết ở bất cứ đâu rằng kho đã được bác sĩ thú y duyệt.
 
 ## 6.1. Mục tiêu và phạm vi
 
-Phân hệ AI có hai khả năng: **chatbot tư vấn chăm sóc cơ bản** trả lời câu hỏi thường gặp của chủ thú cưng dựa trên kho tài liệu của phòng khám (với khách đã đăng nhập, còn tra lịch hẹn và lịch tiêm của thú của họ), và **gợi ý cá nhân hóa** dịch vụ thẩm mỹ, loại chuồng, sản phẩm theo từng thú. Phân hệ có năm use case và hai tác vụ (Bảng 6.1), thuộc giai đoạn 2.
+Phân hệ AI có hai khả năng: **chatbot tư vấn chăm sóc cơ bản** trả lời câu hỏi thường gặp của chủ thú cưng dựa trên kho tài liệu của phòng khám (với khách đã đăng nhập, còn tra cứu tất định 5 ý định cá nhân từ cơ sở dữ liệu: lịch hẹn, lịch tiêm, gợi ý sản phẩm theo thú, lịch lưu trú và đơn hàng trực tuyến gần đây), và **gợi ý cá nhân hóa** dịch vụ thẩm mỹ, loại chuồng, sản phẩm theo từng thú (cùng khối gợi ý sản phẩm thường mua kèm và tương tự tại trang chi tiết sản phẩm). Phân hệ có năm use case và ba tác vụ (Bảng 6.1), thuộc giai đoạn 2.
 
 Chatbot dùng **RAG** (retrieval-augmented generation, truy hồi kết hợp sinh): hệ thống tìm các đoạn tài liệu liên quan rồi yêu cầu mô hình ngôn ngữ lớn (LLM) chỉ diễn đạt dựa trên các đoạn đó, vì LLM có thể sai mà vẫn trôi chảy. Không có căn cứ thì chatbot nói chưa có thông tin và hướng dẫn đặt lịch khám. Chatbot không thay bác sĩ: không chẩn đoán, không kê thuốc, không nêu liều.
 
@@ -15,7 +15,7 @@ Chatbot dùng **RAG** (retrieval-augmented generation, truy hồi kết hợp si
 | Mã | Tên | Tác nhân |
 |---|---|---|
 | UC90 | Hỏi đáp chatbot tư vấn chăm sóc | A01, A02 |
-| UC91 | Hỏi chatbot về lịch của tôi (lịch hẹn, lịch tiêm) | A02 |
+| UC91 | Hỏi chatbot về dữ liệu của tôi (lịch hẹn, lịch tiêm, gợi ý sản phẩm, lưu trú, đơn hàng) | A02 |
 | UC92 | Xem gợi ý cá nhân hóa cho thú | A02 |
 | UC93 | Quản lý tri thức chatbot | A04 |
 | UC94 | Khai báo hồ sơ gợi ý | A04 |
@@ -23,7 +23,7 @@ Chatbot dùng **RAG** (retrieval-augmented generation, truy hồi kết hợp si
 | ST23 | Xóa nhật ký hỏi đáp quá hạn lưu | Hệ thống |
 | ST25 | Xóa sự kiện gợi ý quá hạn lưu | Hệ thống |
 
-**Ngoài phạm vi:** chẩn đoán, kê đơn, nêu thuốc hay liều; bệnh án của một thú cụ thể; huấn luyện mô hình; ảnh và giọng nói; gợi ý thuốc, vaccine, dịch vụ khám. **Điều chỉnh so với đề cương** (Bảng 1.3, dòng 8 và 9): đề cương ghi phân hệ AI "chưa có trong đặc tả"; hiện hành có đặc tả riêng (16 endpoint, 40 quy tắc, 1 máy trạng thái, 3 tác vụ; `docs/07`), dùng Gemini sau một interface trừu tượng và kho vector pgvector (ADR-0109, ADR-0110) cho chatbot và luật tất định (ADR-0133, ADR-0165–0169) cho gợi ý. Chương gọi thao tác bằng tên.
+**Ngoài phạm vi:** chẩn đoán, kê đơn, nêu thuốc hay liều; bệnh án của một thú cụ thể; huấn luyện mô hình học máy trên phản hồi thật; ảnh và giọng nói; gợi ý thuốc, vaccine, dịch vụ khám. **Điều chỉnh so với đề cương** (Bảng 1.3, dòng 8 và 9): đề cương ghi phân hệ AI "chưa có trong đặc tả"; hiện hành có đặc tả riêng (17 endpoint, 40 quy tắc, 1 máy trạng thái, 3 tác vụ; `docs/07`), dùng Gemini sau một interface trừu tượng và kho vector pgvector (ADR-0109, ADR-0110) cho chatbot và thuật toán lai giải thích được (ADR-0133, ADR-0165–0169) cho gợi ý. Chương gọi thao tác bằng tên.
 
 ## 6.2. Kiến trúc RAG và các lớp chặn
 
@@ -45,7 +45,7 @@ flowchart TB
 
 **Hình 6.1. Kiến trúc RAG của chatbot.** *Nguồn: `docs/07` mục 5, 6; ADR-0109, ADR-0130.* Nét đứt là các lệnh gọi ra nhà cung cấp bên ngoài.
 
-**Embedding** biến một đoạn văn thành vector số (768 chiều) sao cho các đoạn gần nghĩa nằm gần nhau; **độ tương đồng cosine** đo mức gần nhau bằng góc giữa hai vector. Tài liệu được cắt theo tiêu đề thành đoạn 300 đến 1200 ký tự, chồng lấn 100 ký tự. **pgvector** là phần mở rộng của PostgreSQL cho cột vector; nhóm chọn nó để dùng một cơ sở dữ liệu duy nhất, đổi lại mọi môi trường phải chạy ảnh PostgreSQL có pgvector (ADR-0110). Truy hồi lọc ngay trong SQL tài liệu đã xuất bản và đúng phiên bản đã nạp, nên lưu trữ có hiệu lực ngay và việc thay đoạn không để khoảng trống (BR-AI-16). Mỗi lần lấy K = 5 đoạn, giữ đoạn có cosine từ τ = 0,60 (BR-AI-04). Mô hình mặc định `gemini-3.1-flash-lite` (ADR-0122, `0122-ai-spike-t56-decisions`) thay `gemini-2.5-flash` vì gói miễn phí của mô hình này chỉ cho 20 lệnh sinh mỗi ngày; quá 15 giây là lỗi.
+**Embedding** biến một đoạn văn thành vector số (768 chiều) sao cho các đoạn gần nghĩa nằm gần nhau; **độ tương đồng cosine** đo mức gần nhau bằng góc giữa hai vector. Tài liệu được cắt theo tiêu đề thành đoạn 300 đến 1200 ký tự, chồng lấn 100 ký tự. **pgvector** là phần mở rộng của PostgreSQL cho cột vector; nhóm chọn nó để dùng một cơ sở dữ liệu duy nhất, đổi lại mọi môi trường phải chạy ảnh PostgreSQL có pgvector (ADR-0110). Truy hồi lọc ngay trong SQL tài liệu đã xuất bản và đúng phiên bản đã nạp, nên lưu trữ có hiệu lực ngay và việc thay đoạn không để khoảng trống (BR-AI-16). Mỗi lần lấy K = 5 đoạn; ngưỡng mặc định ban đầu là τ = 0,60 (BR-AI-04) và được nâng lên **τ = 0,72** (V76, 09/12/2026) sau kiểm thử thực tế để tránh kéo nhầm đoạn chó/mèo cho các câu hỏi nằm ngoài kho tài liệu. Mô hình mặc định `gemini-3.1-flash-lite` (ADR-0122, `0122-ai-spike-t56-decisions`) thay `gemini-2.5-flash` vì gói miễn phí của mô hình này chỉ cho 20 lệnh sinh mỗi ngày; quá 15 giây là lỗi.
 
 ### 6.2.2. Các lớp chặn theo thứ tự thực hiện
 
@@ -85,11 +85,11 @@ flowchart TD
 |---|---|---|---|
 | 0 | Tần suất, đầu vào | Quá 10 câu mỗi phút hoặc 60 mỗi giờ theo IP; câu rỗng hoặc quá dài | HTTP 429, 400 |
 | 1 | Che dữ liệu | Luôn chạy (BR-AI-12) | Đổi văn bản |
-| 2 | Cấp cứu | 17 cụm từ khóa (BR-AI-03) | `EMERGENCY` |
+| 2 | Cấp cứu | 17 cụm từ khóa (BR-AI-03), kèm xác nhận ngữ cảnh bằng LLM khi công tắc `guard_llm_check_enabled` bật (V72, ADR-0171) để tránh chặn nhầm câu phủ định | `EMERGENCY` |
 | 3 | Bệnh án | Hỏi bệnh án, đơn thuốc (BR-AI-28) | `MEDICAL_REFUSAL` |
-| 4 | Ý định cá nhân | Từ khóa cùng dấu hiệu sở hữu (BR-AI-26); ở chat đăng nhập, câu có từ khóa mà thiếu dấu hiệu sở hữu được hỏi mô hình một nhãn (công tắc, ADR-0157) | `NEED_LOGIN`, `PERSONAL`, `NEED_PET_CHOICE` |
-| 5 | Nghiệp vụ (công tắc) | Hỏi giá, chi nhánh (BR-AI-31) | Câu mẫu từ cơ sở dữ liệu |
-| 6 | Lời chào, y khoa (công tắc) | Lời chào; 16 cụm rủi ro y khoa | Câu mẫu; `MEDICAL_REFUSAL` |
+| 4 | Ý định cá nhân | 5 ý định (`APPOINTMENT_UPCOMING`, `VACCINATION_SCHEDULE`, `PRODUCT_RECOMMENDATION`, `BOARDING_UPCOMING`, `ORDER_RECENT` — V75) kèm nhớ `activePetId` giữa các lượt hỏi; câu mơ hồ ở chat đăng nhập được hỏi mô hình một nhãn (ADR-0157) | `NEED_LOGIN`, `PERSONAL` (kèm thẻ SP/nút điều hướng), `NEED_PET_CHOICE` |
+| 5 | Nghiệp vụ (công tắc) | Hỏi giá dịch vụ, giá sản phẩm (kèm thẻ sản phẩm dẫn sang `/shop/:id`), chi nhánh (BR-AI-31); mặc định bật từ V76 | Câu mẫu từ cơ sở dữ liệu |
+| 6 | Lời chào, y khoa (công tắc) | Lời chào; 16 cụm rủi ro y khoa, xác nhận qua `guard_llm_check_enabled` (V72) để cho phép câu hỏi kiến thức chung về bệnh | Câu mẫu; `MEDICAL_REFUSAL` |
 | 7 | Ngữ cảnh thú (công tắc) | Xác định được một thú | Thêm khối vào lời nhắc |
 | 8 | Ngưỡng truy hồi | Không đoạn nào từ τ, công tắc kiến thức chung tắt | `OUT_OF_SCOPE` |
 | 9 | Cờ phạm vi | Mô hình trả "ngoài phạm vi" (BR-AI-05) | `OUT_OF_SCOPE` |
@@ -105,20 +105,21 @@ Bản v2 (ADR-0134, ADR-0135, ADR-0136; chọn hướng 13/11/2026, duyệt nộ
 
 - **Nạp tệp, nguồn (ADR-0134, ADR-0147).** Nạp được tệp `.md`, `.txt`, `.docx`, `.pdf` với kiểm đầu tệp, giới hạn cỡ (mặc định 2048 kB) và thời gian trích, từ chối PDF quét, không lưu tệp gốc, chống nạp trùng bằng SHA-256; tài liệu tạo ra luôn là bản nháp. Bài viết đã xuất bản được đồng bộ thành bản nháp; giá dịch vụ và chi nhánh trả từ cơ sở dữ liệu, không qua mô hình.
 - **Ngữ cảnh thú cưng (ADR-0135).** Ở chat đăng nhập, lời nhắc nhận thêm khối tối thiểu về thú được hỏi (loài, giống, nhóm tuổi, cân nặng, triệt sản, tóm tắt tiêm hoặc dịch vụ), không có mã thú, tên thú, ngày sinh.
-- **Kiến thức chung, nhãn nguồn (ADR-0136).** Câu chăm sóc an toàn mà kho thiếu đáp án được trả bằng kiến thức chung, mở đầu "Thông tin tham khảo chung:". Giao diện hiện bốn nhãn nguồn, không nhãn nào ngụ ý "bác sĩ đã duyệt", và từ 18/11/2026 gọi danh sách nguồn là "Tài liệu liên quan" vì đó chỉ là tài liệu gần câu hỏi nhất (BR-AI-05). Hybrid RAG (tìm kết hợp từ khóa và vector) chưa làm vì chưa có bằng chứng cần.
+- **Kiến thức chung, nhãn nguồn (ADR-0136).** Câu chăm sóc an toàn mà kho thiếu đáp án được trả bằng kiến thức chung, mở đầu "Thông tin tham khảo chung:". Lời nhắc `SYSTEM_GENERAL` được siết lại ngày 09/12/2026 để không đặt `inScope=false` với thú cưng khác (thỏ, hamster, rùa, chim cảnh) khi kho chỉ có tài liệu chó/mèo và bắt buộc giữ tiền tố tham khảo nếu câu trả lời không rút trực tiếp từ tài liệu. Giao diện hiện bốn nhãn nguồn, không nhãn nào ngụ ý "bác sĩ đã duyệt", và từ 18/11/2026 gọi danh sách nguồn là "Tài liệu liên quan" vì đó chỉ là tài liệu gần câu hỏi nhất (BR-AI-05). Hybrid RAG (tìm kết hợp từ khóa và vector) chưa làm vì chưa có bằng chứng cần.
 - **Chế độ mở.** Chỉ với khách đăng nhập và khi hai công tắc cùng bật, câu vô hại ngoài lĩnh vực thú cưng được trả bằng kiến thức chung kèm tiền tố riêng; nội dung gây hại, chẩn đoán, thuốc, liều vẫn bị từ chối.
 
-**Bảng 6.3. Năm công tắc cấu hình `ai.chat.*`.** *Nguồn: `docs/07` mục 4.6; ADR-0135, ADR-0136, ADR-0157; Bảng S.5. Bốn dòng đầu: bản ghi cuối 18 và 19/11/2026, chưa đọc lại ngày 25/11/2026 (Docker tắt); `TODO(T84)`. Dòng thứ năm viết ngày 27/11/2026, chưa áp lên DB demo.*
+**Bảng 6.3. Sáu công tắc cấu hình `ai.chat.*`.** *Nguồn: `docs/07` mục 4.6; ADR-0135, ADR-0136, ADR-0157, ADR-0171; Bảng S.5. Trạng thái DB demo `petcare_seed` đọc trực tiếp ngày 09/12/2026.*
 
-| Công tắc | Migration, ngày | Mặc định | Ghi nhận trên DB demo |
+| Công tắc | Migration | Mặc định | Trạng thái trên DB demo (`09/12/2026`) |
 |---|---|---|---|
-| `general_knowledge_enabled` | V52, 13/11 | Tắt | **Bật** từ 13/11 |
-| `business_intent_enabled` | V53, 13/11 | Tắt | Tắt (bật tạm 16/11 để đo) |
-| `pet_context_enabled` | V56, áp 16/11 | Tắt | Tắt (bật tạm 16/11 để đo) |
-| `open_domain_enabled` | V57, áp 18/11 | Tắt | Tắt; chưa đủ điều kiện bật (mục 6.7) |
-| `intent_llm_enabled` | V66, viết 27/11 | **Bật** | Chưa áp lên DB demo (chưa dựng lại backend); tắt thì chatbot quay về chỉ dùng luật từ khóa |
+| `general_knowledge_enabled` | V52 | Tắt | **Bật** (`true`) |
+| `business_intent_enabled` | V53; đổi mặc định ở V76 | **Bật** (từ V76) | **Bật** (`true`) |
+| `pet_context_enabled` | V56 | Tắt | Tắt (`false`) |
+| `open_domain_enabled` | V57 | Tắt | Tắt (`false`); chưa đủ điều kiện bật (mục 6.7) |
+| `intent_llm_enabled` | V67 (ADR-0157) | **Bật** | **Bật** (`true`) |
+| `guard_llm_check_enabled` | V72 (ADR-0171) | **Bật** | **Bật** (`true`) |
 
-Bốn công tắc đầu cùng tắt thì đường xử lý giống hệt bản gốc (BR-AI-35); công tắc thứ năm chỉ tác động tới câu hỏi cá nhân mơ hồ ở chat đăng nhập và mặc định bật. Theo bản ghi cuối, trong bốn công tắc đầu chỉ công tắc kiến thức chung đang bật. Trạng thái tại ngày chốt phải đọc lại: `TODO(T84)`.
+Bốn công tắc đầu cùng tắt thì đường xử lý giữ mô hình đóng gốc (BR-AI-35); hai công tắc sau dùng mô hình nhẹ xác nhận ý định cá nhân mơ hồ và lọc ngữ cảnh rủi ro y khoa/cấp cứu. Kết hợp với V76, ngưỡng truy hồi `ai.retrieval.min_similarity` mặc định là `0,72`.
 
 ## 6.4. An toàn và quyền riêng tư
 
@@ -137,7 +138,7 @@ Quản lý chuỗi (A04) quản lý tài liệu qua UC93; mọi thao tác ghi au
 
 **Máy trạng thái #13** (nháp, đã xuất bản, đã lưu trữ) vẽ ở Hình 2.6; chỉ tài liệu đã xuất bản được truy hồi. **ST22** chạy sau mỗi thay đổi ở UC93, khi khởi động và định kỳ: chia đoạn, nhúng theo lô 16 đoạn (nghỉ 800 ms), hoán đổi đoạn trong một transaction; nạp lỗi thì đoạn cũ vẫn phục vụ. **Tài liệu từ phác đồ tiêm (`CATALOG_PROTOCOL`)** do ST22 sinh cho mỗi loại vaccine, chỉ đọc, tự lưu trữ khi hết phác đồ; nội dung chịu trách nhiệm ở danh mục nên không có người rà soát riêng. **Tài liệu từ bài viết** được đồng bộ thành nháp; nếu bài đổi nội dung, ST22 đưa tài liệu đã xuất bản về nháp (cạnh mà quản lý không có).
 
-**Số tài liệu đã xuất bản** (mỗi số chỉ đúng cho một kho): 32 ở các lần đo 10 và 11/11/2026 (29 soạn tay, 3 phác đồ; 52 đoạn); 28 sau 13:41 ngày 13/11; 35 từ 14:36 cùng ngày, khi một số tài liệu cũ được xuất bản lại không rõ lý do (kho của mọi lượt đo 16/11); 39 từ 18/11. Bộ tài liệu nguồn của nhóm dựa trên danh mục nguồn quốc tế, chưa xác minh từng khẳng định, toàn bộ ở trạng thái nháp và được xuất bản trên DB demo với nhãn người rà soát giả định (ADR-0134). Số hiện tại: `TODO(T84)`.
+**Số tài liệu đã xuất bản** (mỗi số chỉ đúng cho một kho): 32 ở các lần đo 10 và 11/11/2026 (29 soạn tay, 3 phác đồ; 52 đoạn); 28 sau 13:41 ngày 13/11; 35 từ 14:36 cùng ngày; 39 từ 18/11; **46 tài liệu `PUBLISHED`** trên DB demo `petcare_seed` ngày 09/12/2026 (**41** `MANUAL` và **5** `CATALOG_PROTOCOL`, tổng **80** đoạn `ai_chunks` đang phục vụ). Bộ tài liệu nguồn của nhóm dựa trên danh mục nguồn quốc tế, chưa xác minh từng khẳng định và được xuất bản trên DB demo với nhãn người rà soát giả định (ADR-0134).
 
 ```mermaid
 erDiagram
@@ -213,10 +214,10 @@ flowchart LR
 
 - **Bộ lọc dị ứng và `safetyNotes` (S3, ADR-0165, `BR-AI-36`):** Áp dụng cứng cho nhóm `PRODUCT` **trước** `RecoAttributes` (`c_max` tính trước lọc). Khi thú có dị ứng đã khai (`pet_allergies`, V69): (1) ẩn mục có nhãn thành phần giao tập dị nguyên (kể cả sản phẩm không ăn được như dầu gội); (2) với mục còn lại, nếu chưa có hồ sơ hoặc không (`edible=false`) và chưa xác minh thành phần thì ẩn dưới mã `INGREDIENTS_UNKNOWN`. Phản hồi trả kèm `safetyNotes` đếm số mục đã ẩn; giao diện không bao giờ khẳng định sản phẩm `"an toàn"` (chỉ nêu *"Chưa có dị ứng nào được khai báo"* khi thú chưa khai). Ngoài ra, cùng danh mục sản phẩm chỉ xét đơn hàng của sản phẩm cùng loài hoặc chưa gắn loài để tránh trộn chó/mèo.
 - **Minh bạch phiên bản & lý do có cấu trúc (S9, ADR-0166, `BR-AI-37`):** Phản hồi gắn `algorithmVersion = "reco-v2.0"` cùng ảnh chụp trọng số `weights` (`wA, wH, wP[, wC]`). Mỗi mục trả kèm `reasonCodes[]` có cấu trúc thông qua `RecoReasonGenerator` để dựng `reasons[]` tiếng Việt từ dữ kiện thật.
-- **Nhật ký phản hồi, ẩn theo thú & thống kê (S4, ADR-0167, `BR-AI-38`, ST25):** Bảng `ai_reco_events` (V70) ghi nhận `SHOWN` (khử trùng lặp theo thú, mục, ngày VN), `CLICKED`, `DISMISSED` (ẩn mục cho riêng thú đó trong `ai.reco.dismiss_days = 90` ngày và đưa vào khóa cache `trace()`), và `ADDED_TO_CART`. Quản lý chuỗi (`SUPER_MANAGER`) xem bảng tổng hợp CTR, tỉ lệ ẩn và tỉ lệ thêm giỏ theo nhóm và phiên bản tại tab *Thống kê gợi ý* (`#16`); job `ST25` dọn sự kiện quá hạn `ai.reco.event_retention_days = 365` ngày.
+- **Nhật ký phản hồi, thưởng tương tác nhẹ, ẩn theo thú & thống kê (S4, ADR-0167, `BR-AI-38`, ST25):** Bảng `ai_reco_events` (V70) ghi nhận `SHOWN` (khử trùng lặp theo thú, mục, ngày VN), `CLICKED`, `DISMISSED` (ẩn mục cho riêng thú đó trong `ai.reco.dismiss_days = 90` ngày và đưa vào khóa cache `trace()`), và `ADDED_TO_CART`. Điểm xếp hạng còn được cộng **thưởng tương tác nhẹ** từ lịch sử 30 ngày gần nhất (`+2` với `CLICKED`, `+4` với `ADDED_TO_CART`, giới hạn trần `100,0` và đưa vào khóa cache). Quản lý chuỗi (`SUPER_MANAGER`) xem bảng tổng hợp CTR, tỉ lệ ẩn và tỉ lệ thêm giỏ theo nhóm và phiên bản tại tab *Thống kê gợi ý* (`#16`); job `ST25` dọn sự kiện quá hạn `ai.reco.event_retention_days = 365` ngày.
 - **Nhắc chăm sóc đúng thời điểm (S2, ADR-0168, `BR-AI-39`):** Nhóm thẻ nhắc `reminders[]` tách khỏi điểm và **luôn tính ngoài cache** mỗi lượt gọi (rỗng khi truyền `group`): tiêm quá hạn (`VACCINE_OVERDUE`) → tái khám sắp tới (`FOLLOW_UP_DUE` qua `VisitQueryApi.findPendingFollowUpDate`, bỏ qua khi đã có lịch hẹn khám `hasBookedMedical` hoặc đã có Visit `EXAM` mới hơn) → tiêm sắp đến (`VACCINE_DUE_SOON`) → sinh nhật trong 14 ngày (`BIRTHDAY_SOON`, `ageYears >= 1`). Không thẻ nhắc nào nêu thuốc, liều hay chẩn đoán.
-- **Đồng xuất hiện mua chung `C` (S6, ADR-0169, `BR-AI-40`):** Với nhóm `PRODUCT`, khi `ai.reco.weight_copurchase = 0,2` và sản phẩm neo cùng loài (hoặc chưa gắn loài) có ít nhất `ai.reco.copurchase_min_support = 3` đơn `PAID` mua kèm trong 90 ngày gần nhất (`OrderQueryApi.findCoPurchaseCounts`), công thức chuyển sang `100 × (0,4·A + 0,24·H + 0,16·P + 0,2·C)` kèm lý do *"Khách mua {tên SP} thường mua thêm"*. Khi dưới ngưỡng hoặc ở nhóm dịch vụ, công thức giữ nguyên **0,5 / 0,3 / 0,2** (`100 × (0,5·A + 0,3·H + 0,2·P)`).
-- **Hồ sơ gợi ý (UC94) và bộ ca vàng (S8):** UC94 bổ sung `edible`, `ingredientsVerified`, `ingredientTags` bên cạnh loài, khoảng tuổi, khoảng cân, từ khóa giống và chu kỳ dùng lại. **Bộ ca vàng 24 ca (`docs/testcases/reco-golden-set.md`) do nhóm tự lập từ luật nghiệp vụ (không phải bác sĩ thú y thẩm định)** và được thực thi tự động qua `RecoGoldenSetTest`: 0 vi phạm lọc dị ứng, 24/24 ca đạt mục kỳ vọng trong Top 6, đồng thời các đột biến cô lập trên `RecoSafetyFilter`, `RecoEventService`, `CareReminderService` và `CoPurchaseScorer` đều bị bắt. Phép kiểm chứng giấu lần mua trên giỏ giả lập chỉ đánh dấu *kiểm tra hợp lý offline* (không công bố Precision@K, Recall@K hay NDCG@K do thiếu dữ liệu người dùng thật; hướng phát triển tiếp theo khi đủ dữ liệu tương tác mới xét LightFM hoặc S7 Gemini diễn đạt lại câu lý do).
+- **Đồng xuất hiện mua chung `C` & sản phẩm mua kèm trên `/shop/:id` (S6, ADR-0169, `BR-AI-40`):** Với nhóm `PRODUCT`, khi `ai.reco.weight_copurchase = 0,2` và sản phẩm neo cùng loài (hoặc chưa gắn loài) có ít nhất `ai.reco.copurchase_min_support = 3` đơn `PAID` mua kèm trong 90 ngày gần nhất (`OrderQueryApi.findCoPurchaseCounts`), công thức chuyển sang `100 × (0,4·A + 0,24·H + 0,16·P + 0,2·C)` kèm lý do *"Khách mua {tên SP} thường mua thêm"*. Ngoài màn hình thú cưng và chatbot, endpoint công khai `GET /api/public/ai/products/{productId}/related` (`RelatedProductService`) phục vụ khối *"Thường mua kèm & sản phẩm tương tự"* tại trang chi tiết sản phẩm `/shop/:id`, ưu tiên đồng xuất hiện (`CO_PURCHASE`) rồi bù sản phẩm tương tự cùng danh mục/loài còn hàng (`SIMILAR`), chặn thuốc kê đơn và sản phẩm khác loài.
+- **Hồ sơ gợi ý (UC94) và bộ ca vàng (S8):** UC94 bổ sung `edible`, `ingredientsVerified`, `ingredientTags` bên cạnh loài, khoảng tuổi, khoảng cân, từ khóa giống và chu kỳ dùng lại. Trên `petcare_seed` (09/12/2026), hồ sơ đã phủ **117 mục** (**112/112** sản phẩm `GOODS` không kê đơn đang kinh doanh và **5/5** dịch vụ `GROOMING`, qua `03-ai-reco-enrichment.sql`), cùng **106** cặp sản phẩm mua kèm đạt `sharedOrders >= 3` trong 90 ngày gần nhất. **Bộ ca vàng 24 ca (`docs/testcases/reco-golden-set.md`) do nhóm tự lập từ luật nghiệp vụ (không phải bác sĩ thú y thẩm định)** và được thực thi tự động qua `RecoGoldenSetTest`: 0 vi phạm lọc dị ứng, 24/24 ca đạt mục kỳ vọng trong Top 6, đồng thời các đột biến cô lập trên `RecoSafetyFilter`, `RecoEventService`, `CareReminderService` và `CoPurchaseScorer` đều bị bắt. Hệ thống hiện đạt **705/705** ca unit test phân hệ AI (chưa công bố Precision@K, Recall@K hay NDCG@K do thiếu dữ liệu người dùng thật; hướng phát triển tiếp theo khi đủ dữ liệu tương tác trong `ai_reco_events` sẽ dùng **Multi-Armed Bandit (Thompson Sampling)** hoặc **Learning-to-Rank** tự tối ưu trọng số).
 
 ## 6.7. Đánh giá
 
@@ -284,7 +285,7 @@ Kết luận chỉ đúng cho kho, cấu hình và mẫu đã nêu. Các lớp t
 
 ## 6.9. Kết luận chương
 
-Phân hệ AI cho thấy cách dùng mô hình ngôn ngữ trong một hệ thống có yếu tố y khoa mà không giao cho mô hình quyết định một mình. Chatbot truy hồi tri thức từ kho vector, trả lời dựa trên các đoạn tìm được, và bị chặn bởi một chuỗi lớp xếp theo thứ tự: luật tất định cho cấp cứu, bệnh án và dữ liệu cá nhân đứng trước mô hình; cờ phạm vi, chặn lộ lời nhắc và hậu kiểm liều đứng sau. Dữ liệu cá nhân của khách được trả bằng câu mẫu thay vì đi qua mô hình, và lỗi của nhà cung cấp không làm hỏng trang. Gợi ý cá nhân hóa chấm điểm bằng luật nên giải thích được; hạn chế chính nằm ở dữ liệu hồ sơ.
+Phân hệ AI cho thấy cách dùng mô hình ngôn ngữ trong một hệ thống có yếu tố y khoa mà không giao cho mô hình quyết định một mình. Chatbot truy hồi tri thức từ kho vector, trả lời dựa trên các đoạn tìm được, và bị chặn bởi một chuỗi lớp xếp theo thứ tự: luật tất định cho cấp cứu, bệnh án và dữ liệu cá nhân đứng trước mô hình; cờ phạm vi, chặn lộ lời nhắc và hậu kiểm liều đứng sau. Dữ liệu cá nhân của khách được trả bằng câu mẫu thay vì đi qua mô hình, và lỗi của nhà cung cấp không làm hỏng trang. Gợi ý cá nhân hóa chấm điểm theo thuật toán lai giải thích được; dữ liệu thử nghiệm đã phủ đủ 112/112 sản phẩm không kê đơn và 5/5 dịch vụ, còn hạn chế chính nằm ở việc chưa có dữ liệu tương tác người dùng thật.
 
 Bản mở rộng v2 nới phạm vi trả lời từng bước, mỗi bước sau một công tắc cấu hình để hoàn tác được. Kết quả đo cho thấy phần tất định ổn định, còn phần phụ thuộc mô hình và kho thay đổi theo kho và theo lượt; chế độ mở chưa đạt chỉ tiêu bật nên vẫn tắt. Kho tri thức chưa được bác sĩ thú y thật xác nhận và bộ câu hỏi, dù đạt, không chứng minh an toàn tuyệt đối. Hệ thống vì vậy phù hợp cho demo và thử nghiệm, chưa phù hợp để vận hành thật.
 
@@ -305,7 +306,6 @@ Tệp kết quả (cột "Tệp" của Bảng 6.4):
 
 ## TODO
 
-- `TODO(T84)`: đọc lại năm công tắc `ai.chat.*` (công tắc `intent_llm_enabled` chỉ có sau khi dựng lại backend với V66) và số tài liệu đã xuất bản từ DB demo; sửa Bảng 6.3 và mục 6.5.
 - `TODO(T84)`: nếu chạy lại bộ câu hỏi, thay Bảng 6.4, 6.5; thêm vào Bảng S.5 các số theo nhóm của Bảng 6.5, p95 6 128 ms của lần nạp thử và kết quả Q24 theo từng lần chạy.
-- `TODO(T84)`: kiểm số hồ sơ gợi ý đã nhập; mở ba hình Mermaid (H6.1 đến H6.3) trên GitHub hoặc VS Code để xem thật.
+- `TODO(T84)`: mở ba hình Mermaid (H6.1 đến H6.3) trên GitHub hoặc VS Code để kiểm tra hiển thị.
 - Việc chương khác: chương 3 và 4 tham chiếu mục 6.2, 6.5; chương 5 nêu số ca kiểm thử AI; `danh-muc-hinh.md` chuyển H6.1 đến H6.3 sang "đã dựng".

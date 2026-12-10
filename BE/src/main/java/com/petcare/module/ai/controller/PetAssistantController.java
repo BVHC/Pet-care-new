@@ -120,7 +120,7 @@ public class PetAssistantController {
 
     @Operation(operationId = "getRelatedProducts", tags = "Pet assistant",
             summary = "Sản phẩm thường mua kèm và tương tự",
-            description = "Công khai cho trang chi tiết sản phẩm (/shop/:id). Ưu tiên đồng xuất hiện (co-purchase) rồi bổ sung sản phẩm cùng danh mục/loài còn hàng; không bao giờ trả thuốc kê đơn.",
+            description = "UC92 · BR-AI-18, 40. Actor: A01. Quyền: Public. Chuyển trạng thái: —. Công khai cho trang chi tiết sản phẩm (/shop/:id). Ưu tiên đồng xuất hiện (co-purchase) rồi bổ sung sản phẩm cùng danh mục/loài còn hàng; không bao giờ trả thuốc kê đơn.",
             parameters = {
                     @Parameter(name = "productId", in = ParameterIn.PATH, example = "1"),
                     @Parameter(name = "limit", in = ParameterIn.QUERY, example = "4",

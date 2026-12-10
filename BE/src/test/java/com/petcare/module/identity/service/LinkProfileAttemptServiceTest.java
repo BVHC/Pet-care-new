@@ -96,7 +96,7 @@ class LinkProfileAttemptServiceTest {
         when(customerQueries.findContact(ONLINE)).thenReturn(Optional.of(
                 new CustomerContact(ONLINE, "Khách online", OWN_PHONE, ACCOUNT_EMAIL, ACCOUNT, true)));
         when(customerQueries.findContact(COUNTER)).thenReturn(Optional.of(
-                new CustomerContact(COUNTER, "Nguyễn Văn A", OWN_PHONE, COUNTER_EMAIL, null, false)));
+                new CustomerContact(COUNTER, "Nguyễn Văn An", OWN_PHONE, COUNTER_EMAIL, null, false)));
         when(customerQueries.checkOnlineProfileLinkable(ACCOUNT)).thenReturn(OnlineProfileLinkability.LINKABLE);
         when(customerQueries.findLinkCandidates(OWN_PHONE))
                 .thenReturn(List.of(new LinkCandidate(COUNTER, "Ng*** V** A", true)));
@@ -236,7 +236,7 @@ class LinkProfileAttemptServiceTest {
     @Test
     void counterProfileWithoutEmailSendsNothing() {
         when(customerQueries.findContact(COUNTER)).thenReturn(Optional.of(
-                new CustomerContact(COUNTER, "Nguyễn Văn A", OWN_PHONE, null, null, false)));
+                new CustomerContact(COUNTER, "Nguyễn Văn An", OWN_PHONE, null, null, false)));
 
         assertRule(() -> service.issueLinkOtp(ACCOUNT, COUNTER, null, PREPARED), "BR-TK-19",
                 LinkProfileAttemptService.MSG_NO_EMAIL);
@@ -278,7 +278,7 @@ class LinkProfileAttemptServiceTest {
     @Test
     void profileWithoutEmailHasNoCode() {
         when(customerQueries.findContact(COUNTER)).thenReturn(Optional.of(
-                new CustomerContact(COUNTER, "Nguyễn Văn A", OWN_PHONE, null, null, false)));
+                new CustomerContact(COUNTER, "Nguyễn Văn An", OWN_PHONE, null, null, false)));
 
         assertThat(service.findLinkCode(ACCOUNT, COUNTER)).isEmpty();
         verifyNoInteractions(otps);

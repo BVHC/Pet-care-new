@@ -102,4 +102,10 @@ public class OrderQueryService implements OrderQueryApi {
         return orders.findVisitOrderIds(visitIds).stream()
                 .collect(Collectors.toUnmodifiableMap(VisitOrderRow::getVisitId, VisitOrderRow::getId));
     }
+
+    @Override
+    public long countOpenByBranch(Long branchId) {
+        Objects.requireNonNull(branchId, "branchId");
+        return orders.countOpenByBranch(branchId);
+    }
 }

@@ -86,6 +86,14 @@ public class VaccinationQueryService implements VaccinationQueryApi {
                 .toList();
     }
 
+    @Override
+    public List<LotVaccination> findByStockLot(Long stockLotId) {
+        Objects.requireNonNull(stockLotId, "stockLotId");
+        return vaccinations.findByStockLotIdOrderByAdministeredOnAscIdAsc(stockLotId).stream()
+                .map(v -> new LotVaccination(v.getId(), v.getPetId(), v.getVisitId(), v.getAdministeredOn()))
+                .toList();
+    }
+
     private static BoardingVaccineGap gapOf(Long typeId, LatestDose dose, LocalDate onDate) {
         if (dose == null) {
             return new BoardingVaccineGap(typeId, null, null);

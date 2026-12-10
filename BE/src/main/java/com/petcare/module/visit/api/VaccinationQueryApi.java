@@ -47,10 +47,7 @@ public interface VaccinationQueryApi {
 
     /**
      * BR-KO-13 (docs/08 §E): các mũi tiêm dùng lô {@code stockLotId}, theo ngày tiêm. Tên thú / chủ do bên gọi tra bằng
-     * {@code PetQueryApi}. Đọc không khóa. Bản thật trước 3/12 (T74).
+     * {@code PetQueryApi}. Đọc không khóa.
      */
-    default List<LotVaccination> findByStockLot(Long stockLotId) {
-        throw new UnsupportedOperationException("VaccinationQueryApi.findByStockLot chưa cài (placeholder T55b, "
-                + "docs/06 §6b); bản thật ở T74");
-    }
+    List<LotVaccination> findByStockLot(Long stockLotId);
 }

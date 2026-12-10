@@ -115,6 +115,12 @@ public class StaffDirectoryService implements StaffDirectoryApi {
     }
 
     @Override
+    public int countActiveByBranch(Long branchId) {
+        Objects.requireNonNull(branchId, "branchId");
+        return Math.toIntExact(staffProfiles.countActiveByBranch(branchId));
+    }
+
+    @Override
     public List<Long> findActiveStaffIds(Long branchId, Role role) {
         Objects.requireNonNull(branchId, "branchId");
         Objects.requireNonNull(role, "role");

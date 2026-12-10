@@ -177,6 +177,22 @@ public class BoardingQueryService implements BoardingQueryApi {
         return result;
     }
 
+    @Override
+    public long countActiveStaysByBranch(Long branchId) {
+        Long count = jdbc.queryForObject(
+                "SELECT count(*) FROM boarding_bookings WHERE branch_id = ? AND status IN ('CHECKED_IN', 'OVERDUE')",
+                Long.class, branchId);
+        return count == null ? 0 : count;
+    }
+
+    @Override
+    public long countBookedByBranch(Long branchId) {
+        Long count = jdbc.queryForObject(
+                "SELECT count(*) FROM boarding_bookings WHERE branch_id = ? AND status = 'BOOKED'",
+                Long.class, branchId);
+        return count == null ? 0 : count;
+    }
+
     private Set<Long> petIdsInGroup(List<Long> petIds, Species species, VisitQueryApi.AgeGroup ageGroup) {
         LocalDate today = LocalDate.now(clock);
         int seniorAgeYears = config.getInt(switch (species) {

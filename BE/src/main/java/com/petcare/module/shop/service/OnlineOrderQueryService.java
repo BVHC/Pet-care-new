@@ -45,5 +45,16 @@ public class OnlineOrderQueryService implements OnlineOrderQueryApi {
                     ts != null ? ts.toInstant() : null);
         }, customerId, clamped);
     }
+
+    @Override
+    public long countUnfinishedByBranch(Long branchId) {
+        if (branchId == null) {
+            return 0;
+        }
+        Long count = jdbc.queryForObject(
+                "SELECT count(*) FROM online_orders WHERE branch_id = ? AND status NOT IN ('COMPLETED', 'CANCELLED')",
+                Long.class, branchId);
+        return count == null ? 0 : count;
+    }
 }
 

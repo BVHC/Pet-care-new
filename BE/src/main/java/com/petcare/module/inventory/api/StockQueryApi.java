@@ -66,14 +66,22 @@ public interface StockQueryApi {
      */
     Set<Long> findProductIdsInStockAnywhere(Collection<Long> productIds);
 
-    /** BR-KO-13 (UC79): mọi biến động của một lô, theo thời điểm tăng dần. Đọc không khóa. Bản thật trước 3/12 (T74). */
-    default List<LotMovement> findMovementsOfLot(Long lotId) {
-        throw placeholder("findMovementsOfLot", "T74");
-    }
+    /** BR-KO-13 (UC79): mọi biến động của một lô, theo thời điểm tăng dần. Đọc không khóa. */
+    List<LotMovement> findMovementsOfLot(Long lotId);
 
     /** BR-CN-07, BR-CN-08 (UC13): tồn của chi nhánh, chặn đóng cửa khi &gt; 0. Bản thật trước 7/12 (T75). */
     default StockTotals sumQuantityByBranch(Long branchId) {
         throw placeholder("sumQuantityByBranch", "T75");
+    }
+
+    /** Số phiếu chuyển kho {@code IN_TRANSIT} mà chi nhánh là nguồn hoặc đích (BR-CN-07, BR-CN-08). */
+    default long countInTransitTransfersByBranch(Long branchId) {
+        return 0;
+    }
+
+    /** Số phiên kiểm kê {@code OPEN} của chi nhánh (BR-CN-07, BR-CN-08). */
+    default long countOpenStockCountsByBranch(Long branchId) {
+        return 0;
     }
 
     private static UnsupportedOperationException placeholder(String method, String task) {

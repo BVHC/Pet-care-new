@@ -41,7 +41,7 @@ public record CareLogResponse(
         @Schema(description = "Tài khoản nhân viên ghi", example = "12")
         Long recordedBy,
 
-        @Schema(description = "Tên nhân viên ghi", example = "Nguyễn Văn A")
+        @Schema(description = "Tên nhân viên ghi", example = "Trần Hoàng Nam")
         String recordedByName,
 
         @Schema(description = "Thời điểm ghi", example = "2026-11-03T09:00:00Z")

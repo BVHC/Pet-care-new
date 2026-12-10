@@ -395,4 +395,11 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long>,
 
     /** Khách đã từng có lịch hẹn ở bất kỳ trạng thái nào (BR-TK-19). */
     boolean existsByCustomerId(Long customerId);
+
+    /** Số lịch hẹn {@code BOOKED} của chi nhánh (BR-CN-07, BR-CN-08). */
+    @Query("""
+            SELECT COUNT(a) FROM Appointment a
+            WHERE a.branchId = :branchId AND a.status = com.petcare.module.appointment.entity.AppointmentStatus.BOOKED
+            """)
+    long countBookedByBranch(@Param("branchId") Long branchId);
 }

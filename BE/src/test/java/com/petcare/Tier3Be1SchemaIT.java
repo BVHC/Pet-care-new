@@ -214,7 +214,7 @@ class Tier3Be1SchemaIT {
             Map<String, Object> planned = row("visit_id", visit, "pet_id", f.pet, "branch_id", f.branch,
                     "service_id", service, "status", "PLANNED", "planned_by", vet);
             Map<String, Object> consent = with(planned, "status", "CONSENTED", "consent_text", "Rủi ro gây mê",
-                    "consent_signer_name", "Nguyễn Văn A", "consent_signer_relation", "Chủ thú",
+                    "consent_signer_name", "Nguyễn Minh Quân", "consent_signer_relation", "Chủ thú",
                     "consented_by", manager, "consented_at", OffsetDateTime.now());
             Map<String, Object> started = with(consent, "status", "IN_PROGRESS", "started_at", OffsetDateTime.now());
             Map<String, Object> completed = with(started, "status", "COMPLETED", "completed_at", OffsetDateTime.now(),

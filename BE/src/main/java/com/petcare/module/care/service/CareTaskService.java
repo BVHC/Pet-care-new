@@ -114,6 +114,23 @@ public class CareTaskService implements CareTaskApi {
         tasks.moveOpenTasksToCustomer(petId, newCustomerId, clock.instant());
     }
 
+    @Override
+    public long countOpenByBranch(Long branchId) {
+        return tasks.countOpenByBranch(branchId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int reassignBranch(Long fromBranchId, Long toBranchId) {
+        return tasks.reassignOpenBranch(fromBranchId, toBranchId, clock.instant());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int cancelOpenByBranch(Long branchId, String reason) {
+        return tasks.cancelOpenByBranch(branchId, reason, clock.instant());
+    }
+
     /**
      * {@code ON CONFLICT DO NOTHING} không chèn mà SELECT cũng không thấy: chỉ xảy ra khi bên gọi chạy REPEATABLE READ
      * (không thấy dòng do transaction khác vừa commit) — vi phạm nghĩa vụ ở {@link CareTaskApi#create}.

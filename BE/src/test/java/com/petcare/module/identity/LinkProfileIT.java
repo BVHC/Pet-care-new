@@ -206,7 +206,7 @@ class LinkProfileIT {
 
     @Test
     void otpForNonCandidateIs404BeforeDataGuardAndWritesNothing() {
-        long otherPhoneProfile = counterProfile("Lê Văn C", randomPhone(), "khac-" + counterEmail);
+        long otherPhoneProfile = counterProfile("Lê Hoàng Nam", randomPhone(), "khac-" + counterEmail);
         pet(online);
 
         assertError(sendOtp(token, otherPhoneProfile, null), HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND");
@@ -305,7 +305,7 @@ class LinkProfileIT {
     void unflaggedCustomerLinksByTypedPhone() {
         jdbc.update("UPDATE customers SET link_decision_pending = false, phone = NULL WHERE id = ?", online);
         String counterPhone = randomPhone();
-        long other = counterProfile("Phạm Văn D", counterPhone, "d-" + counterEmail);
+        long other = counterProfile("Phạm Tuấn Kiệt", counterPhone, "d-" + counterEmail);
 
         assertThat(list(get("/api/me/link-candidates?phone=" + counterPhone, token).getBody().get("data")))
                 .hasSize(1);

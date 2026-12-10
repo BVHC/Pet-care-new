@@ -71,7 +71,7 @@ class AppointmentReminderNoticesTest {
 
     private void contact(String email, Long accountId) {
         when(customers.findContacts(anyCollection())).thenReturn(List.of(
-                new CustomerContact(7L, "Nguyễn Văn A", "0901234567", email, accountId, false)));
+                new CustomerContact(7L, "Nguyễn Minh Quân", "0901234567", email, accountId, false)));
     }
 
     @Test
@@ -92,7 +92,7 @@ class AppointmentReminderNoticesTest {
                                 null));
         assertThat(sent.getValue().payload()).containsOnlyKeys("ten_khach", "ten_thu_cung", "dich_vu", "chi_nhanh",
                         "dia_chi_chi_nhanh", "so_dien_thoai_chi_nhanh", "gio_hen", "ma_lich_hen")
-                .containsEntry("ten_khach", "Nguyễn Văn A").containsEntry("ten_thu_cung", "Milu")
+                .containsEntry("ten_khach", "Nguyễn Minh Quân").containsEntry("ten_thu_cung", "Milu")
                 .containsEntry("dich_vu", "Khám tổng quát").containsEntry("chi_nhanh", "Pet Care Quận 1")
                 .containsEntry("dia_chi_chi_nhanh", "1 Lê Lợi").containsEntry("so_dien_thoai_chi_nhanh", "0281234567")
                 .containsEntry("gio_hen", "08:30 20/10/2026").containsEntry("ma_lich_hen", "LH-261019-0801");

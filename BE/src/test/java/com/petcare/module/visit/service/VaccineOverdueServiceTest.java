@@ -81,7 +81,7 @@ class VaccineOverdueServiceTest {
     }
 
     private static CustomerContact contact(String phone) {
-        return new CustomerContact(CUSTOMER, "Nguyễn Văn A", phone, null, null, false);
+        return new CustomerContact(CUSTOMER, "Nguyễn Minh Quân", phone, null, null, false);
     }
 
     /** Dựng đường đi tới bước ghi với mũi đã khóa được và cờ đặt được đúng 1 dòng. */

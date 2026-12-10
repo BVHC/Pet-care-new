@@ -16,7 +16,11 @@ public enum BoardingClinicCause {
     /** BR-KH-08: thú được chuyển sang chủ mới. */
     PET_OWNER_TRANSFERRED("Thú cưng đã được chuyển sang chủ mới"),
     /** BR-LT-08: không còn chuồng trống đúng loại lúc nhận thú. */
-    NO_KENNEL("Không còn chuồng trống đúng loại lúc nhận thú");
+    NO_KENNEL("Không còn chuồng trống đúng loại lúc nhận thú"),
+    /** BR-CN-09: tạm ngừng chi nhánh. */
+    BRANCH_SUSPENDED("Chi nhánh tạm ngừng hoạt động"),
+    /** BR-CN-09: đóng cửa chi nhánh. */
+    BRANCH_CLOSED("Chi nhánh đóng cửa");
 
     private final String reason;
 

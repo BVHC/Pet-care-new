@@ -7,7 +7,7 @@ import { Card, CardContent } from '../../../components/ui/card';
 import { Input } from '../../../components/ui/input';
 import { formatDate, formatDateTime } from '../../../lib/utils';
 import { plainMessage, toApiError } from '../../../shared/api/api-error';
-import { useInventoryItems } from '../../../shared/hooks/useInventory';
+import { useAllInventoryItems } from '../../../shared/hooks/useInventory';
 import { useLotTrace, useStockLotSearch } from '../../../shared/hooks/useStockOps';
 import { useAccount } from '../../../shared/stores/session.store';
 import { LOT_TRACE_EVENT_LABELS, type LotSearchQuery } from '../../../shared/types/stockops';
@@ -22,10 +22,7 @@ const PAGE_SIZE = 20;
  */
 export function LotTraceTab() {
   const vet = useAccount()?.role === 'VET';
-  const drugs = useInventoryItems({ productType: 'DRUG', page: 0, size: 100 });
-  const vaccines = useInventoryItems({ productType: 'VACCINE', page: 0, size: 100 });
-  const goods = useInventoryItems({ productType: 'GOODS', page: 0, size: 100 }, !vet);
-  const goodsPage2 = useInventoryItems({ productType: 'GOODS', page: 1, size: 100 }, !vet && (goods.data?.totalPages ?? 0) > 1);
+  const { items: products } = useAllInventoryItems(vet);
   const [lotNumber, setLotNumber] = useState('');
   const [productId, setProductId] = useState('');
   const [submitted, setSubmitted] = useState<LotSearchQuery>({});
@@ -35,14 +32,6 @@ export function LotTraceTab() {
   const [error, setError] = useState('');
   const lots = useStockLotSearch({ ...submitted, page, size });
   const trace = useLotTrace(traceId);
-  const merged = [
-    ...(drugs.data?.content ?? []),
-    ...(vaccines.data?.content ?? []),
-    ...(vet ? [] : [...(goods.data?.content ?? []), ...(goodsPage2.data?.content ?? [])]),
-  ];
-  const products = Array.from(new Map(merged.map((it) => [it.productId, it])).values()).sort((a, b) =>
-    a.productName.localeCompare(b.productName, 'vi'),
-  );
   const searched = Boolean(submitted.lotNumber) || submitted.productId != null;
   const data = lots.data;
   const t = trace.data;

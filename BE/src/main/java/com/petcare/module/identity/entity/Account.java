@@ -360,4 +360,9 @@ public class Account extends TimestampedEntity {
         }
         this.googleSub = sub;
     }
+
+    /** Cập nhật tùy chọn nhận thông báo của khách (JSONB {@code accounts.notification_settings}). */
+    public void updateNotificationSettings(Map<String, Object> settings) {
+        this.notificationSettings = new HashMap<>(settings);
+    }
 }

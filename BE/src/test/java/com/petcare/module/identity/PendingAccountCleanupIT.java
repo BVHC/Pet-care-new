@@ -403,7 +403,7 @@ class PendingAccountCleanupIT {
         Map<String, Object> body = new HashMap<>();
         body.put("email", email);
         body.put("password", "abc12345");
-        body.put("fullName", "Nguyễn Văn A");
+        body.put("fullName", "Nguyễn Minh Quân");
         body.put("phone", "0901234567");
         body.put("isAdult", true);
         body.put("termsAccepted", true);

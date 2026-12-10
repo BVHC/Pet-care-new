@@ -2,6 +2,7 @@ package com.petcare.module.branch.entity;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 
 import com.petcare.platform.model.TimestampedEntity;
 
@@ -65,6 +66,21 @@ public class Branch extends TimestampedEntity {
     @Column(name = "activated_at")
     private Instant activatedAt;
 
+    @Column(name = "suspended_at")
+    private Instant suspendedAt;
+
+    @Column(name = "suspend_reason")
+    private String suspendReason;
+
+    @Column(name = "expected_resume_on")
+    private LocalDate expectedResumeOn;
+
+    @Column(name = "closed_at")
+    private Instant closedAt;
+
+    @Column(name = "close_reason")
+    private String closeReason;
+
     public Branch(String name, String address, String phone, BigDecimal latitude, BigDecimal longitude,
             boolean acceptsAfterHoursEmergency) {
         this.name = name;
@@ -80,5 +96,28 @@ public class Branch extends TimestampedEntity {
     public void activate(Instant at) {
         this.status = BranchStatus.ACTIVE;
         this.activatedAt = at;
+    }
+
+    /** UC13: ACTIVE -> SUSPENDED. */
+    public void suspend(Instant at, String reason, LocalDate expectedResumeOn) {
+        this.status = BranchStatus.SUSPENDED;
+        this.suspendedAt = at;
+        this.suspendReason = reason;
+        this.expectedResumeOn = expectedResumeOn;
+    }
+
+    /** UC13: SUSPENDED -> ACTIVE (ADR-0139 xóa cờ tạm ngừng, giữ lịch sử trong audit). */
+    public void resume() {
+        this.status = BranchStatus.ACTIVE;
+        this.suspendedAt = null;
+        this.suspendReason = null;
+        this.expectedResumeOn = null;
+    }
+
+    /** UC13: ACTIVE/SUSPENDED -> CLOSED (giữ suspendedAt/suspendReason nếu trước đó đang tạm ngừng). */
+    public void close(Instant at, String reason) {
+        this.status = BranchStatus.CLOSED;
+        this.closedAt = at;
+        this.closeReason = reason;
     }
 }

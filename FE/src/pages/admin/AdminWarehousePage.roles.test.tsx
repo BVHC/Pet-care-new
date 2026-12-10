@@ -113,4 +113,15 @@ describe('AdminWarehousePage — tab theo vai trò (UC77–79)', () => {
     expect(within(form).queryByRole('option', { name: 'Chênh lệch kiểm kê' })).not.toBeInTheDocument();
     expect(within(form).queryByText(/chưa có ở giai đoạn này/)).not.toBeInTheDocument();
   });
+
+  it('phiếu điều chỉnh: gọi đủ theo loại sản phẩm để hiện vaccine trong danh sách chọn', async () => {
+    const spy = vi.spyOn(inventoryApi, 'listInventory');
+    await signIn('manager@store1.vn');
+    const user = renderAt('/admin/warehouse/adjustments');
+    await user.click(await screen.findByRole('button', { name: 'Lập phiếu điều chỉnh' }));
+    const form = await screen.findByRole('dialog');
+    const productSelect = within(form).getByLabelText('Dòng 1 — sản phẩm');
+    await waitFor(() => expect(within(productSelect).getByRole('option', { name: 'Vaccine Dại Rabisin' })).toBeInTheDocument());
+    expect(spy.mock.calls.some(([q]) => q.productType === 'VACCINE')).toBe(true);
+  });
 });

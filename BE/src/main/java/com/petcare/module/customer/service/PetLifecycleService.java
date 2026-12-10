@@ -183,7 +183,7 @@ public class PetLifecycleService {
     }
 
     private void lockCustomer(Long customerId) {
-        customers.findByIdForUpdate(customerId)
+        customers.findByIdForUpdate(customerId).filter(c -> !c.isMerged())
                 .orElseThrow(() -> new ResourceNotFoundException("khách hàng", customerId));
     }
 }

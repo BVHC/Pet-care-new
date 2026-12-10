@@ -14,7 +14,11 @@ public enum ClinicCancelCause {
     /** BR-KH-05: thú được đánh dấu đã mất. */
     PET_DECEASED("Thú cưng đã được ghi nhận là đã mất"),
     /** BR-KH-08: thú được chuyển sang chủ mới. */
-    PET_OWNER_TRANSFERRED("Thú cưng đã được chuyển sang chủ mới");
+    PET_OWNER_TRANSFERRED("Thú cưng đã được chuyển sang chủ mới"),
+    /** BR-CN-09: tạm ngừng chi nhánh. */
+    BRANCH_SUSPENDED("Chi nhánh tạm ngừng hoạt động"),
+    /** BR-CN-09: đóng cửa chi nhánh. */
+    BRANCH_CLOSED("Chi nhánh đóng cửa");
 
     private final String reason;
 

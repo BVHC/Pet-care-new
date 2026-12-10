@@ -2,7 +2,7 @@
 // vì xác nhận / hủy phiếu nhập và điều chỉnh đều đổi tồn, lô và danh sách phiếu cùng lúc.
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { inventoryApi } from '../api/inventory.api';
-import type { AdjustmentQuery, InventoryQuery, ReceiptQuery, SupplierQuery } from '../types/inventory';
+import type { AdjustmentQuery, InventoryItem, InventoryQuery, ReceiptQuery, SupplierQuery } from '../types/inventory';
 
 export const useSuppliers = (query: SupplierQuery = {}) =>
   useQuery({ queryKey: ['inventory', 'suppliers', query], queryFn: () => inventoryApi.listSuppliers(query) });
@@ -15,6 +15,25 @@ export const useReceipt = (receiptId: number | null) =>
 
 export const useInventoryItems = (query: InventoryQuery, enabled = true) =>
   useQuery({ queryKey: ['inventory', 'items', query], queryFn: () => inventoryApi.listInventory(query), placeholderData: keepPreviousData, enabled });
+
+/** Tải đủ sản phẩm theo từng nhóm (DRUG, VACCINE, GOODS) để tránh trần 100 dòng/trang của BE cắt mất vaccine/thuốc. */
+export function useAllInventoryItems(medicalOnly = false): { items: InventoryItem[]; totalElements: number } {
+  const drugs = useInventoryItems({ productType: 'DRUG', page: 0, size: 100 });
+  const vaccines = useInventoryItems({ productType: 'VACCINE', page: 0, size: 100 });
+  const goods1 = useInventoryItems({ productType: 'GOODS', page: 0, size: 100 }, !medicalOnly);
+  const goods2 = useInventoryItems({ productType: 'GOODS', page: 1, size: 100 }, !medicalOnly && (goods1.data?.totalPages ?? 0) > 1);
+  const merged = [
+    ...(drugs.data?.content ?? []),
+    ...(vaccines.data?.content ?? []),
+    ...(medicalOnly ? [] : [...(goods1.data?.content ?? []), ...(goods2.data?.content ?? [])]),
+  ];
+  const items = Array.from(new Map(merged.map((it) => [it.productId, it])).values()).sort((a, b) =>
+    a.productName.localeCompare(b.productName, 'vi'),
+  );
+  const totalElements =
+    (drugs.data?.totalElements ?? 0) + (vaccines.data?.totalElements ?? 0) + (medicalOnly ? 0 : (goods1.data?.totalElements ?? 0));
+  return { items, totalElements };
+}
 
 export const useStockLots = (productId: number | null) =>
   useQuery({ queryKey: ['inventory', 'lots', productId], queryFn: () => inventoryApi.listLots(productId!), enabled: productId != null });
