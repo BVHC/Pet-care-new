@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * trường. Không phải [CFG]: khóa bí mật không nằm trong CSDL, log hay audit (BR-TG-07). BE khởi động được khi thiếu khóa
  * (mặc định {@code FAKE}); {@code VNPAY} thiếu mã website / khóa thì lỗi ngay lúc dựng bean.
  *
- * @param gateway      {@code VNPAY} hoặc {@code FAKE} (chọn bean {@code PaymentGatewayClient}), biến {@code PAYMENT_GATEWAY}
+ * @param gateway      {@code VNPAY}, {@code STRIPE} hoặc {@code FAKE} (chọn bean {@code PaymentGatewayClient}), biến {@code PAYMENT_GATEWAY}
  * @param merchantCode {@code vnp_TmnCode}, biến {@code PAYMENT_MERCHANT_CODE}
  * @param secret       {@code vnp_HashSecret}, biến {@code PAYMENT_SECRET}; không bao giờ in ra
  * @param baseUrl      URL tạo thanh toán; trống thì VNPay dùng sandbox, Fake dùng trang giả lập của FE

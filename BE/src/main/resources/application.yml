@@ -147,6 +147,14 @@ app:
     base-url: ${PAYMENT_BASE_URL:}
     return-url: ${PAYMENT_RETURN_URL:http://localhost:5173/checkout/result}
     ipn-url: ${PAYMENT_IPN_URL:}
+    stripe:
+      secret-key: ${STRIPE_SECRET_KEY:}
+      webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+      publishable-key: ${STRIPE_PUBLISHABLE_KEY:}
+      currency: ${STRIPE_CURRENCY:vnd}
+      success-url: ${STRIPE_SUCCESS_URL:}
+      cancel-url: ${STRIPE_CANCEL_URL:}
+      sandbox-only: ${STRIPE_SANDBOX_ONLY:true}
     vietqr:
       bank-bin: ${VIETQR_BANK_BIN:}
       bank-name: ${VIETQR_BANK_NAME:}

@@ -56,3 +56,34 @@ Cổng gọi IPN từ internet về BE, nên `localhost` không nhận được.
 ## 6. Nếu chưa có sandbox đến 20/11
 
 Đề xuất (chưa được duyệt riêng): BE-2 cài `FakeGatewayClient` sau interface `PaymentGatewayClient` (tạo giao dịch, giả lập IPN thành công / thất bại / hết hạn) để làm trọn FSM, ST11, ST14 và test. Tiêu chí "thanh toán sandbox thành công" của T65 và E2E của T76 chỉ đạt khi có sandbox thật; ghi rõ trong `time.md`, không báo đạt.
+
+## 7. Stripe Sandbox
+
+1. Tạo hoặc chọn Sandbox trong Stripe Dashboard. Đặt `STRIPE_SANDBOX_ONLY=true`
+   và `STRIPE_SECRET_KEY` với khóa `sk_test_` hoặc khóa giới hạn `rk_test_` có
+   quyền tạo Checkout Session. Stripe chạy **song song** với VNPay (`PAYMENT_GATEWAY=VNPAY`
+   hoặc `FAKE`), VietQR và COD khi khách chọn phương thức **Stripe** lúc checkout
+   (vẫn có thể đặt `PAYMENT_GATEWAY=STRIPE` nếu muốn cả luồng `ONLINE` đi qua Stripe).
+   Với Compose, dùng file `.env` cục bộ. Với Maven, đặt biến môi trường cho tiến trình backend.
+2. Giữ `STRIPE_CURRENCY=vnd` cho giá đơn hàng tính bằng đồng. Mặc định cả hai
+   trang quay về dùng `PAYMENT_RETURN_URL`. Có thể cấu hình địa chỉ frontend khác
+   bằng `STRIPE_SUCCESS_URL` và `STRIPE_CANCEL_URL`. Hosted Checkout chỉ cần URL
+   phiên từ backend, nên có thể để trống `STRIPE_PUBLISHABLE_KEY`.
+3. Đăng nhập Stripe CLI vào Sandbox, rồi chạy lệnh bên dưới. Đặt
+   `STRIPE_WEBHOOK_SECRET` bằng khóa `whsec_` CLI in ra và khởi động lại backend.
+   Đổi cổng thành `8080` khi chạy backend qua Compose.
+
+   ```sh
+   stripe listen --all-snapshot --forward-to localhost:8081/api/public/payment-gateway/stripe-webhook
+   ```
+
+4. Chạy frontend với `VITE_API_MOCK=false`. Tạo đơn hàng và thanh toán qua cổng
+   online bằng [thẻ test của Stripe](https://docs.stripe.com/testing#cards).
+   Kiểm tra CLI chuyển tiếp webhook và trang kết quả xác nhận đã thanh toán.
+   Nếu rời Checkout trước khi thanh toán, giao dịch tiếp tục chờ đến khi hết hạn.
+5. Với Sandbox triển khai, đăng ký endpoint HTTPS công khai
+   `/api/public/payment-gateway/stripe-webhook` trong Stripe Workbench. Chọn
+   snapshot events `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed` và `checkout.session.expired`. Đặt
+   `STRIPE_WEBHOOK_SECRET` bằng khóa `whsec_` của endpoint này.
+   [Tài liệu webhook của Stripe](https://docs.stripe.com/webhooks)

@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +21,7 @@ import com.petcare.module.payment.dto.PaymentSessionResponse;
 import com.petcare.module.payment.dto.PaymentTransactionResponse;
 import com.petcare.module.payment.dto.PaymentTransactionResponse.VietQrInfo;
 import com.petcare.module.payment.gateway.PaymentProperties;
+import com.petcare.module.payment.gateway.StripeCheckoutClient;
 import com.petcare.module.payment.gateway.VietQrProperties;
 import com.petcare.module.payment.repository.PaymentTransactionDao;
 import com.petcare.module.payment.repository.PaymentTransactionDao.TransactionRow;
@@ -51,12 +53,14 @@ public class OnlinePaymentService {
     static final String DOC_TYPE = "PAYMENT_TXN";
     static final String PREFIX = "TT";
     static final String GATEWAY_VIETQR = "VIETQR";
+    static final String GATEWAY_STRIPE = "STRIPE";
 
     private final OnlineOrderApi onlineOrders;
     private final PaymentTransactionDao transactions;
     private final PaymentGatewayClient gateway;
     private final PaymentProperties props;
     private final VietQrProperties vietQrProps;
+    private final StripeCheckoutClient stripeCheckout;
     private final DocumentCodeGenerator codes;
     private final SystemConfigApi config;
     private final CustomerQueryApi customers;
@@ -67,11 +71,20 @@ public class OnlinePaymentService {
             PaymentGatewayClient gateway, PaymentProperties props, VietQrProperties vietQrProps,
             DocumentCodeGenerator codes, SystemConfigApi config, CustomerQueryApi customers, BranchScope scope,
             Clock clock) {
+        this(onlineOrders, transactions, gateway, props, vietQrProps, null, codes, config, customers, scope, clock);
+    }
+
+    @Autowired
+    public OnlinePaymentService(OnlineOrderApi onlineOrders, PaymentTransactionDao transactions,
+            PaymentGatewayClient gateway, PaymentProperties props, VietQrProperties vietQrProps,
+            StripeCheckoutClient stripeCheckout, DocumentCodeGenerator codes, SystemConfigApi config,
+            CustomerQueryApi customers, BranchScope scope, Clock clock) {
         this.onlineOrders = onlineOrders;
         this.transactions = transactions;
         this.gateway = gateway;
         this.props = props;
         this.vietQrProps = vietQrProps;
+        this.stripeCheckout = stripeCheckout;
         this.codes = codes;
         this.config = config;
         this.customers = customers;
@@ -96,6 +109,9 @@ public class OnlinePaymentService {
         if (order.paymentMethod() == OnlinePaymentMethod.VIETQR) {
             return startVietQr(order);
         }
+        if (order.paymentMethod() == OnlinePaymentMethod.STRIPE) {
+            return startStripe(order, clientIp);
+        }
         if (transactions.existsPending(order.onlineOrderId())) {
             throw new InvalidStateTransitionException("đơn hàng online (đang có giao dịch chờ thanh toán)",
                     order.status().name(), OnlineOrderStatus.PAID.name());
@@ -110,8 +126,13 @@ public class OnlinePaymentService {
         Instant expiresAt = now.plus(Duration.ofMinutes(config.getInt(ConfigKey.PAYMENT_TXN_TTL_MINUTES)));
         long id = transactions.insertPending(code, order.onlineOrderId(), props.gateway(), order.amount(), expiresAt, now);
         PaymentSession session = gateway.createSession(new SessionRequest(code, order.amount(),
-                "Thanh toan don hang " + order.code(), expiresAt, clientIp, now));
-        transactions.setRedirectUrl(id, session.redirectUrl());
+                "Thanh toan don hang " + order.code(), expiresAt, clientIp, now, id));
+        if (session.expiresAt() == null) {
+            transactions.setRedirectUrl(id, session.redirectUrl());
+        } else {
+            expiresAt = session.expiresAt();
+            transactions.setRedirectUrlAndExpiry(id, session.redirectUrl(), expiresAt);
+        }
         return new PaymentSessionResponse(id, code, order.amount(), session.redirectUrl(), expiresAt);
     }
 
@@ -142,6 +163,35 @@ public class OnlinePaymentService {
         String redirectUrl = "/payment/vietqr?transactionId=" + id;
         transactions.setRedirectUrl(id, redirectUrl);
         return new PaymentSessionResponse(id, code, order.amount(), redirectUrl, expiresAt);
+    }
+
+    private PaymentSessionResponse startStripe(PaymentTarget order, String clientIp) {
+        if (stripeCheckout == null || !stripeCheckout.isConfigured()) {
+            throw new BusinessRuleViolationException("BR-TG-11",
+                    "Chưa cấu hình cổng thanh toán Stripe (STRIPE_SECRET_KEY)");
+        }
+        if (transactions.existsPending(order.onlineOrderId())) {
+            throw new InvalidStateTransitionException("đơn hàng online (đang có giao dịch chờ thanh toán)",
+                    order.status().name(), OnlineOrderStatus.PAID.name());
+        }
+        Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+        if (!now.isBefore(order.paymentDueAt())) {
+            throw new BusinessRuleViolationException("BR-TG-06",
+                    "Đơn hàng " + order.code() + " đã quá hạn thanh toán");
+        }
+        String code = codes.next(DOC_TYPE, PREFIX, LocalDate.ofInstant(now, TimeConfig.BUSINESS_ZONE)).replace("-", "");
+        Instant expiresAt = now.plus(Duration.ofMinutes(config.getInt(ConfigKey.PAYMENT_TXN_TTL_MINUTES)));
+        long id = transactions.insertPending(code, order.onlineOrderId(), GATEWAY_STRIPE, order.amount(), expiresAt,
+                now);
+        PaymentSession session = stripeCheckout.createSession(new SessionRequest(code, order.amount(),
+                "Thanh toan don hang " + order.code(), expiresAt, clientIp, now, id));
+        if (session.expiresAt() == null) {
+            transactions.setRedirectUrl(id, session.redirectUrl());
+        } else {
+            expiresAt = session.expiresAt();
+            transactions.setRedirectUrlAndExpiry(id, session.redirectUrl(), expiresAt);
+        }
+        return new PaymentSessionResponse(id, code, order.amount(), session.redirectUrl(), expiresAt);
     }
 
     /** payment-v1 #2 {@code getMyPaymentTransaction}: chỉ đọc. */

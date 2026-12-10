@@ -21,7 +21,12 @@ public interface PaymentGatewayClient {
 
     /** {@code txnCode} = {@code payment_transactions.code} (mã tham chiếu gửi cổng); {@code amount} tính bằng đồng. */
     record SessionRequest(String txnCode, long amount, String orderInfo, Instant expiresAt, String clientIp,
-            Instant createdAt) {
+            Instant createdAt, Long transactionId) {
+
+        public SessionRequest(String txnCode, long amount, String orderInfo, Instant expiresAt, String clientIp,
+                Instant createdAt) {
+            this(txnCode, amount, orderInfo, expiresAt, clientIp, createdAt, null);
+        }
 
         /**
          * {@code createdAt} = {@code payment_transactions.created_at}: VNPay nhận nó làm {@code vnp_CreateDate}, để
@@ -32,7 +37,11 @@ public interface PaymentGatewayClient {
         }
     }
 
-    record PaymentSession(String redirectUrl) {}
+    record PaymentSession(String redirectUrl, Instant expiresAt) {
+        public PaymentSession(String redirectUrl) {
+            this(redirectUrl, null);
+        }
+    }
 
     /** Giao dịch như cổng báo qua callback / IPN. */
     record GatewayTransaction(String txnCode, String gatewayTxnId, long amount, GatewayStatus status) {}

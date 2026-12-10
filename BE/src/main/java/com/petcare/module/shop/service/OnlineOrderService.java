@@ -216,6 +216,8 @@ public class OnlineOrderService {
                     address.receiverName(), address.receiverPhone(), shipAddress, fee.fee(), now);
             case VIETQR -> OnlineOrder.placeVietQr(onlineCode, orderId, customerId, branchId,
                     address.receiverName(), address.receiverPhone(), shipAddress, fee.fee(), dueAt);
+            case STRIPE -> OnlineOrder.placeStripe(onlineCode, orderId, customerId, branchId,
+                    address.receiverName(), address.receiverPhone(), shipAddress, fee.fee(), dueAt);
             case ONLINE -> OnlineOrder.place(onlineCode, orderId, customerId, branchId,
                     address.receiverName(), address.receiverPhone(), shipAddress, fee.fee(), dueAt);
         };

@@ -129,6 +129,9 @@ export function AdminOrdersPage() {
                     {o.paymentMethod === 'VIETQR' && (
                       <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-900">VietQR</span>
                     )}
+                    {o.paymentMethod === 'STRIPE' && (
+                      <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-900">Stripe</span>
+                    )}
                   </div>
                 </td>
                 <td className="text-right">

@@ -35,11 +35,12 @@ export const ONLINE_ORDER_STATUS_LABELS: Record<OnlineOrderStatus, string> = {
 };
 
 /** Phương thức thanh toán đơn online (ADR-0174, ADR-0175). */
-export type OnlinePaymentMethod = 'ONLINE' | 'VIETQR' | 'COD';
+export type OnlinePaymentMethod = 'ONLINE' | 'VIETQR' | 'STRIPE' | 'COD';
 
 export const ONLINE_PAYMENT_METHOD_LABELS: Record<OnlinePaymentMethod, string> = {
   ONLINE: 'Thanh toán online (VNPay)',
   VIETQR: 'Chuyển khoản VietQR',
+  STRIPE: 'Thanh toán thẻ quốc tế (Stripe)',
   COD: 'Thanh toán khi nhận hàng (COD)',
 };
 
