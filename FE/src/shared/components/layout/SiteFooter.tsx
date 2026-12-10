@@ -118,7 +118,7 @@ export function SiteFooter({ onNav }: SiteFooterProps) {
         <div className="flex items-center gap-2">
           <Phone size={14} className="shrink-0 text-accent" />
           <span>
-            Hotline: <strong className="text-(--color-text-primary)">1900 1234</strong> · 8:00–20:00
+            Hotline: <strong className="text-(--color-text-primary)">1900 0000</strong> · 8:00–20:00
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -127,7 +127,7 @@ export function SiteFooter({ onNav }: SiteFooterProps) {
         </div>
         <div className="flex items-center gap-2">
           <MapPin size={14} className="shrink-0 text-accent" />
-          <span>123 Nguyễn Trãi, Quận 1, TP. HCM</span>
+          <span>24 Ngọc Chi, Vĩnh Thanh, Hà Nội</span>
         </div>
       </div>
 

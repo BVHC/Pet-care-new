@@ -38,7 +38,7 @@ public class StockLotController {
     @Operation(operationId = "searchStockLots", tags = "Lot trace",
             summary = "Tìm lô hàng",
             description = "UC79 · BR-KO-13. Actor: A05, A07. Quyền: A05 lô của chi nhánh mình; A07 lô thuốc / vaccine. "
-                    + "Chuyển trạng thái: —. Phải có `lotNumber` hoặc `productId`. Mới nhập trước.",
+                    + "Chuyển trạng thái: —. Lọc tùy chọn theo `lotNumber` hoặc `productId`. Mới nhập trước.",
             parameters = {
                     @Parameter(name = "lotNumber", in = ParameterIn.QUERY, example = "AMX2405",
                             description = "Khớp một phần, không phân biệt hoa thường"),

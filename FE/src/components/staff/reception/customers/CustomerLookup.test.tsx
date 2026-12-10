@@ -48,6 +48,19 @@ async function openProfile(user: ReturnType<typeof userEvent.setup>, name: strin
 }
 
 describe('tra cứu và hồ sơ khách tại quầy', () => {
+  it('mở màn hình tải sẵn danh sách khách; lọc theo tên và xóa lọc quay lại danh sách đầy đủ', async () => {
+    const user = renderDesk();
+    expect(await screen.findByText('4 hồ sơ')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Mở hồ sơ Nguyễn Thu Trang/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Họ tên' }));
+    await user.type(screen.getByLabelText('Tra cứu theo Họ tên'), 'Lê Thị Hoa');
+    expect(await screen.findByText('1 hồ sơ')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Xóa lọc' }));
+    expect(await screen.findByText('4 hồ sơ')).toBeInTheDocument();
+  });
+
   it('SĐT dùng chung ra đủ các hồ sơ kèm email đã che và thú cưng (BR-KH-10)', async () => {
     const user = renderDesk();
     await user.type(screen.getByLabelText('Tra cứu theo SĐT'), '0905111222');

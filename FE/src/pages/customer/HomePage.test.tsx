@@ -88,6 +88,37 @@ describe('HomePage: dữ liệu thật (T46)', () => {
     expect(within(section).queryByText('BS. Em')).not.toBeInTheDocument();
   });
 
+  it('bác sĩ: tự điền ảnh mẫu không trùng khi avatarUrl bị thiếu, giữ nguyên ảnh đã có', async () => {
+    vi.spyOn(identityApi, 'listPublicVets').mockResolvedValue([
+      vet(1, 'BS. Bùi Lan Phương', { avatarUrl: null }),
+      vet(2, 'BS. Đặng Thu Hằng', { avatarUrl: '/imgs/team3.jpg' }),
+      vet(3, 'BS. Đỗ Hải Nam', { avatarUrl: null }),
+      vet(4, 'BS. Lý Thị Ngọc', { avatarUrl: '' }),
+    ]);
+    renderPage();
+    const section = (await screen.findByRole('heading', { level: 2, name: /Bác Sĩ Chuyên Môn/ })).closest('section')!;
+    const imgs = [
+      await within(section).findByRole('img', { name: 'BS. Bùi Lan Phương' }),
+      within(section).getByRole('img', { name: 'BS. Đặng Thu Hằng' }),
+      within(section).getByRole('img', { name: 'BS. Đỗ Hải Nam' }),
+      within(section).getByRole('img', { name: 'BS. Lý Thị Ngọc' }),
+    ];
+    const srcs = imgs.map((img) => img.getAttribute('src'));
+    expect(srcs[1]).toBe('/imgs/team3.jpg');
+    expect(new Set(srcs).size).toBe(4);
+    expect(srcs.every((s) => s?.startsWith('/imgs/team'))).toBe(true);
+  });
+
+  it('sản phẩm nổi bật: thẻ dùng flex h-full flex-col để các ô đều chiều cao khi tên dài ngắn khác nhau', async () => {
+    renderPage();
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Sản Phẩm Nổi Bật' })).closest('section')!;
+    const links = await within(section).findAllByRole('link', { name: /Hạt Royal Canin|Pate Whiskas|Vaccine/ });
+    for (const link of links) {
+      expect(link).toHaveClass('flex', 'h-full', 'flex-col');
+      expect(link.closest('.gsap-product-card')).toHaveClass('h-full');
+    }
+  });
+
   it('tin tức: 3 bài mới nhất, link /news/:slug, ngày giờ VN, "Xem tất cả" về /news', async () => {
     renderPage();
     const section = (await screen.findByRole('heading', { level: 2, name: 'Bài Viết Mới Nhất' })).closest('section')!;

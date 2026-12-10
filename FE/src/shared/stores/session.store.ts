@@ -23,6 +23,8 @@ interface SessionData {
   linkDecisionPending: boolean;
   /** Họ tên từ hồ sơ nhân viên / hồ sơ khách; null thì UI hiện email. */
   fullName: string | null;
+  /** Ảnh đại diện từ hồ sơ nhân viên / hồ sơ khách; null nếu chưa đặt. */
+  avatarUrl: string | null;
 }
 
 interface SessionState extends SessionData {
@@ -35,6 +37,7 @@ interface SessionState extends SessionData {
   setMustChangePassword: (value: boolean) => void;
   setLinkDecisionPending: (value: boolean) => void;
   setFullName: (value: string) => void;
+  setAvatarUrl: (value: string | null) => void;
 }
 
 const EMPTY: SessionData = {
@@ -45,6 +48,7 @@ const EMPTY: SessionData = {
   account: null,
   linkDecisionPending: false,
   fullName: null,
+  avatarUrl: null,
 };
 
 /** Lưu phiên từ LoginResponse rồi đọc hồ sơ lấy tên và chi nhánh. Chung cho đăng nhập mật khẩu và Google (cùng LoginResponse). */
@@ -60,10 +64,12 @@ async function startSession(res: LoginResponse, set: StoreApi<SessionState>['set
   });
   try {
     const me = await profileApi.me();
-    const fullName = me.staffProfile ? me.staffProfile.fullName : (await profileApi.customerProfile()).fullName;
+    const customer = me.staffProfile ? null : await profileApi.customerProfile();
+    const fullName = me.staffProfile ? me.staffProfile.fullName : customer!.fullName;
+    const avatarUrl = (me.staffProfile ? me.staffProfile.avatarUrl : customer!.avatarUrl) ?? null;
     // BE không trả `branchId` ở login (chỉ `GET /me` → staffProfile): gộp vào phiên để mọi trang nhân viên có chi nhánh ngay.
     const branchId = me.staffProfile?.branchId;
-    set({ fullName, linkDecisionPending: me.linkDecisionPending, ...(branchId != null ? { account: { ...res.account, branchId } } : {}) });
+    set({ fullName, avatarUrl, linkDecisionPending: me.linkDecisionPending, ...(branchId != null ? { account: { ...res.account, branchId } } : {}) });
   } catch {
     // Chưa đọc được hồ sơ: giữ email làm tên hiển thị.
   }
@@ -96,10 +102,12 @@ export const useSession = create<SessionState>()(
       setLinkDecisionPending: (value) => set({ linkDecisionPending: value }),
 
       setFullName: (value) => set({ fullName: value }),
+
+      setAvatarUrl: (value) => set({ avatarUrl: value?.trim() || null }),
     }),
     {
       name: 'petcare-session',
-      partialize: ({ token, refreshToken, accessTokenExpiresAt, expiresAt, account, linkDecisionPending, fullName }): SessionData => ({
+      partialize: ({ token, refreshToken, accessTokenExpiresAt, expiresAt, account, linkDecisionPending, fullName, avatarUrl }): SessionData => ({
         token,
         refreshToken,
         accessTokenExpiresAt,
@@ -107,6 +115,7 @@ export const useSession = create<SessionState>()(
         account,
         linkDecisionPending,
         fullName,
+        avatarUrl,
       }),
     },
   ),
@@ -196,8 +205,9 @@ export const useAccount = () => useSession((s) => activeAccount(s));
 export function useSessionUser(): SessionUser | null {
   const account = useAccount();
   const fullName = useSession((s) => s.fullName);
+  const avatarUrl = useSession((s) => s.avatarUrl);
   return useMemo(
-    () => account && { id: String(account.id), email: account.email, name: fullName ?? account.email, role: account.role },
-    [account, fullName],
+    () => account && { id: String(account.id), email: account.email, name: fullName ?? account.email, role: account.role, avatarUrl },
+    [account, fullName, avatarUrl],
   );
 }

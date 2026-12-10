@@ -4,11 +4,10 @@ import java.util.Locale;
 
 /**
  * Bộ lọc của {@code GET /api/customers} (customer-v1 #8, UC23; BR-KH-10; docs/adr/0041). Các điều kiện đã gửi nối bằng
- * AND. Giá trị rỗng / toàn khoảng trắng coi như không gửi (Spring truyền {@code ""} cho {@code ?phone=}). Cần ít nhất một
- * điều kiện: kiểm bằng {@link ValidCustomerSearchFilter} ở service. {@code email} đã chuẩn hóa chữ thường (email hồ sơ
- * luôn lưu chữ thường nên so khớp bằng index {@code ix_customers_email}).
+ * AND. Giá trị rỗng / toàn khoảng trắng coi như không gửi (Spring truyền {@code ""} cho {@code ?phone=}). Bộ lọc rỗng
+ * trả toàn bộ hồ sơ chưa gộp (phân trang). {@code email} đã chuẩn hóa chữ thường (email hồ sơ luôn lưu chữ thường nên
+ * so khớp bằng index {@code ix_customers_email}).
  */
-@ValidCustomerSearchFilter
 public record CustomerSearchFilter(String phone, String name, String email, String petName) {
 
     public CustomerSearchFilter {

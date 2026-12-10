@@ -623,7 +623,6 @@ const searchLots: MockHandler = (req) => {
   if (!LOT_READERS.includes(role(req))) return denied();
   const needle = req.query.lotNumber?.trim().toLowerCase() ?? '';
   const { productId } = req.query;
-  if (!needle && productId === undefined) return ruleFail('BR-KO-13', 'Vui lòng nhập số lô hoặc chọn sản phẩm để tìm lô');
   const found = allLots()
     .filter((l) => lotVisible(req, l) && (productId === undefined || l.productId === Number(productId)) && (!needle || (l.lotNumber ?? '').toLowerCase().includes(needle)))
     .sort((a, b) => b.lotId - a.lotId);

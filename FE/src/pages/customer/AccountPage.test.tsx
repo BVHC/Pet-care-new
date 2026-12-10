@@ -73,6 +73,8 @@ describe('customer profile (UC06)', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Đã cập nhật hồ sơ');
     // react-query có thể truyền thêm tham số thứ hai cho mutationFn: chỉ kiểm phần thân gửi đi.
     expect(update.mock.calls[0][0]).toMatchObject({ avatarUrl: AVATAR_URL });
+    expect(useSession.getState().avatarUrl).toBe(AVATAR_URL);
+    expect(document.querySelectorAll(`img[src="${AVATAR_URL}"]`).length).toBeGreaterThanOrEqual(2);
   });
 
   it('puts the BE errors under their fields', async () => {

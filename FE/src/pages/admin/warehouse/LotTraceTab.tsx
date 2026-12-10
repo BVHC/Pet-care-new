@@ -16,9 +16,9 @@ import { Pager } from './Pager';
 const PAGE_SIZE = 20;
 
 /**
- * UC79 — truy vết lô: tìm lô theo số lô (khớp một phần) hoặc theo sản phẩm, bắt buộc một trong hai (BR-KO-13), rồi xem đường đi của lô.
- * BRANCH_MANAGER thấy mọi lô của chi nhánh; bác sĩ chỉ thấy lô thuốc, vaccine nên ô chọn sản phẩm cũng chỉ liệt kê hai loại đó.
- * Tên thú, tên khách chỉ có ở lô thuốc, vaccine. Truy vấn chỉ chạy khi bấm "Tìm lô", không chạy theo từng phím gõ.
+ * UC79 — truy vết lô: tải danh sách lô theo quyền/chi nhánh ngay khi mở, form tìm lọc theo số lô (khớp một phần) hoặc sản phẩm,
+ * rồi xem đường đi của lô. BRANCH_MANAGER thấy mọi lô của chi nhánh; bác sĩ chỉ thấy lô thuốc, vaccine nên ô chọn sản phẩm cũng
+ * chỉ liệt kê hai loại đó. Tên thú, tên khách chỉ có ở lô thuốc, vaccine. Truy vấn chạy khi mở và khi bấm "Tìm lô" / "Xóa lọc".
  */
 export function LotTraceTab() {
   const vet = useAccount()?.role === 'VET';
@@ -29,21 +29,26 @@ export function LotTraceTab() {
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(PAGE_SIZE);
   const [traceId, setTraceId] = useState<number | null>(null);
-  const [error, setError] = useState('');
   const lots = useStockLotSearch({ ...submitted, page, size });
   const trace = useLotTrace(traceId);
-  const searched = Boolean(submitted.lotNumber) || submitted.productId != null;
   const data = lots.data;
   const t = trace.data;
   const withContact = t?.events.some((e) => e.petName || e.customerName) ?? false;
+  const hasFilter = Boolean(lotNumber || productId || submitted.lotNumber || submitted.productId != null);
 
   const search = () => {
     const number = lotNumber.trim();
-    if (!number && !productId) return setError('Nhập số lô hoặc chọn sản phẩm để tìm lô');
-    setError('');
     setPage(0);
     setTraceId(null);
     setSubmitted({ lotNumber: number || undefined, productId: productId ? Number(productId) : undefined });
+  };
+
+  const reset = () => {
+    setLotNumber('');
+    setProductId('');
+    setPage(0);
+    setTraceId(null);
+    setSubmitted({});
   };
 
   return (
@@ -78,67 +83,65 @@ export function LotTraceTab() {
               <Search className="h-4 w-4" />
               Tìm lô
             </Button>
+            {hasFilter && (
+              <Button type="button" variant="outline" onClick={reset}>
+                Xóa lọc
+              </Button>
+            )}
           </form>
-          <div className="mt-3">
-            <FormError message={error} />
-          </div>
         </CardContent>
       </Card>
 
-      {!searched ? (
-        <p className="text-sm text-(--text-secondary)">Nhập số lô hoặc chọn sản phẩm rồi bấm "Tìm lô". Lô đã hết hàng vẫn tìm được.</p>
-      ) : (
-        <Card className="card">
-          <CardContent className="overflow-x-auto p-0">
-            {!data && lots.isError ? (
-              <QueryError error={lots.error} onRetry={() => lots.refetch()} what="danh sách lô" />
-            ) : (
-              <table className="table" aria-label="Kết quả tìm lô">
-                <thead>
-                  <tr>
-                    <th>Sản phẩm</th>
-                    <th>Số lô</th>
-                    <th>Hạn dùng</th>
-                    <th className="text-right">Còn lại</th>
-                    <th className="text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data?.content.length ? (
-                    data.content.map((l) => (
-                      <tr key={l.lotId}>
-                        <td className="font-medium text-(--text-primary)">{l.productName}</td>
-                        <td className="font-mono text-xs">{l.lotNumber ?? 'Lô mặc định'}</td>
-                        <td>{l.expiryDate ? formatDate(l.expiryDate) : '—'}</td>
-                        <td className="text-right tabular-nums">{l.quantity}</td>
-                        <td className="text-right">
-                          <Button size="sm" variant="outline" onClick={() => setTraceId(l.lotId)} aria-label={`Xem đường đi lô ${l.lotNumber ?? 'mặc định'} ${l.productName}`}>
-                            Xem đường đi
-                          </Button>
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <EmptyRow colSpan={5} loading={lots.isLoading} />
-                  )}
-                </tbody>
-              </table>
-            )}
-            {data && (
-              <Pager
-                data={data}
-                noun="lô"
-                size={size}
-                onPage={setPage}
-                onSizeChange={(s) => {
-                  setSize(s);
-                  setPage(0);
-                }}
-              />
-            )}
-          </CardContent>
-        </Card>
-      )}
+      <Card className="card">
+        <CardContent className="overflow-x-auto p-0">
+          {lots.isError ? (
+            <QueryError error={lots.error} onRetry={() => lots.refetch()} what="danh sách lô" />
+          ) : (
+            <table className="table" aria-label="Kết quả tìm lô">
+              <thead>
+                <tr>
+                  <th>Sản phẩm</th>
+                  <th>Số lô</th>
+                  <th>Hạn dùng</th>
+                  <th className="text-right">Còn lại</th>
+                  <th className="text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data?.content.length ? (
+                  data.content.map((l) => (
+                    <tr key={l.lotId}>
+                      <td className="font-medium text-(--text-primary)">{l.productName}</td>
+                      <td className="font-mono text-xs">{l.lotNumber ?? 'Lô mặc định'}</td>
+                      <td>{l.expiryDate ? formatDate(l.expiryDate) : '—'}</td>
+                      <td className="text-right tabular-nums">{l.quantity}</td>
+                      <td className="text-right">
+                        <Button size="sm" variant="outline" onClick={() => setTraceId(l.lotId)} aria-label={`Xem đường đi lô ${l.lotNumber ?? 'mặc định'} ${l.productName}`}>
+                          Xem đường đi
+                        </Button>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <EmptyRow colSpan={5} loading={lots.isLoading} />
+                )}
+              </tbody>
+            </table>
+          )}
+          {data && (
+            <Pager
+              data={data}
+              noun="lô"
+              size={size}
+              onPage={setPage}
+              onSizeChange={(s) => {
+                setSize(s);
+                setPage(0);
+              }}
+            />
+          )}
+        </CardContent>
+      </Card>
 
       {traceId != null && (
         <Card className="card">

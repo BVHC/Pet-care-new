@@ -31,15 +31,16 @@ const CRITERIA = ['phone', 'name', 'email', 'petName'] as const;
 const LOOKUP_SIZE = '100';
 
 /**
- * UC23: bỏ điều kiện rỗng; chưa có điều kiện nào thì không gọi (BE trả 400) và `data` là undefined:
- * kết quả của lần tra trước chỉ được giữ (keepPreviousData) khi đang tra tiếp, không giữ lúc truy vấn tắt.
+ * UC23: bỏ điều kiện rỗng; mặc định chỉ gọi khi có ít nhất 1 tiêu chí (dùng cho ô chọn nhanh).
+ * Truyền `{ allowEmpty: true }` để màn tra cứu tải toàn bộ danh sách phân trang ngay khi mở.
  */
-export function useCustomerLookup(query: CustomerSearchQuery) {
+export function useCustomerLookup(query: CustomerSearchQuery, options?: { allowEmpty?: boolean }) {
   const filters: Record<string, string> = { size: LOOKUP_SIZE };
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined && String(value).trim() !== '') filters[key] = String(value).trim();
   }
-  const enabled = CRITERIA.some((key) => key in filters);
+  const allowEmpty = options?.allowEmpty ?? false;
+  const enabled = allowEmpty || CRITERIA.some((key) => key in filters);
   return useQuery({
     queryKey: QUERY_KEYS.counterCustomers.search(filters),
     queryFn: () => customerPetApi.searchCustomers(filters as CustomerSearchQuery),

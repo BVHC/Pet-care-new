@@ -421,9 +421,6 @@ const searchCustomers: MockHandler = (req) => {
   const name = req.query.name?.trim();
   const email = req.query.email?.trim().toLowerCase();
   const petName = req.query.petName?.trim();
-  if (!phone && !name && !email && !petName) {
-    return fail('VALIDATION_FAILED', 'Cần ít nhất một điều kiện tìm: số điện thoại, họ tên, email hoặc tên thú cưng', 400);
-  }
   const s = load();
   // Hồ sơ đã gộp (MERGED, UC27) ẩn khỏi tra cứu nhưng giữ để audit (BR-KH-12).
   const found = allCustomers().filter(

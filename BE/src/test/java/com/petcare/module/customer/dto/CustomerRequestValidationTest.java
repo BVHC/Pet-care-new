@@ -92,9 +92,9 @@ class CustomerRequestValidationTest {
     // ---------------------------------------------------------------- tra cứu
 
     @Test
-    void searchNeedsAtLeastOneCondition() {
-        assertThat(invalid(new CustomerSearchFilter(null, null, null, null))).hasSize(1);
-        assertThat(invalid(new CustomerSearchFilter("", "  ", "", " "))).hasSize(1);
+    void searchAllowsEmptyFilter() {
+        assertThat(invalid(new CustomerSearchFilter(null, null, null, null))).isEmpty();
+        assertThat(invalid(new CustomerSearchFilter("", "  ", "", " "))).isEmpty();
         assertThat(invalid(new CustomerSearchFilter(null, null, null, "Mực"))).isEmpty();
         assertThat(invalid(new CustomerSearchFilter("0901234567", null, null, null))).isEmpty();
     }

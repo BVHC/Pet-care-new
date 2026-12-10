@@ -492,9 +492,10 @@ describe('tìm lô (#12, BR-KO-13)', () => {
     expect((await data<LotTrace>('manager', 'get', '/api/stock-lots/16/trace')).remaining).toBe(0);
   });
 
-  it('thiếu cả số lô lẫn sản phẩm → 400 BR-KO-13; productId sai kiểu → MALFORMED_REQUEST; phân trang', async () => {
-    expect(ruleOf(await bad('manager', 'get', '/api/stock-lots'))).toBe('BR-KO-13');
-    expect(ruleOf(await bad('manager', 'get', '/api/stock-lots', undefined, { lotNumber: '   ' }))).toBe('BR-KO-13');
+  it('bộ lọc rỗng trả toàn bộ lô theo quyền/chi nhánh; productId sai kiểu → MALFORMED_REQUEST; phân trang', async () => {
+    expect(idsOf((await data<PageResponse<LotSummary>>('manager', 'get', '/api/stock-lots')).content)).toEqual([17, 16, 15, 14, 13, 12, 11]);
+    expect(idsOf((await data<PageResponse<LotSummary>>('manager', 'get', '/api/stock-lots', undefined, { lotNumber: '   ' })).content)).toEqual([17, 16, 15, 14, 13, 12, 11]);
+    expect(idsOf((await data<PageResponse<LotSummary>>('doctor', 'get', '/api/stock-lots')).content)).toEqual([17, 16, 15, 14, 13]);
     expect((await bad('manager', 'get', '/api/stock-lots', undefined, { productId: 'abc' })).data.errorCode).toBe('MALFORMED_REQUEST');
     const page = await data<PageResponse<LotSummary>>('manager', 'get', '/api/stock-lots', undefined, { productId: 3, size: 1, page: 1 });
     expect(page).toMatchObject({ page: 1, size: 1, totalElements: 2, totalPages: 2 });

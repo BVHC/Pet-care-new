@@ -53,8 +53,8 @@ public class CustomerSearchService {
     }
 
     /**
-     * Sắp {@code full_name, id}; {@code page} ≥ 0, {@code size} 1–100 (kẹp). Không có điều kiện nào →
-     * {@link ConstraintViolationException} (400 {@code VALIDATION_FAILED}) trước mọi câu SQL.
+     * Sắp {@code full_name, id}; {@code page} ≥ 0, {@code size} 1–100 (kẹp). Bộ lọc rỗng trả toàn bộ hồ sơ chưa gộp
+     * theo trang.
      */
     @Transactional(readOnly = true)
     public PageResponse<CustomerSearchItemResponse> search(CustomerSearchFilter filter, int page, int size) {

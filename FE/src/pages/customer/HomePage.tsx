@@ -168,6 +168,22 @@ function ProductThumb({ product }: { product: PublicProduct }) {
   return <img src={product.imageUrl} alt="" loading="lazy" onError={() => setBroken(true)} className="h-full w-full object-cover" />
 }
 
+/** Ảnh bác sĩ trên trang chủ; chưa có ảnh hoặc tải lỗi thì hiện chữ cái đầu của tên. */
+function HomeDoctorAvatar({ vet }: { vet: PublicVet }) {
+  const [broken, setBroken] = useState(false)
+  if (!vet.avatarUrl || broken) {
+    return (
+      <div
+        aria-hidden
+        className={`${styles.doctorImg} grid place-items-center bg-(--color-accent-soft) font-friendly text-[56px] font-extrabold text-accent`}
+      >
+        {doctorInitials(vet.fullName)}
+      </div>
+    )
+  }
+  return <img src={vet.avatarUrl} alt={vet.fullName} loading="lazy" onError={() => setBroken(true)} className={styles.doctorImg} />
+}
+
 /** Khung chờ cùng chiều cao với khối thật để ScrollTrigger phía dưới không bị lệch khi dữ liệu về. */
 function SkeletonCard({ className }: { className: string }) {
   return <div aria-hidden className={`animate-pulse rounded-(--radius-rounded) bg-white/70 motion-reduce:animate-none ${className}`} />
@@ -304,18 +320,18 @@ export function HomePage() {
             {featuredReady ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
                 {featuredItems.map((p) => (
-                  <div className="gsap-product-card transition-transform hover:-translate-y-1" key={p.productId}>
+                  <div className="gsap-product-card h-full transition-transform hover:-translate-y-1" key={p.productId}>
                     <Link
                       to={`/shop/${p.productId}`}
-                      className="block w-full overflow-hidden rounded-(--radius-rounded) bg-white shadow-(--shadow-1) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      className="flex h-full w-full flex-col overflow-hidden rounded-(--radius-rounded) bg-white shadow-(--shadow-1) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
-                      <div className="relative aspect-4/3 bg-gray-100">
+                      <div className="relative aspect-4/3 shrink-0 bg-gray-100">
                         <ProductThumb product={p} />
                       </div>
-                      <div className="p-3">
-                        <div className="text-[11px] tracking-wide text-gray-500 uppercase">{p.categoryName}</div>
-                        <h3 className="my-0.5 mb-1.5 line-clamp-2 text-[15px] font-bold text-gray-900">{p.name}</h3>
-                        <div className="flex items-baseline gap-1.5">
+                      <div className="flex flex-1 flex-col p-3">
+                        <div className="truncate text-[11px] tracking-wide text-gray-500 uppercase">{p.categoryName}</div>
+                        <h3 className="my-0.5 mb-1.5 line-clamp-2 min-h-[2.6em] text-[15px] leading-[1.3] font-bold text-gray-900">{p.name}</h3>
+                        <div className="mt-auto flex items-baseline gap-1.5 pt-1">
                           <span className="text-base font-bold text-gray-900 tabular-nums">{productPriceLabel(p.price)}</span>
                           <span className="text-sm text-gray-500">/ {p.unit}</span>
                         </div>
@@ -407,16 +423,7 @@ export function HomePage() {
                       className={`${styles.doctorCard} ${styles.doctorCardReveal} gsap-doctor-card w-full sm:w-[calc(50%-1rem)] md:w-[calc(25%-1.5rem)]`}
                     >
                       <div className={styles.doctorImgWrap}>
-                        {d.avatarUrl ? (
-                          <img src={d.avatarUrl} alt={d.fullName} className={styles.doctorImg} />
-                        ) : (
-                          <div
-                            aria-hidden
-                            className={`${styles.doctorImg} grid place-items-center bg-(--color-accent-soft) font-friendly text-[56px] font-extrabold text-accent`}
-                          >
-                            {doctorInitials(d.fullName)}
-                          </div>
-                        )}
+                        <HomeDoctorAvatar vet={d} />
                         <img src={PHOTOS.doodlePaw} className={styles.doctorPawDecor} alt="" />
                       </div>
                       <h3 className="font-friendly text-[22px] font-bold text-(--color-text-primary) mt-5 mb-1">

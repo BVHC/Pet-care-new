@@ -47,10 +47,16 @@ describe('hook tra cứu và hồ sơ (lễ tân)', () => {
     expect(result.current.data?.totalElements).toBe(3);
   });
 
-  it('không gọi API khi chưa có điều kiện nào', () => {
+  it('không gọi API khi chưa có điều kiện nào (mặc định)', () => {
     const { result } = renderHook(() => useCustomerLookup({ phone: '  ', name: '' }), { wrapper: wrapper() });
     expect(result.current.fetchStatus).toBe('idle');
     expect(result.current.data).toBeUndefined();
+  });
+
+  it('tải toàn bộ khách khi allowEmpty = true', async () => {
+    const { result } = renderHook(() => useCustomerLookup({}, { allowEmpty: true }), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect((result.current.data?.content.length ?? 0)).toBeGreaterThan(0);
   });
 
   it('xin BE tối đa 100 dòng mỗi lần tra cứu, không để mặc định 20', async () => {

@@ -70,10 +70,15 @@ class LotTraceServiceTest {
     }
 
     @Test
-    void searchLotsRejectsMissingBothFiltersWithBrKo13() {
-        assertThatThrownBy(() -> service.searchLots("  ", null, 0, 20))
-                .isInstanceOf(BusinessRuleViolationException.class)
-                .hasMessageContaining("Vui lòng nhập số lô hoặc chọn sản phẩm");
+    void searchLotsAllowsEmptyFilters() {
+        LotRow row = new LotRow(LOT_ID, 6L, "Vaccine Dại Rabisin", ProductType.VACCINE,
+                "RAB-EXP-2612", LocalDate.of(2026, 12, 29), BRANCH, 9);
+        when(repo.countLots(BRANCH, null, null, false)).thenReturn(1L);
+        when(repo.findLotsPage(BRANCH, null, null, false, 0L, 20)).thenReturn(List.of(row));
+
+        PageResponse<LotSummaryResponse> res = service.searchLots("  ", null, 0, 20);
+        assertThat(res.content()).hasSize(1);
+        verify(repo).findLotsPage(BRANCH, null, null, false, 0L, 20);
     }
 
     @Test

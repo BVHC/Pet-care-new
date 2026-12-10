@@ -75,10 +75,6 @@ public class LotTraceService {
     @Transactional(readOnly = true)
     public PageResponse<LotSummaryResponse> searchLots(String lotNumber, Long productId, int page, int size) {
         String needle = lotNumber == null || lotNumber.isBlank() ? null : lotNumber.strip();
-        if (needle == null && productId == null) {
-            throw new BusinessRuleViolationException("BR-KO-13",
-                    "Vui lòng nhập số lô hoặc chọn sản phẩm để tìm lô");
-        }
         SecurityPrincipal principal = branchScope.current();
         long branchId = requireBranch(principal);
         boolean medicalOnly = "VET".equals(principal.role());

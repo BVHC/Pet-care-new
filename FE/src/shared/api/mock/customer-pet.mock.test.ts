@@ -58,8 +58,10 @@ describe('tra cứu khách & thú (UC23)', () => {
     expect(ids(byPet.data.data.content)).toEqual([1]);
   });
 
-  it('cần ít nhất một điều kiện; khách hàng không tra cứu được', async () => {
-    expect((await failure(client.get('/api/customers', await desk()))).data).toMatchObject({ errorCode: 'VALIDATION_FAILED', statusCode: 400 });
+  it('bộ lọc rỗng trả danh sách khách phân trang; khách hàng không tra cứu được', async () => {
+    const all = await client.get('/api/customers', await desk());
+    expect(all.status).toBe(200);
+    expect(ids(all.data.data.content)).toEqual([1, 2, 3, 4]);
     const res = await failure(client.get('/api/customers', { params: { phone: '0905111222' }, ...(await owner()) }));
     expect(res.status).toBe(403);
   });

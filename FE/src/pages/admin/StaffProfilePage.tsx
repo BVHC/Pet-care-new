@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { KeyRound, Save, UserRound } from 'lucide-react';
 import { Button } from '../../components/ui/button';
@@ -26,6 +26,14 @@ const textareaClass =
 export function StaffProfilePage() {
   const me = useMe();
   const profile = me.data?.staffProfile;
+  const setSessionName = useSession((s) => s.setFullName);
+  const setSessionAvatar = useSession((s) => s.setAvatarUrl);
+
+  useEffect(() => {
+    if (!profile) return;
+    setSessionName(profile.fullName);
+    setSessionAvatar(profile.avatarUrl ?? null);
+  }, [profile, setSessionName, setSessionAvatar]);
 
   return (
     <div className="space-y-6">
@@ -65,6 +73,7 @@ function BranchName({ branchId }: { branchId: number }) {
 
 function PersonalCard({ account, profile }: { account: AccountSummary; profile: StaffProfile }) {
   const setSessionName = useSession((s) => s.setFullName);
+  const setSessionAvatar = useSession((s) => s.setAvatarUrl);
   const [fullName, setFullName] = useState(profile.fullName);
   const [phone, setPhone] = useState(profile.phone);
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl ?? '');
@@ -81,6 +90,7 @@ function PersonalCard({ account, profile }: { account: AccountSummary; profile: 
       // Chuỗi rỗng ở ảnh đại diện = bỏ ảnh. Không đổi thì không gửi (undefined = giữ nguyên): ảnh có thể là đường dẫn nội bộ /imgs/… mà BE chỉ nhận https://.
       const saved = await save.mutateAsync({ fullName, phone, avatarUrl: avatarUrl === (profile.avatarUrl ?? '') ? undefined : avatarUrl });
       setSessionName(saved.fullName);
+      setSessionAvatar(saved.avatarUrl ?? null);
       setNotice({ kind: 'success', text: 'Đã cập nhật hồ sơ' });
     } catch (err) {
       const error = toApiError(err);

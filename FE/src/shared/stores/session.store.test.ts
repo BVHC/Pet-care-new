@@ -21,6 +21,7 @@ describe('session', () => {
     expect(s.account).toMatchObject({ id: 5, role: 'VET', mustChangePassword: false });
     expect(s.token).toBeTruthy();
     expect(s.fullName).toBe('BS. Minh Anh');
+    expect(s.avatarUrl).toBe('/imgs/team1.jpg');
   });
 
   it('takes the customer name from the customer profile and keeps the pending link flag (BR-TK-19)', async () => {
@@ -28,11 +29,13 @@ describe('session', () => {
 
     const s = useSession.getState();
     expect(s.fullName).toBe('Lê Hoàng Long');
+    expect(s.avatarUrl).toBeNull();
     expect(s.linkDecisionPending).toBe(true);
 
     s.setLinkDecisionPending(false);
     s.setFullName('Lê H. Long');
-    expect(useSession.getState()).toMatchObject({ linkDecisionPending: false, fullName: 'Lê H. Long' });
+    s.setAvatarUrl('https://cdn.example.com/a.jpg');
+    expect(useSession.getState()).toMatchObject({ linkDecisionPending: false, fullName: 'Lê H. Long', avatarUrl: 'https://cdn.example.com/a.jpg' });
   });
 
   it('sends the token with every request after login', async () => {
@@ -69,8 +72,9 @@ describe('session', () => {
 
   it('clears the session on logout', async () => {
     await login('caretaker@store1.vn');
+    useSession.getState().setAvatarUrl('https://cdn.example.com/c.jpg');
     await useSession.getState().logout();
-    expect(useSession.getState()).toMatchObject({ account: null, token: null, fullName: null });
+    expect(useSession.getState()).toMatchObject({ account: null, token: null, fullName: null, avatarUrl: null });
   });
 
   it('treats a session past expiresAt as logged out', async () => {

@@ -25,12 +25,11 @@ export const useStockCounts = (query: StockCountQuery = {}) =>
 export const useStockCount = (countId: number | null) =>
   useQuery({ queryKey: ['stockops', 'count', countId], queryFn: () => stockopsApi.getCount(countId!), enabled: countId != null, ...opts });
 
-/** Chỉ gọi khi đã có số lô hoặc sản phẩm (thiếu cả hai BE trả 400 BR-KO-13). */
-export const useStockLotSearch = (query: LotSearchQuery) =>
+/** Tải danh sách lô (mặc định tất cả lô theo quyền/chi nhánh, lọc tùy chọn theo số lô / sản phẩm). */
+export const useStockLotSearch = (query: LotSearchQuery = {}) =>
   useQuery({
     queryKey: ['stockops', 'lots', query],
     queryFn: () => stockopsApi.searchLots(query),
-    enabled: Boolean(query.lotNumber?.trim()) || query.productId != null,
     placeholderData: keepPreviousData,
     ...opts,
   });

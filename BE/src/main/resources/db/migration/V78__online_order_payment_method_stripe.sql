@@ -1,5 +1,5 @@
 -- =============================================================================
--- V77 — Hỗ trợ thanh toán Stripe song song với VNPay / VietQR / COD cho đơn online:
+-- V78 — Hỗ trợ thanh toán Stripe song song với VNPay / VietQR / COD cho đơn online:
 --
 --   * online_orders.payment_method: thêm 'STRIPE' ('ONLINE' | 'VIETQR' | 'STRIPE' | 'COD').
 --   * Cập nhật ck_online_orders_paid_at: đơn STRIPE dùng cùng quy tắc trả trước như 'ONLINE' và 'VIETQR'

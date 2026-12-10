@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { useSession } from '../../shared/stores/session.store';
 import { AccountSidebar } from './AccountSidebar';
 
 // Menu tài khoản của khách: mục "Lưu trú của tôi" (UC60) nằm ngay dưới "Lịch hẹn".
@@ -51,5 +52,29 @@ describe('AccountSidebar: chữ viết tắt trên avatar', () => {
     ['  Lê   Hoa ', 'LH'],
   ])('%s → %s', (name, expected) => {
     expect(avatarOf(name)).toBe(expected);
+  });
+
+  it('hiển thị ảnh đại diện khi có userAvatar hoặc từ session, lỗi tải thì quay về chữ viết tắt', () => {
+    useSession.setState({
+      account: { id: 1, email: 'an@petcare.vn', role: 'CUSTOMER', status: 'ACTIVE', isLocked: false, mustChangePassword: false },
+      avatarUrl: 'https://cdn.example.com/session.jpg',
+    });
+    const { container, rerender } = render(
+      <MemoryRouter>
+        <AccountSidebar userName="Nguyễn Văn An" />
+      </MemoryRouter>,
+    );
+    const img = container.querySelector('img[src="https://cdn.example.com/session.jpg"]');
+    expect(img).not.toBeNull();
+    fireEvent.error(img!);
+    expect(container.querySelector('[class*="userAvatar"]')?.textContent).toBe('NA');
+
+    rerender(
+      <MemoryRouter>
+        <AccountSidebar userName="Nguyễn Văn An" userAvatar="https://cdn.example.com/prop.jpg" />
+      </MemoryRouter>,
+    );
+    expect(container.querySelector('img[src="https://cdn.example.com/prop.jpg"]')).not.toBeNull();
+    useSession.getState().clear();
   });
 });

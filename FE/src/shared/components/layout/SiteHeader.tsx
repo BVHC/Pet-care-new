@@ -85,6 +85,26 @@ const USER_DROPDOWN_AUTHED: DropdownItem[] = [
    Main.
    ================================================================ */
 
+function HeaderAvatar({ avatarUrl, size = 'sm' }: { avatarUrl?: string | null; size?: 'sm' | 'md' }) {
+  const [broken, setBroken] = useState(false)
+  const src = avatarUrl?.trim()
+  if (src && !broken) {
+    return (
+      <img
+        src={src}
+        alt=""
+        onError={() => setBroken(true)}
+        className={
+          size === 'md'
+            ? 'h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-(--color-border-default)'
+            : 'h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-(--color-border-default)'
+        }
+      />
+    )
+  }
+  return <User size={20} strokeWidth={2.5} />
+}
+
 export function SiteHeader({ cartCount = 0, onNav }: SiteHeaderProps) {
   const navigate = useNavigate()
   const user = useSessionUser()
@@ -222,7 +242,7 @@ export function SiteHeader({ cartCount = 0, onNav }: SiteHeaderProps) {
                 aria-expanded={userMenuOpen}
                 aria-haspopup="true"
               >
-                <User size={20} strokeWidth={2.5} />
+                <HeaderAvatar key={user?.avatarUrl ?? 'none'} avatarUrl={user?.avatarUrl} />
                 <span className="text-[13px] font-bold max-w-[90px] truncate">
                   {user?.name || 'Khách'}
                 </span>
@@ -235,12 +255,15 @@ export function SiteHeader({ cartCount = 0, onNav }: SiteHeaderProps) {
 
               {userMenuOpen && (
                 <div className="absolute right-0 top-[calc(100%+8px)] w-[240px] overflow-hidden rounded-2xl border border-(--color-border-default) bg-white shadow-[0_24px_64px_-16px_rgba(56,36,23,0.35)] z-[70]">
-                  <div className="border-b border-(--color-border-default) px-4 py-3">
-                    <div className="text-[13px] font-bold text-(--color-text-primary) truncate">
-                      {user?.name || 'Khách'}
-                    </div>
-                    <div className="text-[11.5px] text-(--color-text-secondary) truncate">
-                      {user?.email}
+                  <div className="flex items-center gap-2.5 border-b border-(--color-border-default) px-4 py-3">
+                    <HeaderAvatar key={user?.avatarUrl ?? 'none'} avatarUrl={user?.avatarUrl} size="md" />
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-bold text-(--color-text-primary) truncate">
+                        {user?.name || 'Khách'}
+                      </div>
+                      <div className="text-[11.5px] text-(--color-text-secondary) truncate">
+                        {user?.email}
+                      </div>
                     </div>
                   </div>
                   <div className="py-1.5">
@@ -373,7 +396,7 @@ export function SiteHeader({ cartCount = 0, onNav }: SiteHeaderProps) {
             onClick={() => onNav(isAuthenticated ? 'account' : 'login')}
           >
             {isAuthenticated ? (
-              <User size={20} strokeWidth={2.5} />
+              <HeaderAvatar key={user?.avatarUrl ?? 'none'} avatarUrl={user?.avatarUrl} />
             ) : (
               <LogIn size={20} strokeWidth={2.5} />
             )}
