@@ -146,7 +146,7 @@ export function AdminNotificationTemplatesPage() {
         onSubmit={handleSave}
         submitText="Lưu"
         loading={update.isPending}
-        size="md"
+        size="lg"
       >
         <Field label="Tiêu đề *">
           {(id) => <Input id={id} value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={255} required />}

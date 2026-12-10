@@ -45,9 +45,12 @@ export function StaffProfilePage() {
 }
 
 function Avatar({ url, name, size = 'h-16 w-16' }: { url?: string | null; name: string; size?: string }) {
+  const [broken, setBroken] = useState(false);
   const initials = name.trim() ? doctorInitials(name) : '';
-  return url?.trim().startsWith('https://') ? (
-    <img src={url.trim()} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
+  const clean = url?.trim() ?? '';
+  const valid = Boolean(clean && !broken && (clean.startsWith('https://') || clean.startsWith('/')));
+  return valid ? (
+    <img src={clean} alt="" onError={() => setBroken(true)} className={`${size} shrink-0 rounded-full border border-(--color-border-default) object-cover`} />
   ) : (
     <span className={`${size} flex shrink-0 items-center justify-center rounded-full bg-accent/10 font-semibold text-accent`}>
       {initials || <UserRound className="h-6 w-6" />}
@@ -92,7 +95,7 @@ function PersonalCard({ account, profile }: { account: AccountSummary; profile: 
       <CardContent className="p-6">
         <form onSubmit={submit} noValidate className="space-y-5">
           <div className="flex items-center gap-4">
-            <Avatar url={avatarUrl} name={fullName} />
+            <Avatar key={avatarUrl.trim()} url={avatarUrl} name={fullName} />
             <div>
               <p className="font-semibold text-(--text-primary)">{profile.fullName}</p>
               <p className="text-sm text-(--text-secondary)">

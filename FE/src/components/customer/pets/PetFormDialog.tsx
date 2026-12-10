@@ -103,7 +103,7 @@ export function PetFormDialog(props: Props) {
   const editing = props.mode === 'edit' ? props.pet : null;
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="ws-portal max-h-[90dvh] overflow-y-auto border-(--ws-line) bg-(--ws-surface) text-(--ws-ink) sm:max-w-lg">
+      <DialogContent className="ws-portal max-h-[90dvh] overflow-y-auto border-(--ws-line) bg-(--ws-surface) text-(--ws-ink) sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{editing ? `Sửa thông tin ${editing.name}` : 'Thêm thú cưng'}</DialogTitle>
           <DialogDescription>Tên, loài và giới tính là bắt buộc.</DialogDescription>
@@ -271,7 +271,7 @@ function PetForm(props: Props) {
           <Field label="Ảnh thú cưng" error={errors.photoUrl} hint="Tải ảnh từ máy lên (tối đa 5 MB) hoặc dán đường dẫn ảnh; để trống nếu chưa có.">
             {(id) => (
               <div className="flex flex-wrap items-center gap-2">
-                <ImageThumb key={draft.photoUrl.trim()} url={draft.photoUrl.trim()} />
+                <ImageThumb key={draft.photoUrl.trim()} url={draft.photoUrl.trim()} className="h-14 w-14 rounded-xl" />
                 <Input
                   id={id}
                   className="min-w-0 flex-1"

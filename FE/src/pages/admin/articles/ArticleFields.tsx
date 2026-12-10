@@ -25,7 +25,7 @@ export function ArticleCoverField({
     <Field label="Ảnh bìa" error={error} hint="Tải ảnh lên (tối đa 5 MB) hoặc dán đường dẫn https://…; tùy chọn.">
       {(id) => (
         <div className="flex flex-wrap items-center gap-2">
-          <ImageThumb key={value.trim()} url={value.trim()} />
+          <ImageThumb key={value.trim()} url={value.trim()} className="h-14 w-20" />
           <Input
             id={id}
             inputMode="url"

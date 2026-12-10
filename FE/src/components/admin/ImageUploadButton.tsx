@@ -1,17 +1,19 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import { ImageOff, Loader2, Upload } from 'lucide-react';
+import { Image as ImageIcon, ImageOff, Loader2, Upload } from 'lucide-react';
 import { isUploadConfigured, uploadImage } from '../../shared/utils/cloudinary';
 import { Button } from '../ui/button';
 
-/** Ảnh xem trước nhỏ; đường dẫn trống hoặc tải lỗi thì hiện khung trống (đặt `key={url}` để thử lại khi đổi đường dẫn). */
-export function ImageThumb({ url, className = 'h-10 w-10' }: { url: string; className?: string }) {
+/** Ảnh xem trước nhỏ; đường dẫn trống hiện biểu tượng ảnh, tải lỗi hiện khung báo hỏng (đặt `key={url}` để thử lại khi đổi đường dẫn). */
+export function ImageThumb({ url, className = 'h-12 w-12' }: { url: string; className?: string }) {
   const [broken, setBroken] = useState(false);
   return (
-    <span className={`grid ${className} shrink-0 place-items-center overflow-hidden rounded-md border border-(--color-border-default) bg-(--bg-tertiary)`}>
+    <span className={`grid ${className} shrink-0 place-items-center overflow-hidden rounded-lg border border-(--color-border-default) bg-(--bg-tertiary)`}>
       {url && !broken ? (
         <img src={url} alt="" onError={() => setBroken(true)} className="h-full w-full object-cover" />
+      ) : broken ? (
+        <ImageOff className="h-4 w-4 text-red-400" aria-hidden />
       ) : (
-        <ImageOff className="h-4 w-4 text-(--text-tertiary)" aria-hidden />
+        <ImageIcon className="h-4 w-4 text-(--text-tertiary)" aria-hidden />
       )}
     </span>
   );

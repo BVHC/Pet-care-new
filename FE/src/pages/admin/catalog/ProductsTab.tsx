@@ -312,7 +312,7 @@ function ProductForm({
       onSubmit={submit}
       submitText={product ? 'Lưu thay đổi' : 'Tạo sản phẩm'}
       loading={save.isPending}
-      size="lg"
+      size="xl"
     >
       <div className="grid grid-cols-2 gap-4">
         <Field label="Danh mục">
@@ -411,7 +411,7 @@ function ProductForm({
       <Field label="Ảnh bìa" hint="Hiện ở thẻ sản phẩm trong cửa hàng, giỏ hàng và gợi ý AI. Tải ảnh lên hoặc dán đường dẫn.">
         {(id) => (
           <div className="flex flex-wrap items-center gap-2">
-            <ImageThumb key={form.imageUrl.trim()} url={form.imageUrl.trim()} />
+            <ImageThumb key={form.imageUrl.trim()} url={form.imageUrl.trim()} className="h-14 w-14" />
             <Input
               id={id}
               className="min-w-0 flex-1"
@@ -458,6 +458,18 @@ function GalleryField({
           {urls.length}/{GALLERY_MAX}
         </span>
       </div>
+      {urls.some((u) => u.trim() !== '') && (
+        <div className="flex flex-wrap gap-2 rounded-lg border border-(--color-border-default) bg-(--bg-secondary)/60 p-2" aria-label="Xem trước ảnh phụ">
+          {urls.map((u, idx) =>
+            u.trim() ? (
+              <div key={`${idx}-${u.trim()}`} className="relative">
+                <ImageThumb url={u.trim()} className="h-14 w-14" />
+                <span className="absolute top-0.5 left-0.5 rounded bg-black/65 px-1 text-[10px] font-semibold text-white">{idx + 1}</span>
+              </div>
+            ) : null,
+          )}
+        </div>
+      )}
       {urls.map((url, i) => (
         <div key={i} className="flex items-center gap-2">
           <ImageThumb key={url.trim()} url={url.trim()} />
