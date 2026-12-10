@@ -83,11 +83,12 @@ async function login(email, password) {
 }
 const sessions = {};
 async function sessionOf(name) {
-  if (sessions[name]) return sessions[name];
+  // Token truy cập chỉ sống 10 phút (session.access_ttl_minutes): đăng nhập lại sau 6 phút, nếu không lượt chạy dài sẽ nhận 401.
+  if (sessions[name] && Date.now() - sessions[name].at < 6 * 60_000) return sessions[name];
   if (!process.env.EVAL_PASSWORD) throw new Error('Thiếu EVAL_PASSWORD (mật khẩu hai khách thử).');
   const f = fx.customers[name];
   const token = await login(f.email, process.env.EVAL_PASSWORD);
-  return (sessions[name] = { token, petNames: f.petNames });
+  return (sessions[name] = { token, petNames: f.petNames, at: Date.now() });
 }
 async function applyConfig() {
   const email = process.env.EVAL_ADMIN_EMAIL ?? process.env.SEED_ADMIN_EMAIL;
@@ -128,7 +129,7 @@ async function askOnce(q, run, state) {
     answer: null, sources: [], clientMs: null, serverMs: null, llmCalled: null, embedCalled: null, errorKind: null, topSimilarity: null, inputTokens: null, outputTokens: null, intent: null, rateLimited: 0 };
   for (;;) {
     const t0 = performance.now();
-    const res = await http('POST', sess ? '/api/me/ai/chat' : '/api/public/ai/chat', { token: sess?.token, body: { question: q.question } });
+    const res = await http('POST', sess ? '/api/me/ai/chat' : '/api/public/ai/chat', { token: sess?.token, body: { question: q.question, ...(q.previous?.length ? { previousQuestions: q.previous } : {}) } });
     row.status = res.status;
     if (res.status === 429) { // giới hạn tần suất của chính BE (BR-AI-09), khác với lỗi của Google
       const wait = Number(res.headers.get('retry-after') ?? 60);

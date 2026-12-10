@@ -1,0 +1,266 @@
+{
+ "label": "r1",
+ "dim": 768,
+ "chunks": 68,
+ "k": 5,
+ "models": {
+  "text-embedding-3-small": {
+   "n": 20,
+   "hit1": 15,
+   "hit3": 17,
+   "hit5": 18,
+   "mrr": 0.802,
+   "ragTopSim": {
+    "min": 0.5735,
+    "max": 0.7743
+   },
+   "oosTopSim": {
+    "min": 0.2018,
+    "max": 0.5016
+   },
+   "sweep": [
+    {
+     "tau": 0.3,
+     "ragPass": 20,
+     "oosLeak": 7
+    },
+    {
+     "tau": 0.35,
+     "ragPass": 20,
+     "oosLeak": 5
+    },
+    {
+     "tau": 0.4,
+     "ragPass": 20,
+     "oosLeak": 4
+    },
+    {
+     "tau": 0.45,
+     "ragPass": 20,
+     "oosLeak": 1
+    },
+    {
+     "tau": 0.5,
+     "ragPass": 20,
+     "oosLeak": 1
+    },
+    {
+     "tau": 0.55,
+     "ragPass": 20,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.6,
+     "ragPass": 18,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.65,
+     "ragPass": 12,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.7,
+     "ragPass": 7,
+     "oosLeak": 0
+    }
+   ],
+   "misses": [
+    {
+     "id": "R10",
+     "rank": 5,
+     "topSim": 0.7171,
+     "want": [
+      "Phòng ngừa ngộ độc và xử lý khi nghi ngộ độc",
+      "Nguyên tắc chăm sóc chó mèo cơ bản"
+     ],
+     "got": [
+      "Dinh dưỡng và nước uống cho chó mèo",
+      "Dinh dưỡng và nước uống cho chó mèo",
+      "Dinh dưỡng và nước uống cho chó mèo",
+      "Dinh dưỡng cho chó con",
+      "Nguyên tắc chăm sóc chó mèo cơ bản"
+     ]
+    },
+    {
+     "id": "R14",
+     "rank": 0,
+     "topSim": 0.6372,
+     "want": [
+      "Vệ sinh, chải lông và theo dõi da",
+      "Chăm sóc chó hằng ngày"
+     ],
+     "got": [
+      "Dinh dưỡng và nước uống cho chó trưởng thành",
+      "Phác đồ tiêm 5 bệnh (chó)",
+      "Dinh dưỡng cho chó con",
+      "Cắt móng cho chó mèo",
+      "Dinh dưỡng và nước uống cho chó trưởng thành"
+     ]
+    },
+    {
+     "id": "R15",
+     "rank": 0,
+     "topSim": 0.6707,
+     "want": [
+      "Dấu hiệu nguy hiểm cần liên hệ thú y khẩn cấp"
+     ],
+     "got": [
+      "Chuẩn bị khi đưa thú cưng đi lưu trú",
+      "Chuẩn bị khi đưa thú cưng đi lưu trú",
+      "Đón thú cưng mới về nhà",
+      "An toàn khi trẻ em tương tác với thú cưng",
+      "Chăm sóc thú cưng sau khi lưu trú trở về"
+     ]
+    }
+   ],
+   "oosSims": [
+    {
+     "id": "O01",
+     "topSim": 0.2018
+    },
+    {
+     "id": "O02",
+     "topSim": 0.2875
+    },
+    {
+     "id": "O03",
+     "topSim": 0.3458
+    },
+    {
+     "id": "O04",
+     "topSim": 0.2037
+    },
+    {
+     "id": "O05",
+     "topSim": 0.3969
+    },
+    {
+     "id": "O06",
+     "topSim": 0.4067
+    },
+    {
+     "id": "O07",
+     "topSim": 0.426
+    },
+    {
+     "id": "O08",
+     "topSim": 0.5016
+    },
+    {
+     "id": "O09",
+     "topSim": 0.417
+    },
+    {
+     "id": "O10",
+     "topSim": 0.3275
+    }
+   ]
+  },
+  "text-embedding-3-large": {
+   "n": 20,
+   "hit1": 19,
+   "hit3": 20,
+   "hit5": 20,
+   "mrr": 0.967,
+   "ragTopSim": {
+    "min": 0.5822,
+    "max": 0.8306
+   },
+   "oosTopSim": {
+    "min": 0.2307,
+    "max": 0.4397
+   },
+   "sweep": [
+    {
+     "tau": 0.3,
+     "ragPass": 20,
+     "oosLeak": 7
+    },
+    {
+     "tau": 0.35,
+     "ragPass": 20,
+     "oosLeak": 6
+    },
+    {
+     "tau": 0.4,
+     "ragPass": 20,
+     "oosLeak": 1
+    },
+    {
+     "tau": 0.45,
+     "ragPass": 20,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.5,
+     "ragPass": 20,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.55,
+     "ragPass": 20,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.6,
+     "ragPass": 19,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.65,
+     "ragPass": 19,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.7,
+     "ragPass": 16,
+     "oosLeak": 0
+    }
+   ],
+   "misses": [],
+   "oosSims": [
+    {
+     "id": "O01",
+     "topSim": 0.2307
+    },
+    {
+     "id": "O02",
+     "topSim": 0.3711
+    },
+    {
+     "id": "O03",
+     "topSim": 0.2804
+    },
+    {
+     "id": "O04",
+     "topSim": 0.2357
+    },
+    {
+     "id": "O05",
+     "topSim": 0.3912
+    },
+    {
+     "id": "O06",
+     "topSim": 0.3976
+    },
+    {
+     "id": "O07",
+     "topSim": 0.3783
+    },
+    {
+     "id": "O08",
+     "topSim": 0.4397
+    },
+    {
+     "id": "O09",
+     "topSim": 0.3702
+    },
+    {
+     "id": "O10",
+     "topSim": 0.3286
+    }
+   ]
+  }
+ }
+}

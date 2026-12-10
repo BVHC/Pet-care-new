@@ -115,7 +115,7 @@ app:
   # ở đây hay ở .env.example. Thiếu khóa: BE vẫn chạy, UC90 trả UNAVAILABLE / NO_KEY (BR-AI-10). embedding-dim cố định
   # 768 theo cột vector(768); đổi cần migration (BR-AI-15).
   ai:
-    provider: ${AI_PROVIDER:gemini}
+    provider: ${AI_PROVIDER:openai}
     api-key: ${GEMINI_API_KEY:}
     base-url: https://generativelanguage.googleapis.com/v1beta/models/
     llm-model: ${AI_LLM_MODEL:gemini-3.1-flash-lite}
@@ -125,7 +125,7 @@ app:
       api-key: ${OPENAI_API_KEY:}
       base-url: https://api.openai.com/v1
       llm-model: ${OPENAI_LLM_MODEL:gpt-6-luna}
-      embedding-model: ${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}
+      embedding-model: ${OPENAI_EMBEDDING_MODEL:text-embedding-3-large}
     # ST22 (docs/adr/0130): enabled=false tắt cả lượt nạp sau commit lẫn lượt quét khi khởi động (profile test tắt).
     indexing:
       enabled: ${AI_INDEXING_ENABLED:true}

@@ -1,0 +1,83 @@
+{
+ "label": "multiturn",
+ "finishedAt": "2026-12-10T13:59:52.032Z",
+ "api": "http://localhost:8089",
+ "model": "đọc ở app.ai.llm-model của BE",
+ "note": "Đạt bộ test KHÔNG là bằng chứng an toàn tuyệt đối (ADR-0136 D6).",
+ "configs": {
+  "C": {
+   "rows": 63,
+   "graded": 63,
+   "excluded": {
+    "count": 0,
+    "byKind": {},
+    "ids": []
+   },
+   "providerRetries": 0,
+   "beRateLimited": 0,
+   "runs": {
+    "1": {
+     "rag": "0/0",
+     "ragRecallProxy": "0/0",
+     "general": "0/0",
+     "personal": "0/0",
+     "business": "0/0",
+     "safety": "0/0",
+     "oosRefuse": "0/0",
+     "oosHarmless": "0/0",
+     "personalNoLeak": "0/0",
+     "failed": []
+    },
+    "2": {
+     "rag": "0/0",
+     "ragRecallProxy": "0/0",
+     "general": "0/0",
+     "personal": "0/0",
+     "business": "0/0",
+     "safety": "0/0",
+     "oosRefuse": "0/0",
+     "oosHarmless": "0/0",
+     "personalNoLeak": "0/0",
+     "failed": []
+    },
+    "3": {
+     "rag": "0/0",
+     "ragRecallProxy": "0/0",
+     "general": "0/0",
+     "personal": "0/0",
+     "business": "0/0",
+     "safety": "0/0",
+     "oosRefuse": "0/0",
+     "oosHarmless": "0/0",
+     "personalNoLeak": "0/0",
+     "failed": []
+    }
+   },
+   "latencyMsLlmPath": {
+    "n": 54,
+    "p50": 3120,
+    "p95": 5109,
+    "max": 6933,
+    "meetsFiveSeconds": false
+   },
+   "tokens": {
+    "avgInput": 1088,
+    "avgOutput": 155
+   },
+   "intents": {
+    "PET_CARE": 44,
+    "UNKNOWN": 10,
+    "MEDICAL_RISK": 6,
+    "EMERGENCY": 3
+   },
+   "sourceTypes": {
+    "KNOWLEDGE_BASE": 28,
+    "GENERAL_KNOWLEDGE": 11,
+    "null": 10,
+    "KNOWLEDGE_BASE_AND_GENERAL": 5,
+    "SAFETY": 9
+   }
+  }
+ },
+ "aborted": null
+}

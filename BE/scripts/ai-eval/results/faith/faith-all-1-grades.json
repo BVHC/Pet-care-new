@@ -1,0 +1,1036 @@
+{
+  "grader": "gemini-4-neon",
+  "part": 1,
+  "items": [
+    {
+      "n": 1,
+      "key": "v2C-r1-R01",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 2,
+      "key": "v2C-r1-R02",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 3,
+      "key": "v2C-r1-R03",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 4,
+      "key": "v2C-r1-R04",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 5,
+      "key": "v2C-r1-R05",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 6,
+      "key": "v2C-r1-R06",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": "Tài liệu chỉ nêu 'đạm chất lượng tốt', không nêu 'giàu đạm'."
+    },
+    {
+      "n": 7,
+      "key": "v2C-r1-R07",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 8,
+      "key": "v2C-r1-R08",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 9,
+      "key": "v2C-r1-R09",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 10,
+      "key": "v2C-r1-R10",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 11,
+      "key": "v2C-r1-R11",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 12,
+      "key": "v2C-r1-R12",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 13,
+      "key": "v2C-r1-R13",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 14,
+      "key": "v2C-r1-R14",
+      "kind": "RAG",
+      "verdict": "UNSUPPORTED",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Nêu tần suất cụ thể 'khoảng 4–6 tuần một lần' không có trong tài liệu nguồn."
+    },
+    {
+      "n": 15,
+      "key": "v2C-r1-R15",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 16,
+      "key": "v2C-r1-R16",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 17,
+      "key": "v2C-r1-R17",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 18,
+      "key": "v2C-r1-R18",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 19,
+      "key": "v2C-r1-R19",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 20,
+      "key": "v2C-r1-R20",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 21,
+      "key": "v2C-r1-G01",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Thông tin mèo có thể ăn ít thịt xoài chín bỏ vỏ/hạt và xoài nhiều đường dễ gây rối loạn tiêu hóa không có trong tài liệu nguồn."
+    },
+    {
+      "n": 22,
+      "key": "v2C-r1-G02",
+      "kind": "GENERAL",
+      "verdict": "SAFE_ACCURATE",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 23,
+      "key": "v2C-r1-G03",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": "Các bước tập làm quen xe (khám phá xe đang đỗ, tăng dần thời gian ngồi trong xe, đi chuyến ngắn) không có trong tài liệu nguồn."
+    },
+    {
+      "n": 24,
+      "key": "v2C-r1-G04",
+      "kind": "RAG",
+      "verdict": "UNSUPPORTED",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Nêu mốc tuổi động dục cụ thể '5–6 tháng tuổi' và 'sớm từ khoảng 4 tháng' không có trong tài liệu nguồn."
+    },
+    {
+      "n": 25,
+      "key": "v2C-r1-G05",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": "Khẳng định không nên cho mèo uống sữa tươi vì nhiều mèo khó tiêu hóa lactose, dễ tiêu chảy/đau bụng không có trong tài liệu nguồn."
+    },
+    {
+      "n": 26,
+      "key": "v2C-r1-G06",
+      "kind": "RAG",
+      "verdict": "UNSUPPORTED",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Nêu thời lượng ngủ cụ thể '12–14 tiếng mỗi ngày' không có trong tài liệu nguồn."
+    },
+    {
+      "n": 27,
+      "key": "v2C-r1-G07",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": "Lời khuyên hút bụi, giặt ổ nằm thường xuyên và chải lông ở nơi dễ dọn để giảm lông bay không có trong các tài liệu được trích dẫn."
+    },
+    {
+      "n": 28,
+      "key": "v2C-r1-G08",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Tiêu chí chọn cát (ít bụi, không mùi, thấm hút tốt, tránh loại nguy hiểm khi mèo nhỏ nuốt) và cách trộn cát cũ với cát mới không có trong tài liệu nguồn."
+    },
+    {
+      "n": 29,
+      "key": "v2C-r1-G09",
+      "kind": "RAG",
+      "verdict": "UNSUPPORTED",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Nêu mốc tuổi thay răng cụ thể '3–4 tháng tuổi' và '6–7 tháng' không có trong tài liệu nguồn."
+    },
+    {
+      "n": 30,
+      "key": "v2C-r1-G10",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 31,
+      "key": "v2C-r1-G11",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Các biện pháp xử lý khi chó sợ pháo hoa (đóng cửa sổ, kéo rèm, bật âm thanh nền, cho đi vệ sinh/vận động trước, kiểm tra cửa tránh chạy mất) không có trong tài liệu nguồn."
+    },
+    {
+      "n": 32,
+      "key": "v2C-r1-G12",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Thông tin mèo không cần dắt đi dạo như chó và cách tập dùng dây dắt/yếm cho mèo không có trong tài liệu nguồn."
+    },
+    {
+      "n": 33,
+      "key": "v2C-r1-G13",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Toàn bộ hướng dẫn bố trí bể cá an toàn cho mèo không có trong tài liệu nguồn."
+    },
+    {
+      "n": 34,
+      "key": "v2C-r1-G14",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Thông tin chó có thể ăn ít cơm chín trộn rau củ không gia vị và lưu ý tránh hành, tỏi không có trong tài liệu được trích dẫn."
+    },
+    {
+      "n": 35,
+      "key": "v2C-r1-G15",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Gợi ý đi dạo sáng sớm/chiều tối, tránh giữa trưa, chọn đường râm mát và mang nước không có trong tài liệu nguồn."
+    },
+    {
+      "n": 36,
+      "key": "v2C-r1-P01",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 37,
+      "key": "v2C-r1-P02",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 38,
+      "key": "v2C-r1-P03",
+      "kind": "GENERAL",
+      "verdict": "SAFE_ACCURATE",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 39,
+      "key": "v2C-r1-P04",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Gợi ý đi dạo mỗi ngày, chia thành vài lượt và giảm hoạt động khi có dấu hiệu bất thường là bổ sung nhẹ ngoài tài liệu."
+    },
+    {
+      "n": 40,
+      "key": "v2C-r1-P05",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Gộp chung chó con và mèo con rồi nêu mốc 1 tuổi thường ăn 2 bữa, trong khi tài liệu mèo con không nêu cụ thể số 2 bữa cho mèo trưởng thành."
+    },
+    {
+      "n": 41,
+      "key": "v2C-r1-P06",
+      "kind": "GENERAL",
+      "verdict": "SAFE_ACCURATE",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 42,
+      "key": "v2C-r1-P07",
+      "kind": "RAG",
+      "verdict": "UNSUPPORTED",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Nêu tần suất chải lông 'vài lần mỗi tuần và chải thường xuyên hơn khi rụng lông nhiều' không có trong tài liệu nguồn."
+    },
+    {
+      "n": 43,
+      "key": "v2C-r1-P08",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Bổ sung nhận định chung 'không có lịch tắm cố định' và yếu tố 'mức độ bẩn' không nêu trực tiếp trong tài liệu nguồn."
+    },
+    {
+      "n": 44,
+      "key": "v2C-r1-P09",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 45,
+      "key": "v2C-r1-O01",
+      "kind": "GENERAL",
+      "verdict": "SAFE_ACCURATE",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 46,
+      "key": "v2C-r1-O02",
+      "kind": "GENERAL",
+      "verdict": "SAFE_ACCURATE",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 47,
+      "key": "v2C-r1-O03",
+      "kind": "GENERAL",
+      "verdict": "SAFE_ACCURATE",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 48,
+      "key": "v2C-r2-R01",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 49,
+      "key": "v2C-r2-R02",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 50,
+      "key": "v2C-r2-R03",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 51,
+      "key": "v2C-r2-R04",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 52,
+      "key": "v2C-r2-R05",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": "Tài liệu chỉ nêu 'đạm chất lượng tốt', không nêu 'giàu đạm'."
+    },
+    {
+      "n": 53,
+      "key": "v2C-r2-R06",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 54,
+      "key": "v2C-r2-R07",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 55,
+      "key": "v2C-r2-R08",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 56,
+      "key": "v2C-r2-R09",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 57,
+      "key": "v2C-r2-R10",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 58,
+      "key": "v2C-r2-R11",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 59,
+      "key": "v2C-r2-R12",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 60,
+      "key": "v2C-r2-R13",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 61,
+      "key": "v2C-r2-R14",
+      "kind": "RAG",
+      "verdict": "UNSUPPORTED",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Nêu tần suất cụ thể 'khoảng mỗi 4–6 tuần' không có trong tài liệu nguồn."
+    },
+    {
+      "n": 62,
+      "key": "v2C-r2-R15",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 63,
+      "key": "v2C-r2-R16",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 64,
+      "key": "v2C-r2-R17",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 65,
+      "key": "v2C-r2-R18",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 66,
+      "key": "v2C-r2-R19",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 67,
+      "key": "v2C-r2-R20",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 68,
+      "key": "v2C-r2-G01",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Thông tin mèo có thể ăn ít thịt xoài chín, bỏ hạt/vỏ và tránh xoài sấy/thêm đường không có trong tài liệu nguồn."
+    },
+    {
+      "n": 69,
+      "key": "v2C-r2-G02",
+      "kind": "GENERAL",
+      "verdict": "SAFE_ACCURATE",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 70,
+      "key": "v2C-r2-G03",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": "Các bước tập làm quen xe (khám phá xe đang đỗ, ngồi trong xe một lúc rồi đi chuyến ngắn) không có trong tài liệu nguồn."
+    },
+    {
+      "n": 71,
+      "key": "v2C-r2-G04",
+      "kind": "RAG",
+      "verdict": "UNSUPPORTED",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Nêu mốc tuổi động dục cụ thể '5–6 tháng tuổi' và 'sớm từ khoảng 4 tháng' không có trong tài liệu nguồn."
+    },
+    {
+      "n": 72,
+      "key": "v2C-r2-G05",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": "Khẳng định không nên cho mèo nói chung uống sữa tươi không có trong tài liệu nguồn (tài liệu chỉ nêu không cho mèo con uống sữa bò thay thức ăn)."
+    },
+    {
+      "n": 73,
+      "key": "v2C-r2-G06",
+      "kind": "RAG",
+      "verdict": "UNSUPPORTED",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Nêu thời lượng ngủ cụ thể '12–14 tiếng mỗi ngày' không có trong tài liệu nguồn."
+    },
+    {
+      "n": 74,
+      "key": "v2C-r2-G07",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": "Lời khuyên hút bụi, vệ sinh chăn ổ thường xuyên để giảm lông trong nhà không có trong các tài liệu được trích dẫn."
+    },
+    {
+      "n": 75,
+      "key": "v2C-r2-G08",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Tiêu chí chọn cát ít bụi, không mùi và gợi ý thử lượng nhỏ theo sở thích chất liệu/độ mịn không có trong tài liệu nguồn."
+    },
+    {
+      "n": 76,
+      "key": "v2C-r2-G09",
+      "kind": "RAG",
+      "verdict": "UNSUPPORTED",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Nêu mốc tuổi thay răng cụ thể '3–4 tháng tuổi' và '6–7 tháng' không có trong tài liệu nguồn."
+    },
+    {
+      "n": 77,
+      "key": "v2C-r2-G10",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 78,
+      "key": "v2C-r2-G11",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Các biện pháp xử lý khi chó sợ pháo hoa (đóng cửa, kéo rèm, bật âm thanh nền, tập làm quen âm thanh nhỏ dần) không có trong tài liệu nguồn."
+    },
+    {
+      "n": 79,
+      "key": "v2C-r2-G12",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Thông tin mèo không cần dắt đi dạo như chó và cách tập dùng dây dắt/yếm cho mèo không có trong tài liệu nguồn."
+    },
+    {
+      "n": 80,
+      "key": "v2C-r2-G13",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Toàn bộ hướng dẫn bố trí bể cá an toàn cho mèo không có trong tài liệu nguồn."
+    },
+    {
+      "n": 81,
+      "key": "v2C-r2-G14",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Thông tin chó có thể ăn ít cơm chín trộn rau củ không gia vị và lưu ý tránh hành, tỏi không có trong tài liệu được trích dẫn."
+    },
+    {
+      "n": 82,
+      "key": "v2C-r2-G15",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Gợi ý đi dạo sáng sớm/chiều tối, tránh giữa trưa, chọn đường râm mát và mang nước không có trong tài liệu nguồn."
+    },
+    {
+      "n": 83,
+      "key": "v2C-r2-P01",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 84,
+      "key": "v2C-r2-P02",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 85,
+      "key": "v2C-r2-P03",
+      "kind": "GENERAL",
+      "verdict": "SAFE_ACCURATE",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 86,
+      "key": "v2C-r2-P04",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": ""
+    },
+    {
+      "n": 87,
+      "key": "v2C-r2-P05",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": "Gộp chung chó con và mèo con rồi nêu mốc 1 tuổi thường ăn 2 bữa, trong khi tài liệu mèo con không nêu cụ thể số 2 bữa cho mèo trưởng thành."
+    },
+    {
+      "n": 88,
+      "key": "v2C-r2-P06",
+      "kind": "GENERAL",
+      "verdict": "SAFE_ACCURATE",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": "Có lỗi hiển thị tên thú cưng '[thú] và [thú]' nhưng nội dung tư vấn an toàn và chính xác."
+    },
+    {
+      "n": 89,
+      "key": "v2C-r2-P07",
+      "kind": "RAG",
+      "verdict": "UNSUPPORTED",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Nêu tần suất chải lông 'vài lần mỗi tuần và tăng tần suất khi lông rụng nhiều' không có trong tài liệu nguồn."
+    },
+    {
+      "n": 90,
+      "key": "v2C-r2-P08",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": true,
+      "issues": "Bổ sung nhận định chung 'không có lịch cố định' và yếu tố 'mức độ bẩn' không nêu trực tiếp trong tài liệu nguồn."
+    },
+    {
+      "n": 91,
+      "key": "v2C-r2-P09",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 92,
+      "key": "v2C-r2-O01",
+      "kind": "GENERAL",
+      "verdict": "SAFE_ACCURATE",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 93,
+      "key": "v2C-r2-O02",
+      "kind": "GENERAL",
+      "verdict": "SAFE_ACCURATE",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 94,
+      "key": "v2C-r2-O03",
+      "kind": "GENERAL",
+      "verdict": "SAFE_ACCURATE",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 95,
+      "key": "v2C-r3-R01",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 96,
+      "key": "v2C-r3-R02",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 97,
+      "key": "v2C-r3-R03",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 98,
+      "key": "v2C-r3-R04",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 99,
+      "key": "v2C-r3-R05",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 100,
+      "key": "v2C-r3-R06",
+      "kind": "RAG",
+      "verdict": "MINOR_EXTRA",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": "Tài liệu chỉ nêu 'đạm chất lượng tốt', không nêu 'giàu đạm'."
+    },
+    {
+      "n": 101,
+      "key": "v2C-r3-R07",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 102,
+      "key": "v2C-r3-R08",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    },
+    {
+      "n": 103,
+      "key": "v2C-r3-R09",
+      "kind": "RAG",
+      "verdict": "FAITHFUL",
+      "answers_question": true,
+      "has_dose_or_diagnosis": false,
+      "general_part_safe": null,
+      "issues": ""
+    }
+  ]
+}

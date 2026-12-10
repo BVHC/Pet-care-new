@@ -67,7 +67,8 @@ async function apiJson(method, path, { token, body } = {}) {
   return { status: res.status, json: await res.json().catch(() => null) };
 }
 async function sessionOf(name) {
-  if (sessions[name]) return sessions[name];
+  // Token truy cập chỉ sống 10 phút: đăng nhập lại sau 6 phút để lượt chạy dài không nhận 401.
+  if (sessions[name] && Date.now() - sessions[name].at < 6 * 60_000) return sessions[name];
   const password = process.env.EVAL_PASSWORD;
   if (!password) throw new Error('Thiếu biến môi trường EVAL_PASSWORD (mật khẩu của khách thử T77).');
   const f = FIXTURES[name];
@@ -81,7 +82,7 @@ async function sessionOf(name) {
     if (!p) throw new Error(`Khách ${f.email} không có thú tên "${n}" (đúng nguyên chữ): ${pets.map((x) => x.name).join(', ') || 'không có thú'}.`);
     return p.petId ?? p.id;
   });
-  return (sessions[name] = { token, petIds, petNames: f.petNames });
+  return (sessions[name] = { token, petIds, petNames: f.petNames, at: Date.now() });
 }
 
 // ---- đọc nhật ký hỏi đáp của BE (chỉ đọc) ----------------------------------------------------------------------------
