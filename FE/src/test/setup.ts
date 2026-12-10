@@ -9,6 +9,15 @@ afterAll(() => {
   clearTrackedIntervals();
 });
 
+// jsdom không có ResizeObserver; Recharts ResponsiveContainer cần khi mount trong unit test.
+if (!globalThis.ResizeObserver) {
+  globalThis.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 // jsdom không có matchMedia; GSAP và nút đổi theme gọi nó khi import / mount.
 if (!window.matchMedia) {
   window.matchMedia = (query: string) =>
