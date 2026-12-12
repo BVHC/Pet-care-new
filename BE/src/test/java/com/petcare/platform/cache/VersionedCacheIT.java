@@ -82,6 +82,8 @@ class VersionedCacheIT {
         assertThat(loads).hasValue(1);
         assertThat(redis.getExpire("pc:c:it:k")).isBetween(170L, 180L);
         assertThat(meters.counter(RedisVersionedCache.REQUESTS, "region", "it", "result", "hit").count()).isEqualTo(1);
+        assertThat(redisCalls("mget", "ok")).isEqualTo(2);
+        assertThat(redisCalls("set", "ok")).isEqualTo(1);
     }
 
     @Test
@@ -183,12 +185,16 @@ class VersionedCacheIT {
         String stored = redis.opsForValue().get("pc:c:it:k");
 
         cache.bumpAfterCommit("it-group");
+        assertThat(meters.counter(RedisVersionedCache.BUMPS, "outcome", "error").count()).isEqualTo(1);
+        assertThat(redisCalls("incr", "error")).isEqualTo(1);
 
         redis.opsForValue().set("pc:c:it:k", stored);
         clock.advance(Duration.ofSeconds(60)); // breaker (30 s) đã đóng, vẫn trong TTL 3 phút
         AtomicInteger loads = new AtomicInteger();
         assertThat(cache.getOrLoad("it", "k", GROUP, TEXT, () -> "db-" + loads.incrementAndGet())).isEqualTo("db-1");
         assertThat(cache.getOrLoad("it", "k", GROUP, TEXT, () -> "db-" + loads.incrementAndGet())).isEqualTo("db-2");
+        assertThat(bypassed("bump-failed")).as("breaker đã đóng: lý do là bump lỗi").isEqualTo(2);
+        assertThat(bypassed("breaker")).isZero();
 
         clock.advance(Duration.ofMinutes(3));
         redis.opsForValue().set("pc:v:it-group", "7");
@@ -213,12 +219,35 @@ class VersionedCacheIT {
             assertThat(again).as("breaker mở: không chờ Redis lần nữa").isEqualTo("from-db-2");
             assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
             assertThat(meters.counter(RedisVersionedCache.UNAVAILABLE).count()).isGreaterThanOrEqualTo(1);
+            assertThat(bypassed("error")).as("lần đầu: MGET lỗi").isEqualTo(1);
+            assertThat(bypassed("breaker")).as("lần hai: breaker mở, không gọi Redis").isEqualTo(1);
+            assertThat(meters.counter(RedisVersionedCache.BUMPS, "outcome", "breaker-open").count()).isEqualTo(1);
+            assertThat(meters.counter(RedisVersionedCache.REQUESTS, "region", "it", "result", "bypass").count())
+                    .as("counter cũ vẫn đếm mọi lượt bỏ qua").isEqualTo(2);
         } finally {
             dead.destroy();
         }
     }
 
+    @Test
+    void timeoutAnywhereInTheCauseChainIsReportedAsTimeout() {
+        RuntimeException timeout = new org.springframework.dao.QueryTimeoutException("Redis command timed out",
+                new io.lettuce.core.RedisCommandTimeoutException("Command timed out after 300 millisecond(s)"));
+        assertThat(RedisVersionedCache.outcome(timeout)).isEqualTo("timeout");
+        assertThat(RedisVersionedCache.outcome(new IllegalStateException("x"))).isEqualTo("error");
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    private double bypassed(String reason) {
+        return meters.counter(RedisVersionedCache.BYPASS, "region", "it", "reason", reason).count();
+    }
+
+    private long redisCalls(String op, String outcome) {
+        io.micrometer.core.instrument.Timer timer = meters.find(RedisVersionedCache.REDIS)
+                .tags("op", op, "outcome", outcome).timer();
+        return timer == null ? 0 : timer.count();
+    }
 
     private RedisVersionedCache newCache(StringRedisTemplate template) {
         return new RedisVersionedCache(template, Jackson2ObjectMapperBuilder.json().build(), clock, meters,

@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -20,6 +19,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +40,7 @@ import com.petcare.module.appointment.repository.AppointmentRepository.SlotBooke
 import com.petcare.module.branch.api.BranchQueryApi;
 import com.petcare.module.branch.api.BranchQueryApi.BranchStatus;
 import com.petcare.module.branch.api.BranchQueryApi.BranchSummary;
+import com.petcare.module.branch.api.BranchQueryApi.DayQuotas;
 import com.petcare.module.branch.api.BranchQueryApi.TimeRange;
 import com.petcare.module.catalog.api.CatalogQueryApi;
 import com.petcare.module.catalog.api.CatalogQueryApi.ServiceInfo;
@@ -94,10 +95,8 @@ class AvailableSlotServiceTest {
         when(branches.openingRangesOn(BRANCH, IN_WINDOW)).thenReturn(MORNING);
         when(appointments.countActiveBySlot(BRANCH, "MEDICAL", IN_WINDOW))
                 .thenReturn(List.of(count(LocalTime.of(8, 30), 2), count(LocalTime.of(9, 30), 4)));
-        quota(LocalTime.of(8, 0), 1);
-        quota(LocalTime.of(8, 30), 2);
-        quota(LocalTime.of(9, 0), 0);
-        quota(LocalTime.of(9, 30), 3);
+        quotas(ServiceGroup.MEDICAL, IN_WINDOW, 1,
+                Map.of(LocalTime.of(8, 30), 2, LocalTime.of(9, 0), 0, LocalTime.of(9, 30), 3));
 
         List<SlotResponse> slots = service.listAvailableSlots(BRANCH, SERVICE, IN_WINDOW);
 
@@ -112,7 +111,9 @@ class AvailableSlotServiceTest {
         order.verify(branches).isServiceEnabled(BRANCH, SERVICE);
         order.verify(branches).openingRangesOn(BRANCH, IN_WINDOW);
         order.verify(appointments).countActiveBySlot(BRANCH, "MEDICAL", IN_WINDOW);
-        order.verify(branches).quotaFor(BRANCH, ServiceGroup.MEDICAL, IN_WINDOW, LocalTime.of(8, 0));
+        order.verify(branches).quotasOn(BRANCH, ServiceGroup.MEDICAL, IN_WINDOW);
+        verify(branches).quotasOn(BRANCH, ServiceGroup.MEDICAL, IN_WINDOW);   // một lần cho cả ngày (ADR-0177)
+        verify(branches, never()).quotaFor(anyLong(), any(), any(), any());
         verify(scope, never()).check(any());
     }
 
@@ -122,7 +123,7 @@ class AvailableSlotServiceTest {
         givenBookable(BranchStatus.ACTIVE, ServiceGroup.GROOMING);
         when(branches.openingRangesOn(BRANCH, IN_WINDOW)).thenReturn(MORNING);
         when(appointments.countActiveBySlot(BRANCH, "GROOMING", IN_WINDOW)).thenReturn(List.of());
-        when(branches.quotaFor(eq(BRANCH), eq(ServiceGroup.GROOMING), eq(IN_WINDOW), any())).thenReturn(1);
+        quotas(ServiceGroup.GROOMING, IN_WINDOW, 1, Map.of());
 
         assertThat(service.listAvailableSlots(BRANCH, SERVICE, IN_WINDOW)).hasSize(4)
                 .allMatch(s -> s.status() == SlotStatus.AVAILABLE && s.booked() == 0);
@@ -136,11 +137,11 @@ class AvailableSlotServiceTest {
         givenBookable(BranchStatus.ACTIVE, ServiceGroup.MEDICAL);
         when(branches.openingRangesOn(BRANCH, tomorrow)).thenReturn(MORNING);
         when(appointments.countActiveBySlot(BRANCH, "MEDICAL", tomorrow)).thenReturn(List.of());
-        when(branches.quotaFor(eq(BRANCH), eq(ServiceGroup.MEDICAL), eq(tomorrow), any())).thenReturn(1);
+        quotas(ServiceGroup.MEDICAL, tomorrow, 1, Map.of());
 
         assertThat(service.listAvailableSlots(BRANCH, SERVICE, tomorrow)).extracting(SlotResponse::slotStart)
                 .containsExactly(LocalTime.of(9, 0), LocalTime.of(9, 30));
-        verify(branches, never()).quotaFor(BRANCH, ServiceGroup.MEDICAL, tomorrow, LocalTime.of(8, 0));
+        verify(branches).quotasOn(BRANCH, ServiceGroup.MEDICAL, tomorrow);
     }
 
     @Test
@@ -149,7 +150,7 @@ class AvailableSlotServiceTest {
         givenBookable(BranchStatus.ACTIVE, ServiceGroup.MEDICAL);
         when(branches.openingRangesOn(BRANCH, TODAY)).thenReturn(MORNING);
         when(appointments.countActiveBySlot(BRANCH, "MEDICAL", TODAY)).thenReturn(List.of());
-        when(branches.quotaFor(eq(BRANCH), eq(ServiceGroup.MEDICAL), eq(TODAY), any())).thenReturn(1);
+        quotas(ServiceGroup.MEDICAL, TODAY, 1, Map.of());
 
         assertThat(service.listAvailableSlots(BRANCH, SERVICE, TODAY)).extracting(SlotResponse::slotStart)
                 .containsExactly(LocalTime.of(9, 30));
@@ -162,7 +163,7 @@ class AvailableSlotServiceTest {
         givenBookable(BranchStatus.ACTIVE, ServiceGroup.MEDICAL);
         when(branches.openingRangesOn(BRANCH, far)).thenReturn(MORNING);
         when(appointments.countActiveBySlot(BRANCH, "MEDICAL", far)).thenReturn(List.of());
-        when(branches.quotaFor(eq(BRANCH), eq(ServiceGroup.MEDICAL), eq(far), any())).thenReturn(1);
+        quotas(ServiceGroup.MEDICAL, far, 1, Map.of());
 
         asReceptionist();
         assertThat(service.listAvailableSlots(BRANCH, SERVICE, far)).hasSize(4);
@@ -183,7 +184,7 @@ class AvailableSlotServiceTest {
 
         verify(branches, never()).openingRangesOn(anyLong(), any());
         verifyNoInteractions(appointments);
-        verify(branches, never()).quotaFor(anyLong(), any(), any(), any());
+        verify(branches, never()).quotasOn(anyLong(), any(), any());
     }
 
     @Test
@@ -206,7 +207,7 @@ class AvailableSlotServiceTest {
         assertThat(service.listAvailableSlots(BRANCH, SERVICE, IN_WINDOW)).isEmpty();
 
         verifyNoInteractions(appointments);
-        verify(branches, never()).quotaFor(anyLong(), any(), any(), any());
+        verify(branches, never()).quotasOn(anyLong(), any(), any());
     }
 
     @Test
@@ -333,7 +334,7 @@ class AvailableSlotServiceTest {
                     .hasMessage("Dịch vụ nội trú chỉ dùng qua nhập viện, không đặt lịch được (BR-LT-18)");
         }
         verify(branches, never()).openingRangesOn(anyLong(), any());
-        verify(branches, never()).quotaFor(anyLong(), any(), any(), any());
+        verify(branches, never()).quotasOn(anyLong(), any(), any());
         verifyNoInteractions(appointments);
         verify(configs, never()).getInt(any());
     }
@@ -395,7 +396,7 @@ class AvailableSlotServiceTest {
                 .isInstanceOf(BusinessRuleViolationException.class)
                 .hasMessage("Dịch vụ không đặt được tại chi nhánh này (BR-LH-01)");
         verify(branches, never()).openingRangesOn(anyLong(), any());
-        verify(branches, never()).quotaFor(anyLong(), any(), any(), any());
+        verify(branches, never()).quotasOn(anyLong(), any(), any());
         verifyNoInteractions(appointments);
         verify(configs, never()).getInt(any());
     }
@@ -414,8 +415,8 @@ class AvailableSlotServiceTest {
         when(branches.isServiceEnabled(BRANCH, SERVICE)).thenReturn(true);
     }
 
-    private void quota(LocalTime start, int quota) {
-        when(branches.quotaFor(BRANCH, ServiceGroup.MEDICAL, IN_WINDOW, start)).thenReturn(quota);
+    private void quotas(ServiceGroup group, LocalDate date, int defaultQuota, Map<LocalTime, Integer> overrides) {
+        when(branches.quotasOn(BRANCH, group, date)).thenReturn(new DayQuotas(defaultQuota, overrides));
     }
 
     private static BranchSummary branch(BranchStatus status) {
@@ -461,7 +462,7 @@ class AvailableSlotServiceTest {
         givenBookable(BranchStatus.ACTIVE, ServiceGroup.MEDICAL);
         when(branches.openingRangesOn(BRANCH, IN_WINDOW)).thenReturn(MORNING);
         when(appointments.countActiveBySlot(BRANCH, "MEDICAL", IN_WINDOW)).thenReturn(List.of());
-        when(branches.quotaFor(eq(BRANCH), eq(ServiceGroup.MEDICAL), eq(IN_WINDOW), any())).thenReturn(1);
+        quotas(ServiceGroup.MEDICAL, IN_WINDOW, 1, Map.of());
 
         service.listAvailableSlots(BRANCH, SERVICE, IN_WINDOW);
 

@@ -61,6 +61,9 @@ Mọi lệnh chạy từ gốc repo, trong PowerShell.
 .\BE\scripts\perf\run.ps1 -Config C2 -Reset
 .\BE\scripts\perf\run.ps1 -Config C3 -Vus 500 -Reset
 
+# Đếm câu SQL mỗi lần chạy (ADR-0177): -PgStat bật pg_stat_statements (cần -Reset để Postgres nạp thư viện), xuất pgss.tsv vào thư mục kết quả
+.\BE\scripts\perf\run.ps1 -Config C2 -Vus 500 -Repeat 3 -Reset -PgStat
+
 # Soak 30 phút ở 200 VU (C2)
 .\BE\scripts\perf\run.ps1 -Config C2 -Vus 200 -Repeat 1 -Hold 30m
 

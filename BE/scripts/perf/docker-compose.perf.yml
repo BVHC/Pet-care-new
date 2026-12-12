@@ -16,10 +16,14 @@ services:
     container_name: petcare-perf-postgres
     # Không publish cổng: seed_perf.py truy vấn qua `docker exec … psql`.
     ports: !reset []
+    # run.ps1 -PgStat đặt PERF_PG_PRELOAD=pg_stat_statements (đếm câu SQL mỗi lần chạy); mặc định rỗng = như cũ.
+    command: ["postgres", "-c", "shared_preload_libraries=${PERF_PG_PRELOAD:-}"]
 
   redis:
     container_name: petcare-perf-redis
     ports: !reset []
+    # Trần CPU Redis khi đo tải (stack dev giữ 0.25): ở 500 VU / C2 có 32 lần timeout 300 ms làm breaker bỏ qua cache.
+    cpus: 0.5
 
   mailpit:
     container_name: petcare-perf-mailpit
@@ -42,6 +46,9 @@ services:
       PAYMENT_GATEWAY: FAKE
     ports: !override
       - "${PERF_API_PORT:-8083}:8080"
+    # Trần CPU BE khi đo tải: mặc định 2.5, ghi đè BACKEND_CPUS mà run.ps1 đặt theo -Config (C1 / C2 = 2, C3 = 4).
+    # Muốn đo đúng C3 thì đặt PERF_BACKEND_CPUS=4 trước khi chạy.
+    cpus: ${PERF_BACKEND_CPUS:-2.5}
 
   prometheus:
     container_name: petcare-perf-prometheus

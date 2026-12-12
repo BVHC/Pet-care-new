@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.petcare.module.branch.api.BranchQueryApi;
 import com.petcare.module.branch.entity.Branch;
 import com.petcare.module.branch.entity.BranchServiceSettingId;
+import com.petcare.module.branch.entity.SlotQuota;
 import com.petcare.module.branch.repository.BranchQuotaDefaultRepository;
 import com.petcare.module.branch.entity.BranchQuotaDefaultId;
 import com.petcare.module.branch.repository.BranchRepository;
@@ -112,14 +114,36 @@ public class BranchQueryService implements BranchQueryApi {
     /** Quota theo khung chỉ có với Khám/Tiêm và Thẩm mỹ; Lưu trú không có khung giờ nên là lỗi lập trình. */
     @Override
     public int quotaFor(Long branchId, ServiceGroup group, LocalDate slotDate, LocalTime slotStart) {
-        if (group == ServiceGroup.BOARDING) {
-            throw new IllegalArgumentException("Nhóm Lưu trú không có quota theo khung giờ");
-        }
+        requireSlotGroup(group);
         return slotQuotas.findByBranchIdAndServiceGroupAndSlotDateAndSlotStart(branchId, group, slotDate, slotStart)
                 .map(slot -> slot.getQuota())
                 .or(() -> quotaDefaults.findById(new BranchQuotaDefaultId(branchId, group))
                         .map(entry -> entry.getDefaultQuota()))
                 .orElse(FALLBACK_QUOTA);
+    }
+
+    /**
+     * Cả ngày trong hai câu (docs/adr/0177): quota riêng của ngày (index {@code uq_slot_quotas_slot}) và quota mặc định
+     * của nhóm. Cùng thứ tự BR-LH-03 với {@link #quotaFor}.
+     */
+    @Override
+    public DayQuotas quotasOn(Long branchId, ServiceGroup group, LocalDate slotDate) {
+        requireSlotGroup(group);
+        Map<LocalTime, Integer> overrides = new HashMap<>();
+        for (SlotQuota slot : slotQuotas.findByBranchIdAndServiceGroupAndSlotDateBetweenOrderBySlotDateAscSlotStartAsc(
+                branchId, group, slotDate, slotDate)) {
+            overrides.put(slot.getSlotStart(), slot.getQuota());
+        }
+        int defaultQuota = quotaDefaults.findById(new BranchQuotaDefaultId(branchId, group))
+                .map(entry -> entry.getDefaultQuota())
+                .orElse(FALLBACK_QUOTA);
+        return new DayQuotas(defaultQuota, overrides);
+    }
+
+    private static void requireSlotGroup(ServiceGroup group) {
+        if (group == ServiceGroup.BOARDING) {
+            throw new IllegalArgumentException("Nhóm Lưu trú không có quota theo khung giờ");
+        }
     }
 
     /** I-4 (UC90, UC92): chi nhánh {@code ACTIVE} nhận cấp cứu ngoài giờ (BR-CN-05), theo tên. */

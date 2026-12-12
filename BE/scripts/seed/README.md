@@ -1,6 +1,6 @@
 # Seed dữ liệu nền bằng SQL (DB Docker)
 
-Dựng dữ liệu nền cho DB `petcare` của `docker compose`. Seed gồm: nhân viên, chi nhánh, dịch vụ, chuồng, khách, thú cưng, danh mục, vaccine, sản phẩm, tồn kho ban đầu.
+Dựng dữ liệu nền cho DB `petcare` của `docker compose`. Seed gồm: nhân viên, chi nhánh, dịch vụ, chuồng, khách, thú cưng, danh mục, vaccine, sản phẩm, tồn kho ban đầu, bài viết.
 
 **Seed không tạo dữ liệu vận hành:** lịch hẹn, lượt khám, đơn hàng, ca thu ngân, lịch sử tiêm. Các dữ liệu đó tạo qua giao diện để chuỗi trạng thái và các bản ghi đi kèm đúng nghiệp vụ.
 
@@ -9,6 +9,7 @@ Dựng dữ liệu nền cho DB `petcare` của `docker compose`. Seed gồm: nh
 | `input.md` | Phiếu bạn điền: danh mục, loại vaccine, phác đồ, sản phẩm, tồn kho, nhà cung cấp (bảng A–F) |
 | `01-base.sql` | 16 nhân viên (đủ 7 vai trò), 2 chi nhánh ACTIVE, giờ mở cửa, quota, 8 dịch vụ, 3 loại chuồng, 18 chuồng, 8 khách (4 có tài khoản), 4 địa chỉ, 12 thú |
 | `02-catalog-stock.sql` | **Sinh từ `input.md`**: 5 danh mục, 4 loại vaccine, 6 dòng phác đồ, 7 sản phẩm, 2 nhà cung cấp, mỗi chi nhánh 1 phiếu nhập đã xác nhận, kèm lô và sổ kho |
+| `03-articles.sql` | 6 chuyên mục, 14 bài viết (9 `PUBLISHED`, 1 `HIDDEN`, 2 `DRAFT`, 1 `PENDING_REVIEW`, 1 `REJECTED`; 9 bài của 4 bác sĩ, 5 bài của ban biên tập), 8 bình luận của khách (1 bị ẩn). Chỉ cần `01-base.sql` |
 
 Đây **không phải migration Flyway**: đừng chép vào `db/migration`, vì như vậy script sẽ chạy cả trong DB của các test `*IT`.
 
@@ -26,12 +27,15 @@ docker compose up -d postgres backend ngrok        # chờ petcare-api healthy
 # 2. Seed (mỗi file một transaction, lỗi ở đâu thì không ghi gì)
 docker exec -i petcare-postgres psql -U postgres -d petcare -v ON_ERROR_STOP=1 --single-transaction < BE/scripts/seed/01-base.sql
 docker exec -i petcare-postgres psql -U postgres -d petcare -v ON_ERROR_STOP=1 --single-transaction < BE/scripts/seed/02-catalog-stock.sql
+docker exec -i petcare-postgres psql -U postgres -d petcare -v ON_ERROR_STOP=1 --single-transaction < BE/scripts/seed/03-articles.sql
 ```
+
+`03-articles.sql` cũng chạy được trên DB đã dùng một thời gian. Script chỉ từ chối khi đã có chuyên mục hoặc bài viết trùng tên / slug của chính nó.
 
 Muốn chạy thử mà không ghi:
 
 ```bash
-{ echo "BEGIN;"; cat BE/scripts/seed/01-base.sql BE/scripts/seed/02-catalog-stock.sql; echo "ROLLBACK;"; } \
+{ echo "BEGIN;"; cat BE/scripts/seed/01-base.sql BE/scripts/seed/02-catalog-stock.sql BE/scripts/seed/03-articles.sql; echo "ROLLBACK;"; } \
   | docker exec -i petcare-postgres psql -U postgres -d petcare -v ON_ERROR_STOP=1
 ```
 
@@ -69,4 +73,10 @@ Dùng Git Bash. Trong PowerShell 5, toán tử `<` không chuyển tiếp đư�
 4. **Sản phẩm không có tồn thì không bán được.** Hiện chưa có tồn ở bất kỳ chi nhánh nào: `PK-VC-DA-M`, `VS-SUATAM-500`, `TH-NEXGARD-M`. Còn thiếu ở một trong hai chi nhánh: `TH-AMOX-250`, `VC-DHPPI` (chỉ Cầu Giấy) và `VC-RAB-DOG` (chỉ Hai Bà Trưng). Nhập thêm qua màn nhập kho, hoặc thêm dòng vào bảng E rồi seed lại từ đầu.
 5. **Hạn dùng tính theo ngày thật:** lô `RAB2612` hết hạn ngày 20/12/2026, cố ý để demo cảnh báo sắp hết hạn. Seed lại sau ngày đó thì phải sửa hạn trong `input.md`.
 6. **AI:** khi BE đã có `GEMINI_API_KEY`, job ST22 tự đưa dịch vụ và sản phẩm mới vào chỉ mục tri thức, và mỗi lần như vậy tốn lượt gọi embedding. Không cần AI thì đặt `AI_INDEXING_ENABLED=false`.
-7. **Chưa có dữ liệu ca làm việc** (workforce). Đặt lịch, tiếp nhận và lưu trú không cần dữ liệu này; chỉ các màn quản lý ca sẽ trống.
+7. **Bài viết:**
+   - Ảnh bìa là đường dẫn tương đối `/imgs/...` trong `FE/public`, giống tin mặc định của trang chủ. API chỉ nhận ảnh bìa `https` khi người dùng gửi ảnh mới; màn sửa bài chỉ gửi ảnh bìa khi có thay đổi.
+   - Bài viết không đi qua tầng nghiệp vụ, nên không có `audit_logs` cho việc duyệt bài và không có thông báo gửi cho bác sĩ.
+   - Nội dung bài tiêm phòng và lưu trú khớp phác đồ ở bảng C của `input.md` và các loại chuồng trong `01-base.sql`. Sửa phác đồ hoặc loại chuồng thì phải sửa cả nội dung bài.
+   - Job ST22 tự đưa các bài `PUBLISHED` vào kho tri thức AI ở lượt chạy kế tiếp.
+   - Nếu bật cache Redis (ADR-0173), trang công khai có thể hiện dữ liệu cũ tối đa 3 phút.
+8. **Chưa có dữ liệu ca làm việc** (workforce). Đặt lịch, tiếp nhận và lưu trú không cần dữ liệu này; chỉ các màn quản lý ca sẽ trống.
