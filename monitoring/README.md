@@ -50,6 +50,7 @@ Panel trống ("No data") ở nhóm lỗi, 429, ST20, job là bình thường kh
 | `jvm_*`, `process_*`, `system_*`, `logback_events_total`, `executor_*` | JVM, CPU, log, thread pool (Spring Boot tự xuất) |
 | `hikaricp_connections*`, `spring_data_repository_invocations_seconds_*` | pool kết nối Postgres và thời gian gọi repository |
 | `lettuce_command_completion_seconds_*{command}` | thời gian từng lệnh Redis |
+| `petcare_cache_bypass_total{region, reason}`, `petcare_cache_bumps_total{outcome}`, `petcare_cache_redis_seconds_*{op, outcome}` | chẩn đoán cache: lý do bỏ qua cache, kết quả tăng phiên bản, thời gian luồng gọi chờ Redis (ADR-0173 phần bổ sung) |
 | `petcare_job_runs_total{job, outcome}` | mỗi lượt chạy job: `ok`, `failed`, `budget_stopped` |
 | `petcare_job_items_total{job, result}` | số bản ghi theo kết quả (marked, skipped, failed…) |
 | `tasks_scheduled_execution_seconds_*` | thời gian chạy từng job (Spring tự đo) |

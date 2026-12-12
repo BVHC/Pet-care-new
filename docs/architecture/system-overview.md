@@ -1,14 +1,14 @@
 # System Overview — trạng thái kỹ thuật thực tế
 
 > Mô tả **codebase hiện có**, không phải thiết kế mục tiêu. Nghiệp vụ: `docs/01`–`05` (tra qua `docs/INDEX.md`); quy ước code: `docs/convention/backend/`; quy tắc toàn hệ thống, công cụ platform: `CLAUDE.md`; thứ tự khóa: `docs/architecture/concurrency-locking.md`; bẫy FE: `docs/architecture/frontend-notes.md`. **Chi tiết hành vi, thứ tự khóa / lỗi và danh sách test nằm trong ADR của từng dòng** — file này chỉ là bản đồ.
-> Cập nhật: 2026-12-06 (ADR-0173 cache Redis API công khai + tra phiên; ADR-0172 perf test k6; ADR-0170/0171 OpenAI provider & guard LLM check; ADR-0165–0169 AI v2 S3/S9/S4/S2/S6; ADR-0165 bỏ cài đặt nhận thông báo; `dev`; vị trí `origin/*` kiểm bằng `git log`, không ghi cứng ở đây). Trạng thái task: `docs/time.md`.
+> Cập nhật: 2026-12-12 (ADR-0177 bớt lượt khứ hồi DB; ADR-0173 cache Redis API công khai + tra phiên; ADR-0172 perf test k6; ADR-0170/0171 OpenAI provider & guard LLM check; ADR-0165–0169 AI v2 S3/S9/S4/S2/S6; ADR-0165 bỏ cài đặt nhận thông báo; `dev`; vị trí `origin/*` kiểm bằng `git log`, không ghi cứng ở đây). Trạng thái task: `docs/time.md`.
 >
 > Nhật ký (mới nhất trước, giữ 5 dòng; cũ hơn: `git log` của file này):
+> - 2026-12-12 — Bớt lượt khứ hồi DB (ADR-0177, Proposed): `BranchQueryApi.quotasOn` (khung trống đọc quota cả ngày bằng 2 câu thay vì 2 câu mỗi khung); `run.ps1 -PgStat`. Đã thử đặt mức cô lập trong transaction rồi revert (không thấy nhanh hơn).
 > - 2026-12-06 — Cache Redis cho API công khai + tra phiên (ADR-0173, Proposed): `platform/cache` (`VersionedCache` có phiên bản theo nhóm, ký HMAC, fail-open), facade `Public{Catalog,Branch,Content}Cache`, JPA listener `*CacheInvalidation`, `SessionAuthenticationService` bỏ `@Transactional`; TTL 3 phút, làm mới sau commit; Redis 128 MB; nợ D093.
 > - 2026-12-05 — Performance test k6 (ADR-0172, Proposed): `BE/scripts/perf/` — stack `petcare-perf` (BE 8083, Prometheus 9092, Grafana 3002, dashboard `petcare-perf`), `seed_perf.py` (SQL theo lô), kịch bản S1 / S2 / S3 / S5 / S6, `run.ps1` chạy ma trận C1–C3 × VU × lần; không đổi code BE
 > - 2026-12-05 — AI OpenAI provider + guard LLM check (ADR-0170, ADR-0171, Proposed): thêm `OpenAiClient` (`AI_PROVIDER=openai`, giữ `vector(768)`), `GuardCheck` xác nhận từ khóa cấp cứu / y khoa qua LLM (V72 `ai.chat.guard_llm_check_enabled`, fail-closed), kèm bộ bẫy `questions-overrefusal.json`.
 > - 2026-12-04 — AI v2 S6: đồng xuất hiện mua chung C cho nhóm sản phẩm (T99, ADR-0169, Proposed): V71 ([CFG] `ai.reco.copurchase_min_support` = 3, `ai.reco.weight_copurchase` = 0,2; 87 → 89 khóa), `I-15 OrderQueryApi.findCoPurchaseCounts` (FE-1 cài thay BE-2, chờ xác nhận), `CoPurchaseScorer`, trọng số 0,4/0,24/0,16/0,2 (rớt về 0,5/0,3/0,2 khi thiếu ngưỡng), `ReasonCode.CO_PURCHASE`, khóa cache + `ai.mock.ts`.
-> - 2026-12-04 — AI v2 S2: nhắc chăm sóc đúng thời điểm (T98, ADR-0168, Proposed): thêm `I-14 VisitQueryApi.findPendingFollowUpDate` (FE-1 cài thay BE-1, chờ xác nhận; tự dò Visit `EXAM` mới hơn), `CareReminderService` tính ngoài cache (`VACCINE_OVERDUE`, `FOLLOW_UP_DUE`, `VACCINE_DUE_SOON`, `BIRTHDAY_SOON`), `RecommendationResponse.reminders`, FE `RecommendPage` + `ai.mock.ts`.
 
 ## 1. Tóm tắt
 

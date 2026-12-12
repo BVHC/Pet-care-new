@@ -6,6 +6,9 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mockingDetails;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import java.net.URI;
 import java.sql.Connection;
@@ -51,6 +54,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.petcare.TestcontainersConfiguration;
 import com.petcare.module.appointment.repository.AppointmentRepository;
+import com.petcare.module.branch.repository.SlotQuotaRepository;
+import com.petcare.module.catalog.api.ServiceGroup;
 import com.petcare.module.identity.service.SessionService;
 import com.petcare.support.MutableClock;
 import com.zaxxer.hikari.HikariDataSource;
@@ -111,6 +116,10 @@ class AvailableSlotsIT {
 
     @MockitoSpyBean
     private AppointmentRepository repository;
+
+    /** Chỉ {@code verify} (không stub): đếm số lần đọc quota mỗi request (docs/adr/0177). */
+    @MockitoSpyBean
+    private SlotQuotaRepository slotQuotas;
 
     private volatile Runnable beforeCount;
     private volatile RuntimeException failCount;
@@ -227,6 +236,25 @@ class AvailableSlotsIT {
         assertThat(slots.get(0)).isEqualTo(slot("08:00", "08:30", 1, 1, "FULL"));
         assertThat(slots.subList(1, 6)).allSatisfy(slot -> assertThat(slot).containsEntry("quota", 1)
                 .containsEntry("booked", 0).containsEntry("status", "AVAILABLE"));
+    }
+
+    /**
+     * ADR-0177: quota của cả ngày đọc một lần ({@code slot_quotas} theo ngày), không còn một câu cho mỗi khung. Hai quota
+     * riêng + quota mặc định trên 6 khung vẫn ra đúng từng khung.
+     */
+    @Test
+    void readsQuotasOnceForTheWholeDay() {
+        data.quotaDefault(branch, "MEDICAL", 3, receptionist);
+        data.slotQuota(branch, "MEDICAL", DAY, LocalTime.of(8, 30), 0, receptionist);
+        data.slotQuota(branch, "MEDICAL", DAY, LocalTime.of(14, 45), 5, receptionist);
+        data.slotQuota(branch, "MEDICAL", DAY.plusDays(1), LocalTime.of(8, 0), 9, receptionist);   // ngày khác
+
+        List<Map<String, Object>> slots = ok(get(customerToken, branch, medical, DAY.toString()));
+
+        assertThat(slots).extracting(slot -> slot.get("quota")).containsExactly(3, 0, 3, 3, 3, 5);
+        verify(slotQuotas, times(1)).findByBranchIdAndServiceGroupAndSlotDateBetweenOrderBySlotDateAscSlotStartAsc(
+                branch, ServiceGroup.MEDICAL, DAY, DAY);
+        verify(slotQuotas, never()).findByBranchIdAndServiceGroupAndSlotDateAndSlotStart(any(), any(), any(), any());
     }
 
     @Test

@@ -243,7 +243,7 @@ class BranchSettingsIT {
         List<Map<String, Object>> initial = dataList(call(HttpMethod.GET, path, managerA, null));
         assertThat(initial).extracting(m -> m.get("serviceGroup")).containsExactly("MEDICAL", "GROOMING");
         assertThat(initial).allSatisfy(m -> assertThat(m).containsEntry("defaultQuota", null));
-        assertThat(branchQuery.quotaFor(branchA, ServiceGroup.MEDICAL, day, LocalTime.of(9, 0))).isEqualTo(1);
+        assertThat(quotaBothWays(branchA, ServiceGroup.MEDICAL, day, LocalTime.of(9, 0))).isEqualTo(1);
 
         ResponseEntity<Map<String, Object>> set = call(HttpMethod.PUT, path + "/MEDICAL", managerA,
                 Map.of("defaultQuota", 3));
@@ -258,8 +258,8 @@ class BranchSettingsIT {
                 Integer.class, branchA)).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT updated_by FROM branch_quota_defaults WHERE branch_id = ? "
                 + "AND service_group = 'MEDICAL'", Long.class, branchA)).isNotNull();
-        assertThat(branchQuery.quotaFor(branchA, ServiceGroup.MEDICAL, day, LocalTime.of(9, 0))).isEqualTo(2);
-        assertThat(branchQuery.quotaFor(branchA, ServiceGroup.GROOMING, day, LocalTime.of(9, 0))).isZero();
+        assertThat(quotaBothWays(branchA, ServiceGroup.MEDICAL, day, LocalTime.of(9, 0))).isEqualTo(2);
+        assertThat(quotaBothWays(branchA, ServiceGroup.GROOMING, day, LocalTime.of(9, 0))).isZero();
     }
 
     @Test
@@ -296,16 +296,16 @@ class BranchSettingsIT {
         assertThat(data(created)).containsEntry("serviceGroup", "MEDICAL").containsEntry("slotDate", monday.toString())
                 .containsEntry("slotStart", "09:00").containsEntry("quota", 0).containsKey("slotQuotaId");
         long id = ((Number) data(created).get("slotQuotaId")).longValue();
-        assertThat(branchQuery.quotaFor(branchA, ServiceGroup.MEDICAL, monday, nine)).isZero();          // khóa khung
-        assertThat(branchQuery.quotaFor(branchA, ServiceGroup.MEDICAL, monday, LocalTime.of(9, 30))).isEqualTo(4);
-        assertThat(branchQuery.quotaFor(branchA, ServiceGroup.GROOMING, monday, nine)).isEqualTo(1);
+        assertThat(quotaBothWays(branchA, ServiceGroup.MEDICAL, monday, nine)).isZero();          // khóa khung
+        assertThat(quotaBothWays(branchA, ServiceGroup.MEDICAL, monday, LocalTime.of(9, 30))).isEqualTo(4);
+        assertThat(quotaBothWays(branchA, ServiceGroup.GROOMING, monday, nine)).isEqualTo(1);
 
         ResponseEntity<Map<String, Object>> overwritten = call(HttpMethod.PUT, path, managerA,
                 slotBody("MEDICAL", monday, "09:00", 5));
         assertThat(((Number) data(overwritten).get("slotQuotaId")).longValue()).isEqualTo(id);          // cùng một dòng
         assertThat(jdbc.queryForObject("SELECT count(*) FROM slot_quotas WHERE branch_id = ?", Integer.class,
                 branchA)).isEqualTo(1);
-        assertThat(branchQuery.quotaFor(branchA, ServiceGroup.MEDICAL, monday, nine)).isEqualTo(5);
+        assertThat(quotaBothWays(branchA, ServiceGroup.MEDICAL, monday, nine)).isEqualTo(5);
         call(HttpMethod.PUT, path, managerA, slotBody("GROOMING", monday, "14:00", 2));
 
         String range = "?from=" + monday + "&to=" + monday.plusDays(1);
@@ -319,7 +319,7 @@ class BranchSettingsIT {
 
         assertThat(call(HttpMethod.DELETE, path + "/" + id, managerA, null).getStatusCode())
                 .isEqualTo(HttpStatus.NO_CONTENT);
-        assertThat(branchQuery.quotaFor(branchA, ServiceGroup.MEDICAL, monday, nine)).isEqualTo(4);     // về mặc định
+        assertThat(quotaBothWays(branchA, ServiceGroup.MEDICAL, monday, nine)).isEqualTo(4);     // về mặc định
         assertError(call(HttpMethod.DELETE, path + "/" + id, managerA, null), HttpStatus.NOT_FOUND,
                 "RESOURCE_NOT_FOUND");
     }
@@ -446,6 +446,14 @@ class BranchSettingsIT {
     }
 
     /** Thứ Hai kế tiếp (luôn sau hôm nay). */
+    /** {@code quotaFor} và {@code quotasOn(...).quotaAt} (docs/adr/0177) phải cho cùng một quota ở mọi khung. */
+    private int quotaBothWays(long branchId, ServiceGroup group, LocalDate date, LocalTime start) {
+        int single = branchQuery.quotaFor(branchId, group, date, start);
+        assertThat(branchQuery.quotasOn(branchId, group, date).quotaAt(start))
+                .as("quotasOn ≡ quotaFor tại %s %s %s", group, date, start).isEqualTo(single);
+        return single;
+    }
+
     private static LocalDate nextMonday() {
         LocalDate today = LocalDate.now(ZONE);
         return today.plusDays(8 - today.getDayOfWeek().getValue());
