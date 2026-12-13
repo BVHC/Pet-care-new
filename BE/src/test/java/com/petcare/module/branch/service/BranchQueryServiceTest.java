@@ -3,7 +3,9 @@ package com.petcare.module.branch.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -26,6 +28,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.petcare.module.branch.api.BranchQueryApi.BranchStatus;
 import com.petcare.module.branch.api.BranchQueryApi.BranchSummary;
+import com.petcare.module.branch.api.BranchQueryApi.DayQuotas;
 import com.petcare.module.branch.api.BranchQueryApi.TimeRange;
 import com.petcare.module.branch.entity.Branch;
 import com.petcare.module.branch.entity.BranchQuotaDefault;
@@ -155,6 +158,58 @@ class BranchQueryServiceTest {
     void boardingHasNoSlotQuota() {
         assertThatThrownBy(() -> service.quotaFor(3L, ServiceGroup.BOARDING, MON, LocalTime.of(9, 0)))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.quotasOn(3L, ServiceGroup.BOARDING, MON))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Nhóm Lưu trú không có quota theo khung giờ");
         verifyNoInteractions(slotQuotas, quotaDefaults);
+    }
+
+    /** ADR-0177: cả ngày trong hai câu, cùng thứ tự BR-LH-03 với {@code quotaFor}. */
+    @Test
+    void quotasOnReadsTheDayOnceAndPrefersTheSlotThenTheDefault_BR_LH_03() {
+        LocalTime nine = LocalTime.of(9, 0);
+        LocalTime ten = LocalTime.of(10, 0);
+        when(slotQuotas.findByBranchIdAndServiceGroupAndSlotDateBetweenOrderBySlotDateAscSlotStartAsc(
+                3L, ServiceGroup.MEDICAL, MON, MON)).thenReturn(List.of(
+                        new SlotQuota(3L, ServiceGroup.MEDICAL, MON, nine, 0, 1L),
+                        new SlotQuota(3L, ServiceGroup.MEDICAL, MON, ten, 7, 1L)));
+        when(quotaDefaults.findById(new BranchQuotaDefaultId(3L, ServiceGroup.MEDICAL)))
+                .thenReturn(Optional.of(new BranchQuotaDefault(3L, ServiceGroup.MEDICAL, 4, 1L)));
+
+        DayQuotas day = service.quotasOn(3L, ServiceGroup.MEDICAL, MON);
+
+        assertThat(day.quotaAt(nine)).isZero();                          // 0 = khóa khung, vẫn thắng
+        assertThat(day.quotaAt(ten)).isEqualTo(7);
+        assertThat(day.quotaAt(LocalTime.of(9, 30))).isEqualTo(4);        // không có quota riêng → mặc định
+        assertThat(day.defaultQuota()).isEqualTo(4);
+        assertThat(day.overrides()).containsOnly(Map.entry(nine, 0), Map.entry(ten, 7));
+        verify(slotQuotas).findByBranchIdAndServiceGroupAndSlotDateBetweenOrderBySlotDateAscSlotStartAsc(
+                3L, ServiceGroup.MEDICAL, MON, MON);
+        verify(quotaDefaults).findById(new BranchQuotaDefaultId(3L, ServiceGroup.MEDICAL));
+        verifyNoMoreInteractions(slotQuotas, quotaDefaults);
+    }
+
+    @Test
+    void quotasOnFallsBackToOneWithoutAnyConfiguration_BR_LH_03() {
+        when(slotQuotas.findByBranchIdAndServiceGroupAndSlotDateBetweenOrderBySlotDateAscSlotStartAsc(
+                3L, ServiceGroup.GROOMING, TUE, TUE)).thenReturn(List.of());
+        when(quotaDefaults.findById(new BranchQuotaDefaultId(3L, ServiceGroup.GROOMING))).thenReturn(Optional.empty());
+
+        DayQuotas day = service.quotasOn(3L, ServiceGroup.GROOMING, TUE);
+
+        assertThat(day.defaultQuota()).isEqualTo(BranchQueryService.FALLBACK_QUOTA).isEqualTo(1);
+        assertThat(day.overrides()).isEmpty();
+        assertThat(day.quotaAt(LocalTime.of(8, 0))).isEqualTo(1);
+    }
+
+    @Test
+    void dayQuotasIsImmutable() {
+        Map<LocalTime, Integer> source = new java.util.HashMap<>(Map.of(LocalTime.of(9, 0), 2));
+        DayQuotas day = new DayQuotas(1, source);
+        source.put(LocalTime.of(9, 30), 5);
+
+        assertThat(day.quotaAt(LocalTime.of(9, 30))).isEqualTo(1);
+        assertThatThrownBy(() -> day.overrides().put(LocalTime.of(10, 0), 3))
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 }

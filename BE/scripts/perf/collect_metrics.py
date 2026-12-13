@@ -88,6 +88,7 @@ def collect(prom, testid, start, end):
     for region in cache.values():
         total = sum(region.values())
         region["hit_ratio"] = round(region.get("hit", 0) / total, 3) if total else None
+    cache_diag = cache_diagnostics(prom, d, sub, t1)
     jobs = {f'{r["metric"].get("job")}:{r["metric"].get("outcome")}': round(float(r["value"][1]))
             for r in prom.query(f"sum by (job, outcome) (increase(petcare_job_runs_total{{{API}}}[{d}])) > 0", t1)}
 
@@ -131,6 +132,162 @@ def collect(prom, testid, start, end):
                                             t1) or 0) / 1048576, 1),
         "gc_pause_seconds": rounded(prom.scalar(f"sum(increase(jvm_gc_pause_seconds_sum{{{API}}}[{d}]))", t1), 3),
         "jobs": jobs,
+        "cache_diag": cache_diag,
+    }
+
+
+def over_threshold(prom, d, t1):
+    """Số lệnh Redis của cache chậm hơn 100 / 300 / 1000 ms = tổng - số lệnh rơi vào bucket le ≤ ngưỡng."""
+    out = {}
+    total = f"sum(increase(petcare_cache_redis_seconds_count{{{API}}}[{d}]))"
+    for le in ("0.1", "0.3", "1.0"):
+        within = f'sum(increase(petcare_cache_redis_seconds_bucket{{{API}, le="{le}"}}[{d}]))'
+        value = prom.scalar(f"{total} - {within}", t1)
+        if value is not None:
+            out[f">{int(float(le) * 1000)}ms"] = round(value)
+    return out
+
+
+def cache_diagnostics(prom, d, sub, t1):
+    """Chẩn đoán cache Redis (phương án D, 10/12/2026): bỏ qua theo lý do, bump, độ trễ lệnh Redis phía BE (do luồng gọi
+    chờ) và phía Lettuce, GC, thread JVM. Metric chưa có (image cũ) thì để trống."""
+
+    def by(expr, *labels):
+        out = {}
+        for r in prom.query(expr, t1):
+            key = ":".join(r["metric"].get(label, "?") for label in labels)
+            value = float(r["value"][1])
+            out[key] = None if value != value else round(value, 4)
+        return out
+
+    def ms_map(m):
+        return {k: (None if v is None else round(v * 1000, 1)) for k, v in m.items()}
+
+    redis_bucket = f"petcare_cache_redis_seconds_bucket{{{API}}}"
+    gc_max = by(f"max by (gc, action) (max_over_time(jvm_gc_pause_seconds_max{{{API}}}{sub}))", "gc", "action")
+    return {
+        "breaker_trips": prom.scalar(f"sum(increase(petcare_cache_unavailable_total{{{API}}}[{d}]))", t1),
+        "bypass_by_region_reason": {k: round(v) for k, v in by(
+            f"sum by (region, reason) (increase(petcare_cache_bypass_total{{{API}}}[{d}]))", "region", "reason").items()
+            if v is not None},
+        "bumps_by_outcome": {k: round(v) for k, v in by(
+            f"sum by (outcome) (increase(petcare_cache_bumps_total{{{API}}}[{d}]))", "outcome").items()
+            if v is not None},
+        # Thời gian luồng gọi chờ một lệnh Redis (gồm đói CPU, dừng GC); bucket 1…2000 ms, timeout cấu hình 300 ms
+        "redis_calls": {k: round(v) for k, v in by(
+            f"sum by (op, outcome) (increase(petcare_cache_redis_seconds_count{{{API}}}[{d}]))", "op", "outcome").items()
+            if v is not None},
+        "redis_avg_ms": ms_map(by(
+            f"sum by (op) (increase(petcare_cache_redis_seconds_sum{{{API}}}[{d}])) / "
+            f"sum by (op) (increase(petcare_cache_redis_seconds_count{{{API}}}[{d}]))", "op")),
+        "redis_p50_ms": ms_map(by(f"histogram_quantile(0.5, sum by (le, op) (increase({redis_bucket}[{d}])))", "op")),
+        "redis_p95_ms": ms_map(by(f"histogram_quantile(0.95, sum by (le, op) (increase({redis_bucket}[{d}])))", "op")),
+        "redis_p99_ms": ms_map(by(f"histogram_quantile(0.99, sum by (le, op) (increase({redis_bucket}[{d}])))", "op")),
+        "redis_max_ms": ms_map(by(f"max by (op) (max_over_time(petcare_cache_redis_seconds_max{{{API}}}{sub}))", "op")),
+        # Số lệnh vượt ngưỡng: tổng - số lệnh ≤ ngưỡng (bucket le tính bằng giây)
+        "redis_over_ms": over_threshold(prom, d, t1),
+        # Lettuce đo từ lúc gửi lệnh tới lúc có kết quả trên luồng netty (không gồm luồng gọi chờ được lập lịch lại)
+        "lettuce_calls": {k: round(v) for k, v in by(
+            f"sum by (command) (increase(lettuce_command_completion_seconds_count{{{API}}}[{d}]))", "command").items()
+            if v is not None},
+        "lettuce_avg_ms": ms_map(by(
+            f"sum by (command) (increase(lettuce_command_completion_seconds_sum{{{API}}}[{d}])) / "
+            f"sum by (command) (increase(lettuce_command_completion_seconds_count{{{API}}}[{d}]))", "command")),
+        "lettuce_max_ms": ms_map(by(
+            f"max by (command) (max_over_time(lettuce_command_completion_seconds_max{{{API}}}{sub}))", "command")),
+        "gc": {
+            "pauses": rounded(prom.scalar(f"sum(increase(jvm_gc_pause_seconds_count{{{API}}}[{d}]))", t1), 0),
+            "pause_total_s": rounded(prom.scalar(f"sum(increase(jvm_gc_pause_seconds_sum{{{API}}}[{d}]))", t1), 3),
+            "pause_max_ms_by_gc": ms_map(gc_max),
+            "pauses_by_gc": {k: round(v) for k, v in by(
+                f"sum by (gc, action) (increase(jvm_gc_pause_seconds_count{{{API}}}[{d}]))", "gc", "action").items()
+                if v is not None},
+        },
+        "jvm_threads_max": by(f"max by (state) (max_over_time(jvm_threads_states_threads{{{API}}}{sub}))", "state"),
+    }
+
+
+def containers(path, t0, t1):
+    """CPU (% của 1 CPU, docker stats) và RAM từng container trong cửa sổ đo, từ containers.csv của run.ps1."""
+    if not path.exists():
+        return None
+    samples = {}
+    for line in path.read_text(encoding="utf-8-sig").splitlines()[1:]:
+        parts = line.split(",")
+        if len(parts) < 4:
+            continue
+        try:
+            epoch, name, cpu = float(parts[0]), parts[1], float(parts[2])
+        except ValueError:
+            continue
+        if t0 <= epoch <= t1:
+            mem = parts[3].split("/")[0].strip()
+            samples.setdefault(name, []).append((cpu, mem))
+    out = {}
+    for name, values in samples.items():
+        cpus = sorted(v[0] for v in values)
+        out[name] = {"samples": len(cpus), "cpu_avg_pct": round(sum(cpus) / len(cpus), 1),
+                     "cpu_p95_pct": cpus[min(len(cpus) - 1, int(len(cpus) * 0.95))], "cpu_max_pct": cpus[-1],
+                     "mem_last": values[-1][1]}
+    return out
+
+
+def redis_stats(directory):
+    """Số phía Redis từ redis.txt / redis-before.txt: thời gian thực thi lệnh, CPU Redis đã dùng, latency, slowlog."""
+    path = directory / "redis.txt"
+    if not path.exists():
+        return None
+    text = path.read_text(encoding="utf-8-sig")
+    info = {}
+    commands = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("cmdstat_"):
+            name, _, rest = line.partition(":")
+            fields = dict(kv.split("=", 1) for kv in rest.split(",") if "=" in kv)
+            commands[name[8:]] = {"calls": int(fields.get("calls", 0)),
+                                  "usec_per_call": float(fields.get("usec_per_call", 0)),
+                                  "failed": int(fields.get("failed_calls", 0)),
+                                  "rejected": int(fields.get("rejected_calls", 0))}
+        elif line.startswith("latency_percentiles_usec_"):
+            name, _, rest = line.partition(":")
+            commands.setdefault(name[25:], {})["latency_usec"] = rest
+        elif ":" in line and not line.startswith("#"):
+            k, _, v = line.partition(":")
+            info[k] = v
+    before = {}
+    bpath = directory / "redis-before.txt"
+    if bpath.exists():
+        for line in bpath.read_text(encoding="utf-8-sig").splitlines():
+            if ":" in line and not line.startswith("#"):
+                k, _, v = line.strip().partition(":")
+                before[k] = v
+
+    def cpu(key):
+        try:
+            return round(float(info[key]) - float(before.get(key, 0)), 2)
+        except (KeyError, ValueError):
+            return None
+
+    latency = text.split("# LATENCY LATEST", 1)[1].split("# SLOWLOG", 1)[0] if "# LATENCY LATEST" in text else ""
+    latency = [l for l in latency.splitlines()[1:] if l.strip()]
+    slowlog_len = None
+    if "# SLOWLOG" in text:
+        tail = [l for l in text.split("# SLOWLOG", 1)[1].splitlines()[1:] if l.strip()]
+        slowlog_len = tail[0].strip() if tail else None
+    return {
+        "commands": commands,
+        "used_cpu_sys_s": cpu("used_cpu_sys"),
+        "used_cpu_user_s": cpu("used_cpu_user"),
+        "total_commands_processed": info.get("total_commands_processed"),
+        "connected_clients": info.get("connected_clients"),
+        "blocked_clients": info.get("blocked_clients"),
+        "used_memory_human": info.get("used_memory_human"),
+        "keyspace_hits": info.get("keyspace_hits"),
+        "keyspace_misses": info.get("keyspace_misses"),
+        "evicted_keys": info.get("evicted_keys"),
+        "latency_latest": latency,
+        "slowlog_len": slowlog_len,
     }
 
 
@@ -146,6 +303,8 @@ def main():
     testid = args.dir.name
     data = collect(Prom(args.prometheus), testid, float(window["start"]), float(window["end"]))
     data["host"] = {k: window.get(k) for k in ("host_cpu_avg", "host_cpu_max", "host_cpu_samples")}
+    data["containers"] = containers(args.dir / "containers.csv", data["window"]["start"], data["window"]["end"])
+    data["redis_server"] = redis_stats(args.dir)
     out = args.dir / "server.json"
     out.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     h = data["hikari"]

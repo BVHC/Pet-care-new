@@ -35,3 +35,19 @@ Ngoại lệ có chủ đích với 07 §7.2: việc làm mới cache chạy **s
 ## Kiểm chứng
 
 `VersionedCacheIT` (Redis thật, không Spring): trúng / trượt, race D3, commit một lần / rollback không, bản giả, bản chép sang khóa khác, bản ký bằng khóa khác, không lưu khi rỗng / lỗi, `INCR` lỗi ⇒ bỏ qua cache một TTL, Redis chết ⇒ trả dữ liệu < 3 s. `SessionAuthCacheIT`: đăng xuất, hủy mọi phiên, khóa qua entity, đổi vai trò, chuyển chi nhánh, refresh (token mới 200, token cũ 401), rollback, bản giả role ADMIN. `PublicCacheIT`: lần đọc thứ hai không chạm `BranchRepository` và body y hệt, sửa qua entity thấy ngay, sửa thẳng SQL vẫn thấy bản cache, 404 và `q` không cache. Unit: `CacheKeysTest`, `StockCacheInvalidationTest`, `SessionCacheInvalidationTest`. Đo lại: `run.ps1 -Config C2 -Script rate`.
+
+## Bổ sung 10/12/2026: metric chẩn đoán
+
+Ở 500 VU, tỷ lệ hit của cache `auth` rơi xuống 2–20 %. Để biết nguyên nhân, `RedisVersionedCache` đếm thêm ba metric. Các metric cũ giữ nguyên.
+
+| Metric | Đếm gì |
+|---|---|
+| `petcare.cache.bypass{region, reason}` | Lượt bỏ qua cache, theo lý do: `breaker` (breaker đang mở), `bump-failed` (đang trong một TTL sau lần bump lỗi), `error` (MGET lỗi) |
+| `petcare.cache.bumps{outcome}` | Kết quả tăng phiên bản: `ok`, `breaker-open` (không gửi được), `error` |
+| `petcare.cache.redis{op, outcome}` | Thời gian luồng gọi phải chờ mỗi lệnh Redis, có bucket từ 1 ms đến 2 000 ms |
+
+Thời gian chờ trong `petcare.cache.redis` gồm cả lúc luồng bị đói CPU hoặc JVM dừng vì GC, nên so được với timeout 300 ms. Trong khi đó `lettuce_command_completion_seconds` chỉ đo trên luồng netty.
+
+Khi đo tải, `run.ps1` ghi thêm hai file:
+- `redis.txt`: `INFO`, `LATENCY`, `SLOWLOG` của Redis;
+- `containers.csv`: CPU từng container, lấy bằng `docker stats`.

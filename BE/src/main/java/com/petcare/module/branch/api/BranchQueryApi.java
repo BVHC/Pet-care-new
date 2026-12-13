@@ -55,6 +55,27 @@ public interface BranchQueryApi {
     /** Quota khung: SlotQuota → BranchQuotaDefault → 1 (BR-LH-03). */
     int quotaFor(Long branchId, ServiceGroup group, LocalDate slotDate, LocalTime slotStart);
 
+    /**
+     * Quota của cả một ngày (docs/adr/0177): {@code overrides} = quota riêng theo giờ bắt đầu khung, {@code defaultQuota} =
+     * quota mặc định của nhóm, đã gồm mức 1 khi chưa cấu hình. {@link #quotaAt} cho cùng kết quả với {@link #quotaFor}.
+     */
+    record DayQuotas(int defaultQuota, Map<LocalTime, Integer> overrides) {
+
+        public DayQuotas {
+            overrides = Map.copyOf(overrides);
+        }
+
+        public int quotaAt(LocalTime slotStart) {
+            return overrides.getOrDefault(slotStart, defaultQuota);
+        }
+    }
+
+    /**
+     * Như {@link #quotaFor} cho mọi khung của một ngày, trong hai câu (docs/adr/0177): dùng khi liệt kê khung trống. Đặt
+     * lịch / đổi lịch vẫn dùng {@link #quotaFor} (một khung, dưới khóa). Nhóm Lưu trú → {@link IllegalArgumentException}.
+     */
+    DayQuotas quotasOn(Long branchId, ServiceGroup group, LocalDate date);
+
     // ------------------------------------------------------------------------------------------------------------
     // Tầng 3 cho module ai (07 I-4). Placeholder T55c đã được thay bằng bản thật ở AI-0 (9/11/2026).
     // ------------------------------------------------------------------------------------------------------------
