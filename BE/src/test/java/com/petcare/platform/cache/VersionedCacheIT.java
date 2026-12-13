@@ -33,7 +33,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 /**
  * {@link RedisVersionedCache} trên Redis 7 thật, không cần Spring context (docs/adr/0173): G3 không race đọc cũ - ghi sau,
  * G4 rollback không làm mới, G6 bản cache giả bị bỏ qua, G7 Redis chết vẫn trả dữ liệu, G8 làm mới thất bại thì bỏ qua
- * cache trọn TTL.
+ * cache trọn TTL — chỉ các bản cache phụ thuộc nhóm lỗi (docs/adr/0178).
  */
 @Testcontainers
 class VersionedCacheIT {
@@ -202,6 +202,128 @@ class VersionedCacheIT {
         assertThat(cache.getOrLoad("it", "k", GROUP, TEXT, () -> "db-" + loads.incrementAndGet())).isEqualTo("db-3");
     }
 
+    // ------------------------------------------------- bỏ qua theo từng nhóm khi bump lỗi (docs/adr/0178)
+
+    @Test
+    void failedBumpOnlyBypassesEntriesOfThatGroup() {
+        cache.getOrLoad("it", "a", List.of("grp-a"), TEXT, () -> "a-old");
+        cache.getOrLoad("it", "b", List.of("grp-b"), TEXT, () -> "b-cached");
+
+        lostBump("grp-a");
+        clock.advance(Duration.ofSeconds(60)); // breaker đã đóng, vẫn trong TTL
+
+        assertThat(cache.getOrLoad("it", "b", List.of("grp-b"), TEXT, () -> "b-db"))
+                .as("nhóm khác vẫn dùng cache").isEqualTo("b-cached");
+        assertThat(cache.getOrLoad("it", "a", List.of("grp-a"), TEXT, () -> "a-db"))
+                .as("phiên bản grp-a vẫn khớp bản cũ: chỉ việc bỏ qua chặn được nó").isEqualTo("a-db");
+        assertThat(hits()).isEqualTo(1);
+        assertThat(bypassed("bump-failed")).isEqualTo(1);
+    }
+
+    @Test
+    void entryWithSeveralGroupsIsBypassedWhenAnyFails() {
+        List<String> both = List.of("grp-a", "grp-b");
+        cache.getOrLoad("it", "k", both, TEXT, () -> "old");
+
+        lostBump("grp-b");
+        clock.advance(Duration.ofSeconds(60));
+
+        assertThat(cache.getOrLoad("it", "k", both, TEXT, () -> "db")).isEqualTo("db");
+        assertThat(bypassed("bump-failed")).isEqualTo(1);
+    }
+
+    @Test
+    void bumpWhileBreakerOpenMarksOnlyItsGroups() {
+        cache.getOrLoad("it", "a", List.of("grp-a"), TEXT, () -> "a-old");
+        cache.getOrLoad("it", "b", List.of("grp-b"), TEXT, () -> "b-old");
+        cache.getOrLoad("it", "c", List.of("grp-c"), TEXT, () -> "c-cached");
+
+        lostBump("grp-a"); // mở breaker
+        cache.bumpAfterCommit("grp-b"); // breaker đang mở: không gửi INCR
+        assertThat(meters.counter(RedisVersionedCache.BUMPS, "outcome", "breaker-open").count()).isEqualTo(1);
+        assertThat(redis.hasKey("pc:v:grp-b")).isFalse();
+        clock.advance(Duration.ofSeconds(60));
+
+        assertThat(cache.getOrLoad("it", "c", List.of("grp-c"), TEXT, () -> "c-db")).isEqualTo("c-cached");
+        assertThat(cache.getOrLoad("it", "a", List.of("grp-a"), TEXT, () -> "a-db")).isEqualTo("a-db");
+        assertThat(cache.getOrLoad("it", "b", List.of("grp-b"), TEXT, () -> "b-db")).isEqualTo("b-db");
+        assertThat(bypassed("bump-failed")).isEqualTo(2);
+    }
+
+    @Test
+    void partialBumpMarksOnlyUnconfirmedGroups() {
+        cache.getOrLoad("it", "a", List.of("grp-a"), TEXT, () -> "a-old");
+        cache.getOrLoad("it", "b", List.of("grp-b"), TEXT, () -> "b-old");
+        redis.opsForValue().set("pc:v:grp-b", "not-a-number");
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            cache.bumpAfterCommit("grp-a"); // INCR thành công
+            cache.bumpAfterCommit("grp-b"); // INCR lỗi
+            TransactionSynchronizationUtils.triggerAfterCommit();
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+        redis.delete("pc:v:grp-b"); // phiên bản grp-b quay về khớp bản cũ
+        clock.advance(Duration.ofSeconds(60));
+
+        assertThat(meters.counter(RedisVersionedCache.BUMPS, "outcome", "ok").count()).isEqualTo(1);
+        assertThat(meters.counter(RedisVersionedCache.BUMPS, "outcome", "error").count()).isEqualTo(1);
+        assertThat(cache.getOrLoad("it", "a", List.of("grp-a"), TEXT, () -> "a-new")).isEqualTo("a-new");
+        assertThat(cache.getOrLoad("it", "a", List.of("grp-a"), TEXT, () -> "a-again"))
+                .as("grp-a đã tăng: không bị bỏ qua, lưu và trúng lại").isEqualTo("a-new");
+        assertThat(cache.getOrLoad("it", "b", List.of("grp-b"), TEXT, () -> "b-db")).isEqualTo("b-db");
+        assertThat(bypassed("bump-failed")).as("chỉ grp-b").isEqualTo(1);
+    }
+
+    @Test
+    void entryLoadedAcrossAFailedBumpIsNotStored() {
+        String loaded = cache.getOrLoad("it", "k", List.of("grp-a"), TEXT, () -> {
+            lostBump("grp-a"); // lần sửa commit trong lúc request này đang đọc DB
+            return "maybe-stale";
+        });
+
+        assertThat(loaded).isEqualTo("maybe-stale");
+        assertThat(redis.hasKey("pc:c:it:k")).as("phiên bản vẫn khớp nên không được lưu").isFalse();
+    }
+
+    @Test
+    void tooManyFailedGroupsFallsBackToBypassingEverything() {
+        RedisVersionedCache small = newCache(redis, 3);
+        small.getOrLoad("it", "x", List.of("grp-x"), TEXT, () -> "x-cached");
+
+        lostBump(small, "g1");
+        small.bumpAfterCommit("g2");
+        small.bumpAfterCommit("g3");
+        small.bumpAfterCommit("g4"); // nhóm thứ 4 > trần 3
+        clock.advance(Duration.ofSeconds(60));
+
+        assertThat(small.getOrLoad("it", "x", List.of("grp-x"), TEXT, () -> "x-db"))
+                .as("quá trần: bỏ qua mọi bản cache như trước ADR-0178").isEqualTo("x-db");
+        clock.advance(Duration.ofMinutes(3));
+        assertThat(small.getOrLoad("it", "x", List.of("grp-x"), TEXT, () -> "x-db-2"))
+                .as("hết một TTL thì dùng cache lại").isEqualTo("x-cached");
+    }
+
+    @Test
+    void expiredGroupsAreCleanedBeforeTheLimit() {
+        RedisVersionedCache small = newCache(redis, 3);
+        small.getOrLoad("it", "f", List.of("grp-f"), TEXT, () -> "f-cached");
+
+        lostBump(small, "g1");
+        small.bumpAfterCommit("g2");
+        small.bumpAfterCommit("g3");
+        clock.advance(Duration.ofMinutes(4)); // g1–g3 hết hạn
+        lostBump(small, "g4");
+        small.bumpAfterCommit("g5");
+        clock.advance(Duration.ofSeconds(60));
+
+        assertThat(small.getOrLoad("it", "f", List.of("grp-f"), TEXT, () -> "f-db"))
+                .as("nhóm hết hạn được dọn, không chạm trần").isEqualTo("f-cached");
+        assertThat(small.getOrLoad("it", "k5", List.of("g5"), TEXT, () -> "g5-db")).isEqualTo("g5-db");
+        assertThat(bypassed("bump-failed")).isEqualTo(1);
+    }
+
     @Test
     void redisDownServesFromTheLoaderQuickly() {
         LettuceConnectionFactory dead = connect("127.0.0.1", 1);
@@ -249,9 +371,35 @@ class VersionedCacheIT {
         return timer == null ? 0 : timer.count();
     }
 
+    private double hits() {
+        return meters.counter(RedisVersionedCache.REQUESTS, "region", "it", "result", "hit").count();
+    }
+
+    /** Một lần tăng phiên bản thất bại mà Redis vẫn giữ phiên bản cũ: bản cache cũ của nhóm vẫn khớp vector. */
+    private void lostBump(String group) {
+        lostBump(cache, group);
+    }
+
+    private void lostBump(RedisVersionedCache target, String group) {
+        String key = "pc:v:" + group;
+        String before = redis.opsForValue().get(key);
+        redis.opsForValue().set(key, "not-a-number");
+        target.bumpAfterCommit(group);
+        if (before == null) {
+            redis.delete(key);
+        } else {
+            redis.opsForValue().set(key, before);
+        }
+    }
+
     private RedisVersionedCache newCache(StringRedisTemplate template) {
         return new RedisVersionedCache(template, Jackson2ObjectMapperBuilder.json().build(), clock, meters,
                 new CacheProperties(true, Duration.ofMinutes(3), 30, ""), jwt());
+    }
+
+    private RedisVersionedCache newCache(StringRedisTemplate template, int maxTrackedGroups) {
+        return new RedisVersionedCache(template, Jackson2ObjectMapperBuilder.json().build(), clock, meters,
+                new CacheProperties(true, Duration.ofMinutes(3), 30, ""), jwt(), maxTrackedGroups);
     }
 
     private static JwtProperties jwt() {

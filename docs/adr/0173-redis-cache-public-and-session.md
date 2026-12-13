@@ -2,6 +2,7 @@
 
 - **Trạng thái:** Proposed (BE-1, 6/12/2026)
 - **Liên quan:** ADR-0172 (bài đo k6: BE bão hòa ~150 req/s, mỗi request có token lấy kết nối Hikari 2 lần), ADR-0003 / ADR-0091 (tra phiên ở mỗi request — **thay phần "đọc DB mỗi request"**), ADR-0046 dòng 70 và ADR-0071 dòng 63 ("không cache" — **thay cho các endpoint công khai**), ADR-0100 (Redis, breaker fail-open), ADR-0154 (việc chạy sau commit), D056 (Redis không mật khẩu, mở cổng).
+- **Thay một phần:** D7 phần "bỏ qua cache toàn BE" thay bởi ADR-0178 (chỉ bỏ qua bản cache của nhóm bump lỗi).
 - **Triển khai:** `platform/cache/` (mới), `SessionAuthenticationService`, `SessionService`, `RefreshTokenService`, `Account` / `StaffProfile` + `AccountCacheInvalidation`; facade `PublicCatalogCache`, `PublicBranchCache`, `PublicContentCache` + listener `*CacheInvalidation` trên entity của catalog / branch / content (module BE-2, ghi ở `06` §6); `StockLedger`, `StockReservationDao`. Không migration, không đổi contract.
 
 ## Bối cảnh

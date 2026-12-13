@@ -8,9 +8,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -18,6 +20,7 @@ import java.util.stream.Stream;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
@@ -48,8 +51,9 @@ import lombok.extern.slf4j.Slf4j;
  *   <li><b>Ký:</b> Redis không mật khẩu và mở cổng (D056), nên mỗi bản cache mang HMAC-SHA256 trên khóa + nội dung;
  *   bản giả hoặc bị chép sang khóa khác bị bỏ qua như miss.</li>
  *   <li><b>Lỗi:</b> fail-open như {@code RedisRateLimiter}: Redis lỗi / quá timeout thì đọc DB và bỏ qua Redis
- *   {@code breaker-seconds} giây. Không tăng được phiên bản sau một lần sửa (Redis lỗi hoặc breaker đang mở) thì bỏ qua
- *   cache trọn một TTL, để không bản cache cũ nào còn được trả.</li>
+ *   {@code breaker-seconds} giây. Không tăng được phiên bản của một nhóm sau một lần sửa (Redis lỗi hoặc breaker đang
+ *   mở) thì bỏ qua các bản cache phụ thuộc <b>nhóm đó</b> trọn một TTL (docs/adr/0178), để không bản cache cũ nào còn
+ *   được trả; bản cache của nhóm khác vẫn dùng.</li>
  *   <li><b>Metric chẩn đoán</b> (chỉ thêm, không đổi metric cũ): {@value #BYPASS} theo lý do bỏ qua, {@value #BUMPS} theo
  *   kết quả tăng phiên bản, {@value #REDIS} = thời gian mỗi lệnh Redis do chính luồng gọi chờ (gồm cả lúc luồng bị đói CPU
  *   hay JVM dừng vì GC), có bucket quanh timeout 300 ms.</li>
@@ -82,13 +86,31 @@ public class RedisVersionedCache implements VersionedCache {
     private final Duration breakerOpen;
     private final byte[] hmacKey;
 
+    /** Số nhóm lỗi tối đa được nhớ riêng (docs/adr/0178); vượt thì bỏ qua mọi bản cache một TTL như trước. */
+    static final int MAX_TRACKED_GROUPS = 10_000;
+    /** Từ cỡ này trở lên, mỗi lần đánh dấu dọn các nhóm đã hết hạn trước. */
+    private static final int CLEANUP_THRESHOLD = 1_024;
+
     /** Redis lỗi: không gọi Redis tới thời điểm này. */
     private volatile Instant unavailableUntil = Instant.MIN;
-    /** Một lần tăng phiên bản thất bại: không dùng bản cache nào tới thời điểm này. */
-    private volatile Instant bypassUntil = Instant.MIN;
+    /**
+     * Nhóm phiên bản không tăng được → hạn bỏ qua (docs/adr/0178): bản cache phụ thuộc nhóm này có thể còn trong Redis
+     * với phiên bản cũ, nên không dùng tới hết một TTL. Bản cache không phụ thuộc nhóm này không bị ảnh hưởng.
+     */
+    private final ConcurrentHashMap<String, Instant> failedGroups = new ConcurrentHashMap<>();
+    /** Dự phòng khi quá {@link #maxTrackedGroups} nhóm lỗi: không dùng bản cache nào tới thời điểm này. */
+    private volatile Instant bypassAllUntil = Instant.MIN;
+    private final int maxTrackedGroups;
 
+    @Autowired
     public RedisVersionedCache(StringRedisTemplate redis, ObjectMapper mapper, Clock clock, MeterRegistry meters,
             CacheProperties properties, JwtProperties jwt) {
+        this(redis, mapper, clock, meters, properties, jwt, MAX_TRACKED_GROUPS);
+    }
+
+    /** Cho IT: trần số nhóm lỗi nhỏ để thử nhánh dự phòng. */
+    RedisVersionedCache(StringRedisTemplate redis, ObjectMapper mapper, Clock clock, MeterRegistry meters,
+            CacheProperties properties, JwtProperties jwt, int maxTrackedGroups) {
         this.redis = redis;
         this.mapper = mapper;
         this.clock = clock;
@@ -96,6 +118,7 @@ public class RedisVersionedCache implements VersionedCache {
         this.ttl = properties.ttl();
         this.breakerOpen = Duration.ofSeconds(properties.breakerSeconds());
         this.hmacKey = hmacKey(properties.hmacSecret(), jwt.secret());
+        this.maxTrackedGroups = maxTrackedGroups;
     }
 
     @Override
@@ -106,7 +129,7 @@ public class RedisVersionedCache implements VersionedCache {
             bypass(region, "breaker");
             return loader.get();
         }
-        if (now.isBefore(bypassUntil)) {
+        if (bypassed(versionKeys, now)) {
             bypass(region, "bump-failed");
             return loader.get();
         }
@@ -142,7 +165,9 @@ public class RedisVersionedCache implements VersionedCache {
         }
         count(region, "miss");
         T value = loader.get();
-        if (value != null && storeIf.test(value)) {
+        // Một nhóm hỏng tăng phiên bản trong lúc nạp: DB có thể đã đọc trước lần sửa đó, vector "versions" vẫn khớp
+        // trong Redis, nên không lưu (docs/adr/0178).
+        if (value != null && storeIf.test(value) && !bypassed(versionKeys, Instant.now(clock))) {
             store(now, entryKey, versions, value);
         }
         return value;
@@ -165,18 +190,22 @@ public class RedisVersionedCache implements VersionedCache {
         TransactionSynchronizationManager.registerSynchronization(pending);
     }
 
-    /** Tăng phiên bản; thất bại thì bỏ qua cache trọn một TTL (bản cache cũ có thể còn trong Redis). */
+    /**
+     * Tăng phiên bản; nhóm nào không chắc đã tăng (lệnh lỗi / quá giờ, nhóm chưa kịp gửi, breaker đang mở) thì bỏ qua
+     * bản cache phụ thuộc nhóm đó trọn một TTL (bản cache cũ có thể còn trong Redis), docs/adr/0178.
+     */
     void bump(Set<String> versionKeys) {
         Instant now = Instant.now(clock);
         if (now.isBefore(unavailableUntil)) {
             meters.counter(BUMPS, "outcome", "breaker-open").increment(versionKeys.size());
-            bypassFor(now, "breaker đang mở");
+            markFailed(versionKeys, now, "breaker đang mở");
             return;
         }
+        List<String> pending = new ArrayList<>(versionKeys);
         int done = 0;
         Timer.Sample sample = Timer.start(meters);
         try {
-            for (String versionKey : versionKeys) {
+            for (String versionKey : pending) {
                 sample = Timer.start(meters);
                 redis.opsForValue().increment(VERSION_PREFIX + versionKey);
                 sample.stop(redisTimer("incr", "ok"));
@@ -186,15 +215,63 @@ public class RedisVersionedCache implements VersionedCache {
         } catch (RuntimeException ex) {
             sample.stop(redisTimer("incr", outcome(ex)));
             meters.counter(BUMPS, "outcome", "ok").increment(done);
-            meters.counter(BUMPS, "outcome", "error").increment(versionKeys.size() - done);
+            meters.counter(BUMPS, "outcome", "error").increment(pending.size() - done);
             trip(now, ex);
-            bypassFor(now, ex.toString());
+            // Nhóm đã INCR xong thì bản cũ của nó đã hết hiệu lực; nhóm lỗi (có thể đã tăng nhưng quá giờ) và nhóm sau
+            // nó thì chưa chắc.
+            markFailed(pending.subList(done, pending.size()), now, ex.toString());
         }
     }
 
-    private void bypassFor(Instant now, String reason) {
-        bypassUntil = now.plus(ttl);
-        log.warn("CACHE_BUMP_FAILED: không làm mới được phiên bản, bỏ qua cache {}s ({})", ttl.toSeconds(), reason);
+    /** Ghi nhớ các nhóm không tăng được tới {@code now + ttl}; quá {@link #maxTrackedGroups} nhóm thì bỏ qua mọi bản cache. */
+    private void markFailed(Collection<String> groups, Instant now, String reason) {
+        Instant until = now.plus(ttl);
+        if (failedGroups.size() >= CLEANUP_THRESHOLD) {
+            purgeExpired(now);
+        }
+        for (String group : groups) {
+            failedGroups.merge(group, until, (a, b) -> a.isAfter(b) ? a : b);
+        }
+        if (failedGroups.size() > maxTrackedGroups) {
+            purgeExpired(now);
+        }
+        if (failedGroups.size() > maxTrackedGroups) {
+            bypassAllUntil = until;
+            log.warn("CACHE_BUMP_FAILED: quá {} nhóm lỗi, bỏ qua mọi bản cache {}s ({})", maxTrackedGroups,
+                    ttl.toSeconds(), reason);
+            return;
+        }
+        log.warn("CACHE_BUMP_FAILED: không làm mới được phiên bản {}, bỏ qua bản cache của các nhóm này {}s ({})",
+                groups, ttl.toSeconds(), reason);
+    }
+
+    /**
+     * Xóa nhóm đã hết hạn. {@code remove(key, value)} chỉ xóa khi hạn chưa bị luồng khác gia hạn trong lúc duyệt, nên
+     * không bao giờ quên một nhóm còn trong hạn.
+     */
+    private void purgeExpired(Instant now) {
+        failedGroups.forEach((group, expiry) -> {
+            if (!now.isBefore(expiry)) {
+                failedGroups.remove(group, expiry);
+            }
+        });
+    }
+
+    /** Bản cache phụ thuộc một nhóm đang trong hạn bỏ qua (hoặc đang bỏ qua tất cả). */
+    private boolean bypassed(List<String> versionKeys, Instant now) {
+        if (now.isBefore(bypassAllUntil)) {
+            return true;
+        }
+        if (failedGroups.isEmpty()) {
+            return false;
+        }
+        for (String versionKey : versionKeys) {
+            Instant until = failedGroups.get(versionKey);
+            if (until != null && now.isBefore(until)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void store(Instant now, String entryKey, List<String> versions, Object value) {
