@@ -23,7 +23,7 @@ const clampSize = (w: number, h: number) => ({
 /** Cửa sổ chat của mascot: tin nhắn, gợi ý nhanh, ô nhập và dòng thông báo bắt buộc BR-AI-25. Đổi cỡ bằng kéo góc trên trái, phím mũi tên, bấm đúp để về mặc định. */
 export function ChatWindow({ chat, onClose }: { chat: ReturnType<typeof useChat>; onClose: () => void }) {
   const [text, setText] = useState('')
-  const [noticeCollapsed, setNoticeCollapsed] = useState(false)
+  // const [noticeCollapsed, setNoticeCollapsed] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLElement>(null)
   const drag = useRef<{ x: number; y: number; w: number; h: number } | null>(null)
@@ -119,7 +119,7 @@ export function ChatWindow({ chat, onClose }: { chat: ReturnType<typeof useChat>
       </div>
 
       {/* BR-AI-25: luôn hiện khi còn chạy gói free của nhà cung cấp; cho phép thu gọn sau khi đọc. */}
-      <div className="flex items-start gap-1.5 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-900 border-b border-amber-100">
+      {/* <div className="flex items-start gap-1.5 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-900 border-b border-amber-100">
         <Info size={13} className="mt-px shrink-0" aria-hidden />
         <span className="min-w-0 flex-1">
           {noticeCollapsed ? 'Thông báo về dữ liệu gửi Google AI.' : AI_PROVIDER_NOTICE}
@@ -131,7 +131,7 @@ export function ChatWindow({ chat, onClose }: { chat: ReturnType<typeof useChat>
         >
           {noticeCollapsed ? 'Chi tiết' : 'Thu gọn'}
         </button>
-      </div>
+      </div> */}
 
       <div role="log" aria-live="polite" className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#fdfbf9] text-xs">
         {chat.entries.map((entry) => (
