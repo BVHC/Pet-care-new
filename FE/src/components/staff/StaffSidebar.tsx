@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Bell, ConciergeBell, Keyboard, LayoutDashboard, LogOut, MapPin, Moon, PanelLeft, PanelLeftClose, Scissors,
@@ -242,6 +242,22 @@ function StaffBranchLine({ branchId }: { branchId: number }) {
   );
 }
 
+function StaffMiniAvatar({ avatarUrl, size = 'md' }: { avatarUrl?: string | null; size?: 'sm' | 'md' }) {
+  const [broken, setBroken] = useState(false);
+  const src = avatarUrl?.trim();
+  if (src && !broken) {
+    return (
+      <img
+        src={src}
+        alt=""
+        onError={() => setBroken(true)}
+        className={size === 'sm' ? 'h-6 w-6 rounded-full object-cover' : 'h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-(--ws-line)'}
+      />
+    );
+  }
+  return size === 'sm' ? <UserRound className="h-4 w-4" /> : null;
+}
+
 function SidebarFooter({
   user,
   collapsed,
@@ -265,22 +281,25 @@ function SidebarFooter({
   return (
     <div className="shrink-0 border-t border-(--ws-line) p-3">
       {!collapsed && (
-        <>
-          <p className="truncate text-sm font-semibold">{user.name}</p>
-          <p className="truncate text-xs text-(--ws-ink-3)">{ROLE_LABELS[user.role]}</p>
-          {branchId != null ? (
-            <StaffBranchLine branchId={branchId} />
-          ) : (user.role === 'ADMIN' || user.role === 'SUPER_MANAGER') && (
-            <p className="mt-1 flex items-center gap-1 text-xs font-medium text-(--ws-ink-2)">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-(--ws-ink-3)" aria-hidden />
-              <span className="truncate">Toàn chuỗi</span>
-            </p>
-          )}
-        </>
+        <div className="flex items-center gap-2.5">
+          {user.avatarUrl?.trim() && <StaffMiniAvatar key={user.avatarUrl} avatarUrl={user.avatarUrl} />}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">{user.name}</p>
+            <p className="truncate text-xs text-(--ws-ink-3)">{ROLE_LABELS[user.role]}</p>
+            {branchId != null ? (
+              <StaffBranchLine branchId={branchId} />
+            ) : (user.role === 'ADMIN' || user.role === 'SUPER_MANAGER') && (
+              <p className="mt-1 flex items-center gap-1 text-xs font-medium text-(--ws-ink-2)">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-(--ws-ink-3)" aria-hidden />
+                <span className="truncate">Toàn chuỗi</span>
+              </p>
+            )}
+          </div>
+        </div>
       )}
       <div className={cn('flex items-center gap-1', collapsed && 'flex-col', !collapsed && 'mt-2')}>
         <Link to="/admin/profile" onClick={onNavigate} className={ICON_BUTTON} aria-label="Hồ sơ cá nhân" title="Hồ sơ cá nhân">
-          <UserRound className="h-4 w-4" />
+          {collapsed ? <StaffMiniAvatar key={user.avatarUrl ?? 'none'} avatarUrl={user.avatarUrl} size="sm" /> : <UserRound className="h-4 w-4" />}
         </Link>
         <button type="button" className={ICON_BUTTON} onClick={onToggleTheme} aria-label={themeLabel} title={themeLabel}>
           {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}

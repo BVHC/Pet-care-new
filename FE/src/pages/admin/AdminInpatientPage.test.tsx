@@ -52,21 +52,25 @@ describe('danh sách và chi tiết (inpatient-v1 #2, #3, #6, #10)', () => {
 });
 
 describe('VET: nhập viện, y lệnh, theo dõi, xuất viện', () => {
-  it('nhập viện từ lượt khám: BE đòi chuồng điều trị mà VET chưa xem được danh sách chuồng, nên hộp thoại nói rõ và hiện nguyên lỗi BE (không có ô gõ mã chuồng)', async () => {
+  it('nhập viện từ lượt khám: phải chọn chuồng điều trị trống (GET /kennels mở cho VET), chọn chuồng C-03 thì nhập viện thành công', async () => {
     spyServices();
     const { user } = await renderPage('doctor@store1.vn');
     await screen.findByText('Chưa có thú nào đang nội trú');
 
     await user.click(screen.getByRole('button', { name: 'Nhập viện' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nhập viện' });
-    expect(within(dialog).getByText(/chưa chọn được chuồng điều trị/i)).toBeInTheDocument();
     await user.click(await within(dialog).findByRole('radio', { name: /Lu/ }));
     await user.selectOptions(within(dialog).getByLabelText('Dịch vụ nội trú'), '7101');
     await user.click(within(dialog).getByRole('button', { name: 'Nhập viện' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Chọn chuồng điều trị.');
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Nhập viện từ lượt khám phải chọn chuồng điều trị');
-    expect(screen.getByRole('dialog', { name: 'Nhập viện' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Xem ca NT-/ })).not.toBeInTheDocument();
+    const kennelSelect = within(dialog).getByLabelText('Chuồng điều trị');
+    await waitFor(() => expect(within(kennelSelect).getByRole('option', { name: /C-03/ })).toBeInTheDocument());
+    await user.selectOptions(kennelSelect, '3');
+    await user.click(within(dialog).getByRole('button', { name: 'Nhập viện' }));
+
+    expect(await screen.findByText(/Đã nhập viện Lu/)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Xem ca NT-/ })).toHaveTextContent('chuồng C-03');
   });
 
   it('nhập viện từ đặt chỗ lưu trú đang CHECKED_IN (Cốm): chuyển sang tab đặt chỗ, ca mới giữ chuồng của đặt chỗ', async () => {

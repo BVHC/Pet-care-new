@@ -8,6 +8,7 @@ import { useArticle } from '../../../shared/hooks/useArticles';
 import { useArticlexMutation } from '../../../shared/hooks/useArticlex';
 import { ARTICLEX_LIMITS } from '../../../shared/types/articlex';
 import { ARTICLE_STATUS_LABELS } from '../../../shared/types/content';
+import { ArticleCoverPreview } from './ArticleFields';
 import { formatDateTimeVn } from './format';
 import { previewDocument } from './preview';
 
@@ -77,6 +78,7 @@ export function ReviewDialog({
               <InfoRow label="Trạng thái" value={<StatusBadge status={ARTICLE_STATUS_LABELS[article.status]} variant={article.status === 'PENDING_REVIEW' ? 'info' : 'neutral'} />} />
             </div>
             {article.summary && <p className="text-sm text-(--text-secondary)">{article.summary}</p>}
+            <ArticleCoverPreview key={article.coverImageUrl ?? ''} url={article.coverImageUrl} />
             <iframe title="Nội dung bài viết" sandbox="" srcDoc={previewDocument(article.content)} className="h-52 w-full rounded-lg border border-(--border-color) bg-white" />
             {rejecting && (
               <Field label="Lý do từ chối" error={noteError} hint={`${note.length}/${ARTICLEX_LIMITS.reviewNote}`}>

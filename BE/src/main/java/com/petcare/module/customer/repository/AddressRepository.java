@@ -1,6 +1,7 @@
 package com.petcare.module.customer.repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -47,4 +48,18 @@ public interface AddressRepository extends JpaRepository<Address, Long> {
     @Modifying(flushAutomatically = true)
     @Query(value = "DELETE FROM addresses WHERE customer_id = :customerId", nativeQuery = true)
     int deleteByCustomer(@Param("customerId") Long customerId);
+
+    @Modifying(flushAutomatically = true)
+    @Query(value = "DELETE FROM addresses WHERE id IN (:ids)", nativeQuery = true)
+    int deleteByIdIn(@Param("ids") Collection<Long> ids);
+
+    @Modifying(flushAutomatically = true)
+    @Query(value = "UPDATE addresses SET customer_id = :targetId, is_default = false, updated_at = :now WHERE customer_id = :sourceId",
+            nativeQuery = true)
+    int reassignCustomerAsNonDefault(@Param("sourceId") Long sourceId, @Param("targetId") Long targetId,
+            @Param("now") Instant now);
+
+    @Modifying(flushAutomatically = true)
+    @Query(value = "UPDATE addresses SET is_default = true, updated_at = :now WHERE id = :id", nativeQuery = true)
+    int markDefaultById(@Param("id") Long id, @Param("now") Instant now);
 }

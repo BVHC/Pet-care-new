@@ -35,6 +35,7 @@ import com.petcare.module.payment.dto.PaymentTransactionResponse;
 import com.petcare.module.payment.dto.PaymentTransactionResponse.VietQrInfo;
 import com.petcare.module.payment.dto.PaymentTransactionStatus;
 import com.petcare.module.payment.gateway.PaymentProperties;
+import com.petcare.module.payment.gateway.StripeCheckoutClient;
 import com.petcare.module.payment.gateway.VietQrProperties;
 import com.petcare.module.payment.repository.PaymentTransactionDao;
 import com.petcare.module.payment.repository.PaymentTransactionDao.TransactionRow;
@@ -128,7 +129,20 @@ class OnlinePaymentServiceTest {
         ArgumentCaptor<SessionRequest> captor = ArgumentCaptor.forClass(SessionRequest.class);
         verify(gateway).createSession(captor.capture());
         assertThat(captor.getValue()).isEqualTo(new SessionRequest("TT261200007", 180_000,
-                "Thanh toan don hang DO-2611-00001", NOW_MICROS.plusSeconds(15 * 60), "203.0.113.7", NOW_MICROS));
+                "Thanh toan don hang DO-2611-00001", NOW_MICROS.plusSeconds(15 * 60), "203.0.113.7", NOW_MICROS, 41L));
+    }
+
+    @Test
+    void persistsAndReturnsAdjustedProviderExpiry() {
+        target(OnlineOrderStatus.PENDING_PAYMENT, NOW.plusSeconds(3600));
+        Instant providerExpiry = NOW_MICROS.plusSeconds(31 * 60);
+        String redirect = "https://checkout.stripe.example/session";
+        when(gateway.createSession(any())).thenReturn(new PaymentSession(redirect, providerExpiry));
+
+        var session = service.startPayment(ONLINE_ID, "203.0.113.7");
+
+        verify(transactions).setRedirectUrlAndExpiry(41L, redirect, providerExpiry);
+        assertThat(session.expiresAt()).isEqualTo(providerExpiry);
     }
 
     // ================================================================ #1 lỗi (thứ tự D4)
@@ -259,5 +273,43 @@ class OnlinePaymentServiceTest {
         assertThat(response.vietQr()).isEqualTo(new VietQrInfo(
                 "https://img.vietqr.io/image/970422-0123456789-compact2.png?amount=180000&addInfo=TT261200007&accountName=PET%20CARE",
                 "970422", "MB Bank", "0123456789", "PET CARE", "TT261200007"));
+    }
+
+    @Test
+    void startPaymentStripeUsesStripeCheckoutAlongsideVnpayGateway() {
+        StripeCheckoutClient stripeCheckout = mock(StripeCheckoutClient.class);
+        when(stripeCheckout.isConfigured()).thenReturn(true);
+        Instant stripeExpiry = NOW_MICROS.plusSeconds(31 * 60);
+        when(stripeCheckout.createSession(any()))
+                .thenReturn(new PaymentSession("https://checkout.stripe.com/c/pay/cs_test_123", stripeExpiry));
+        service = new OnlinePaymentService(onlineOrders, transactions, gateway,
+                new PaymentProperties("VNPAY", "TESTCODE", "secret", null, "http://localhost/return", null),
+                vietQrProps, stripeCheckout, codes, config, customers, scope, Clock.fixed(NOW, ZoneOffset.UTC));
+        target(OnlineOrderStatus.PENDING_PAYMENT, NOW.plusSeconds(3600), OnlinePaymentMethod.STRIPE);
+
+        PaymentSessionResponse session = service.startPayment(ONLINE_ID, "127.0.0.1");
+
+        verifyNoInteractions(gateway);
+        verify(transactions).insertPending("TT261200007", ONLINE_ID, "STRIPE", 180_000,
+                NOW_MICROS.plusSeconds(15 * 60), NOW_MICROS);
+        verify(transactions).setRedirectUrlAndExpiry(41L, "https://checkout.stripe.com/c/pay/cs_test_123",
+                stripeExpiry);
+        assertThat(session.redirectUrl()).isEqualTo("https://checkout.stripe.com/c/pay/cs_test_123");
+        assertThat(session.expiresAt()).isEqualTo(stripeExpiry);
+    }
+
+    @Test
+    void startPaymentStripeThrowsBrTg11WhenNotConfigured() {
+        StripeCheckoutClient stripeCheckout = mock(StripeCheckoutClient.class);
+        when(stripeCheckout.isConfigured()).thenReturn(false);
+        service = new OnlinePaymentService(onlineOrders, transactions, gateway,
+                new PaymentProperties("VNPAY", "TESTCODE", "secret", null, "http://localhost/return", null),
+                vietQrProps, stripeCheckout, codes, config, customers, scope, Clock.fixed(NOW, ZoneOffset.UTC));
+        target(OnlineOrderStatus.PENDING_PAYMENT, NOW.plusSeconds(3600), OnlinePaymentMethod.STRIPE);
+
+        assertThatThrownBy(() -> service.startPayment(ONLINE_ID, null))
+                .isInstanceOfSatisfying(BusinessRuleViolationException.class,
+                        e -> assertThat(e.getRuleId()).isEqualTo("BR-TG-11"));
+        verifyNoInteractions(codes, transactions, gateway);
     }
 }

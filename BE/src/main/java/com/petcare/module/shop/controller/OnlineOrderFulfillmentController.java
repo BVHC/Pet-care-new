@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.petcare.module.shop.api.OnlineOrderStatus;
+import com.petcare.module.shop.dto.OnlineOrderListScope;
 import com.petcare.module.shop.dto.OnlineOrderResponse;
 import com.petcare.module.shop.dto.OnlineOrderSummaryResponse;
 import com.petcare.module.shop.dto.ReasonRequest;
@@ -44,8 +45,10 @@ public class OnlineOrderFulfillmentController {
     }
 
     @Operation(operationId = "listOnlineOrders", tags = "Online order fulfillment", summary = "Danh sách đơn online của chi nhánh",
-            description = "UC65 · BR-BH-11. Actor: A05, A06. Quyền: A06 của chi nhánh xử lý; A05 chỉ xem. Chuyển trạng thái: —. Tự lấy chi nhánh của người gọi. `status` vắng = `PAID` + `PROCESSING` + `DELIVERY_FAILED` (việc cần làm). Cũ nhất trước.",
+            description = "UC65 · BR-BH-11. Actor: A05, A06. Quyền: A06 của chi nhánh xử lý; A05 chỉ xem. Chuyển trạng thái: —. Tự lấy chi nhánh của người gọi. `status` và `scope` vắng = `PAID` + `PROCESSING` + `DELIVERY_FAILED` (việc cần làm).",
             parameters = {@Parameter(name = "status", in = ParameterIn.QUERY, example = "PAID"),
+                    @Parameter(name = "scope", in = ParameterIn.QUERY, example = "HISTORY"),
+                    @Parameter(name = "q", in = ParameterIn.QUERY, example = "DO-2612"),
                     @Parameter(name = "page", in = ParameterIn.QUERY, example = "0"),
                     @Parameter(name = "size", in = ParameterIn.QUERY, example = "20")})
     @ApiErrorDoc(status = 400)
@@ -53,9 +56,12 @@ public class OnlineOrderFulfillmentController {
     @GetMapping
     @PreAuthorize(VIEW)
     public ApiResponse<PageResponse<OnlineOrderSummaryResponse>> listOnlineOrders(
-            @RequestParam(required = false) OnlineOrderStatus status, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(required = false) OnlineOrderStatus status,
+            @RequestParam(required = false) OnlineOrderListScope scope,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(orders.list(status, page, size), "Danh sách đơn online của chi nhánh");
+        return ApiResponse.ok(orders.list(status, scope, q, page, size), "Danh sách đơn online của chi nhánh");
     }
 
     @Operation(operationId = "getOnlineOrder", tags = "Online order fulfillment", summary = "Chi tiết đơn online (nhân viên)",

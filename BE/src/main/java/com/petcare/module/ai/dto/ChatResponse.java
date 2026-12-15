@@ -41,7 +41,26 @@ public record ChatResponse(
 
         @Schema(description = "Nguồn của câu trả lời (BR-AI-34), trường tùy chọn; không có với OUT_OF_SCOPE và UNAVAILABLE",
                 nullable = true)
-        ChatSourceType sourceType) {
+        ChatSourceType sourceType,
+
+        @Schema(description = "Danh sách thẻ sản phẩm gợi ý hoặc khớp giá sản phẩm", nullable = true)
+        List<ChatProductCard> recommendedProducts,
+
+        @Schema(description = "Nút điều hướng theo ngữ cảnh trả lời", nullable = true)
+        ChatActionLink actionLink,
+
+        @Schema(description = "Id thú cưng vừa xác định trong lượt hỏi để FE nhớ cho câu tiếp theo", nullable = true)
+        Long resolvedPetId,
+
+        @Schema(description = "Ý định đang chờ chọn thú khi NEED_PET_CHOICE", nullable = true)
+        String petChoiceIntent) {
+
+    public ChatResponse(ChatResult result, String answer, List<ChatSource> sources, String disclaimer,
+            boolean bookingHint, List<EmergencyBranch> emergencyBranches, List<PetChoice> pets,
+            ChatSourceType sourceType) {
+        this(result, answer, sources, disclaimer, bookingHint, emergencyBranches, pets, sourceType, List.of(), null,
+                null, null);
+    }
 
     /**
      * Câu mẫu cố định của {@code result}; {@code bookingHint} cho giao diện hiện nút "Đặt lịch khám". Nguồn suy từ
@@ -62,6 +81,14 @@ public record ChatResponse(
                 ChatSourceType.DATABASE);
     }
 
+    /** {@code ANSWERED} từ CSDL kèm thẻ sản phẩm và nút hành động. */
+    public static ChatResponse database(String answer, List<ChatProductCard> recommendedProducts,
+            ChatActionLink actionLink) {
+        return new ChatResponse(ChatResult.ANSWERED, answer, List.of(), null, false, List.of(), List.of(),
+                ChatSourceType.DATABASE, recommendedProducts == null ? List.of() : List.copyOf(recommendedProducts),
+                actionLink, null, null);
+    }
+
     /** {@code EMERGENCY}: cảnh báo cố định kèm chi nhánh nhận cấp cứu (BR-AI-03). */
     public static ChatResponse emergency(String warning, List<EmergencyBranch> branches) {
         return new ChatResponse(ChatResult.EMERGENCY, warning, List.of(), null, false, List.copyOf(branches), List.of(),
@@ -73,10 +100,29 @@ public record ChatResponse(
         return canned(ChatResult.PERSONAL, answer, bookingHint);
     }
 
+    /** {@code PERSONAL} mở rộng: có thể kèm thẻ sản phẩm, nút điều hướng và id thú vừa xác định. */
+    public static ChatResponse personal(String answer, boolean bookingHint,
+            List<ChatProductCard> recommendedProducts, ChatActionLink actionLink, Long resolvedPetId) {
+        return new ChatResponse(ChatResult.PERSONAL, answer, List.of(), null, bookingHint, List.of(), List.of(),
+                ChatSourceType.DATABASE, recommendedProducts == null ? List.of() : List.copyOf(recommendedProducts),
+                actionLink, resolvedPetId, null);
+    }
+
     /** {@code NEED_PET_CHOICE}: hỏi lại thú nào, kèm các thú để giao diện cho chọn (BR-AI-27). */
     public static ChatResponse needPetChoice(String question, List<PetChoice> pets) {
         return new ChatResponse(ChatResult.NEED_PET_CHOICE, question, List.of(), null, false, List.of(),
                 List.copyOf(pets), ChatSourceType.DATABASE);
+    }
+
+    /** {@code NEED_PET_CHOICE} kèm ý định đang chờ chọn thú ({@code VACCINATION_SCHEDULE} / {@code PRODUCT_RECOMMENDATION}). */
+    public static ChatResponse needPetChoice(String question, List<PetChoice> pets, String petChoiceIntent) {
+        return new ChatResponse(ChatResult.NEED_PET_CHOICE, question, List.of(), null, false, List.of(),
+                List.copyOf(pets), ChatSourceType.DATABASE, List.of(), null, null, petChoiceIntent);
+    }
+
+    public ChatResponse withResolvedPetId(Long petId) {
+        return new ChatResponse(result, answer, sources, disclaimer, bookingHint, emergencyBranches, pets, sourceType,
+                recommendedProducts, actionLink, petId, petChoiceIntent);
     }
 
     /**

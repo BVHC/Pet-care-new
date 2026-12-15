@@ -280,6 +280,24 @@ public class InventoryQueryRepository {
                 """, new MapSqlParameterSource("productIds", productIds).addValue("today", today), Long.class));
     }
 
+    /** Mọi biến động của một lô theo thứ tự thời gian tăng dần (BR-KO-13). */
+    public List<com.petcare.module.inventory.api.StockQueryApi.LotMovement> findMovementsOfLot(long lotId) {
+        return jdbc.query("""
+                SELECT id, movement_type, quantity_delta, balance_after, source_type, source_id, created_by, created_at
+                FROM stock_movements
+                WHERE stock_lot_id = :lotId
+                ORDER BY created_at ASC, id ASC
+                """, new MapSqlParameterSource("lotId", lotId), (rs, i) -> new com.petcare.module.inventory.api.StockQueryApi.LotMovement(
+                rs.getLong("id"),
+                rs.getString("movement_type"),
+                rs.getInt("quantity_delta"),
+                rs.getInt("balance_after"),
+                rs.getString("source_type"),
+                rs.getLong("source_id"),
+                rs.getLong("created_by"),
+                rs.getTimestamp("created_at").toInstant()));
+    }
+
     /** Còn số dư ở bất kỳ chi nhánh nào, kể cả lô đã hết hạn (BR-SP-05: vẫn phải xử lý lô đó). */
     public boolean hasStockAnywhere(long productId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
@@ -377,5 +395,34 @@ public class InventoryQueryRepository {
     /** Lô có hạn không muộn hơn {@code warnDate} (gồm đã hết hạn); lô không hạn (mặc định) thì không. */
     static boolean lotExpiringSoon(LocalDate expiry, LocalDate warnDate) {
         return expiry != null && !expiry.isAfter(warnDate);
+    }
+
+    /** Tổng số mặt hàng còn tồn > 0 và tổng số lượng mọi lô (kể cả lô hết hạn) tại chi nhánh (BR-CN-07, BR-CN-08). */
+    public com.petcare.module.inventory.api.StockQueryApi.StockTotals sumQuantityByBranch(long branchId) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(DISTINCT i.product_id) AS product_count, COALESCE(SUM(l.quantity), 0) AS total_quantity
+                FROM stock_lots l
+                JOIN inventory_items i ON i.id = l.inventory_item_id
+                WHERE i.branch_id = :branchId AND l.quantity > 0
+                """, new MapSqlParameterSource("branchId", branchId),
+                (rs, rowNum) -> new com.petcare.module.inventory.api.StockQueryApi.StockTotals(
+                        rs.getLong("product_count"), rs.getLong("total_quantity")));
+    }
+
+    /** Số phiếu chuyển kho {@code IN_TRANSIT} liên quan tới chi nhánh (nguồn hoặc đích). */
+    public long countInTransitTransfersByBranch(long branchId) {
+        Long count = jdbc.queryForObject("""
+                SELECT count(*) FROM stock_transfers
+                WHERE status = 'IN_TRANSIT' AND (source_branch_id = :branchId OR dest_branch_id = :branchId)
+                """, new MapSqlParameterSource("branchId", branchId), Long.class);
+        return count == null ? 0 : count;
+    }
+
+    /** Số phiên kiểm kê {@code OPEN} của chi nhánh. */
+    public long countOpenStockCountsByBranch(long branchId) {
+        Long count = jdbc.queryForObject("""
+                SELECT count(*) FROM stock_counts WHERE branch_id = :branchId AND status = 'OPEN'
+                """, new MapSqlParameterSource("branchId", branchId), Long.class);
+        return count == null ? 0 : count;
     }
 }

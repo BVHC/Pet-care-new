@@ -121,7 +121,7 @@ const payOnlineOrder: MockHandler = (req) => {
     transactionId: nextId(s, 'txn'),
     code: docCode(s, 'TT', now),
     onlineOrderId: id,
-    gateway: isVietQr ? 'VIETQR' : 'VNPAY',
+    gateway: isVietQr ? 'VIETQR' : order.paymentMethod === 'STRIPE' ? 'STRIPE' : 'VNPAY',
     amount: totalOf(order),
     status: 'PENDING',
     gatewayTxnId: null,

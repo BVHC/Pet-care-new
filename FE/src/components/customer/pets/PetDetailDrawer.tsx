@@ -5,6 +5,7 @@
  */
 import { useState, type FormEvent } from 'react';
 import { CalendarClock, HeartCrack, Pencil, Trash2 } from 'lucide-react';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { toast } from 'sonner';
 import { FormError } from '@/components/admin/form-ui';
 import { Button } from '@/components/ui/button';
@@ -331,6 +332,17 @@ function WeightSection({ pet, readOnly }: { pet: PetResponse; readOnly: boolean 
     );
   };
 
+  const weightChartData =
+    weights.data && weights.data.length >= 2
+      ? [...weights.data]
+          .sort((a, b) => a.measuredAt.localeCompare(b.measuredAt))
+          .map((w) => ({
+            date: vnDate(w.measuredAt).slice(0, 5),
+            fullTime: `${vnDateTime(w.measuredAt)} · ${WEIGHT_SOURCE_LABEL[w.source]}`,
+            weightKg: w.weightKg,
+          }))
+      : null;
+
   return (
     <section aria-label="Cân nặng">
       <h3 className="mb-2 text-sm font-semibold">Cân nặng</h3>
@@ -343,6 +355,44 @@ function WeightSection({ pet, readOnly }: { pet: PetResponse; readOnly: boolean 
         </form>
       )}
       {error && <p className="mb-2 text-xs font-medium text-red-600">{error}</p>}
+      {weightChartData && (
+        <div className="mb-3 rounded-lg border border-(--ws-line) bg-(--ws-raised) p-2.5">
+          <p className="mb-1.5 text-xs font-medium text-(--ws-ink-2)">Diễn biến cân nặng (kg)</p>
+          <div style={{ width: '100%', height: 145 }}>
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+              <AreaChart data={weightChartData} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="petWeightFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#a43324" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#a43324" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke="var(--ws-line)" vertical={false} />
+                <XAxis dataKey="date" tick={{ fill: 'var(--ws-ink-2)', fontSize: 11 }} tickLine={false} axisLine={false} />
+                <YAxis
+                  domain={[(min: number) => Math.max(0, Number((min - 0.5).toFixed(1))), (max: number) => Number((max + 0.5).toFixed(1))]}
+                  tick={{ fill: 'var(--ws-ink-2)', fontSize: 11 }}
+                  tickLine={false}
+                  axisLine={false}
+                  width={36}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--ws-surface)',
+                    border: '1px solid var(--ws-line)',
+                    borderRadius: '8px',
+                    color: 'var(--ws-ink)',
+                    fontSize: '12px',
+                  }}
+                  formatter={(v) => [`${v ?? ''} kg`, 'Cân nặng']}
+                  labelFormatter={(_, payload) => payload?.[0]?.payload?.fullTime ?? ''}
+                />
+                <Area type="monotone" dataKey="weightKg" stroke="#a43324" strokeWidth={2} fill="url(#petWeightFill)" dot={{ r: 3, fill: '#a43324' }} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
       {weights.data && weights.data.length > 0 ? (
         <ul className="space-y-1 text-sm">
           {weights.data.map((w) => (

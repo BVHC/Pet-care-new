@@ -27,14 +27,6 @@ class VisitApiTier3PlaceholderTest {
                 .hasMessageContaining("T75");
     }
 
-    @Test
-    void findByStockLotThrowsUntilImplemented() {
-        assertThatThrownBy(() -> vaccinations.findByStockLot(1L))
-                .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessageContaining("VaccinationQueryApi.findByStockLot")
-                .hasMessageContaining("T74");
-    }
-
     /** Nhóm tuổi theo docs/07 §7.3 (L315): bốn giá trị, thứ tự từ trẻ đến già rồi UNKNOWN. */
     @Test
     void ageGroupHasTheFourValuesOfSpec07() {

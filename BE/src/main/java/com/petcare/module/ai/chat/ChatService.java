@@ -6,13 +6,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import com.petcare.module.ai.chat.GuardCheck.Guard;
+import com.petcare.module.ai.dto.ChatActionLink;
+import com.petcare.module.ai.dto.ChatProductCard;
 import com.petcare.module.ai.dto.ChatRequest;
 import com.petcare.module.ai.dto.ChatResponse;
 import com.petcare.module.ai.dto.ChatSource;
@@ -120,7 +124,8 @@ public class ChatService {
      */
     private Viewer viewerOf(Long accountId) {
         Long customerId = customers.findCustomerIdByAccountId(accountId).orElse(null);
-        return new Viewer(true, customerId, customerId == null ? List.of() : pets.findLivingPetsOfCustomer(customerId));
+        return new Viewer(true, accountId, customerId,
+                customerId == null ? List.of() : pets.findLivingPetsOfCustomer(customerId));
     }
 
     private ChatResponse run(ChatRequest request, Supplier<Viewer> viewerSource) {
@@ -130,6 +135,9 @@ public class ChatService {
         validate(question, previous);
         Viewer viewer = viewerSource.get();
         List<String> petNames = viewer.pets().stream().map(PetQueryApi.LivingPet::name).toList();
+        Long activePetId = viewer.signedIn() && request.activePetId() != null
+                && viewer.pets().stream().anyMatch(p -> p.petId().equals(request.activePetId()))
+                        ? request.activePetId() : null;
 
         String masked = PiiMasker.mask(question);
         List<String> maskedPrevious = previous.stream().map(text -> PiiMasker.mask(text.strip())).toList();
@@ -147,27 +155,37 @@ public class ChatService {
             trace.intent = ChatIntent.MEDICAL_RECORD;
             return finish(ChatResponse.canned(ChatResult.MEDICAL_REFUSAL, ChatTexts.MEDICAL_RECORD, false), trace, true);
         }
-        Optional<PersonalIntent> intent = router.detect(masked, petNames);
+        Optional<PersonalIntent> intent = router.detect(masked, petNames, activePetId != null);
         // docs/adr/0157: chỉ /me đọc công tắc ý định cá nhân và gọi mô hình để phân loại ý định đó.
         if (intent.isEmpty() && viewer.signedIn() && config.getBool(ConfigKey.AI_CHAT_INTENT_LLM_ENABLED)
                 && router.isAmbiguous(masked, petNames)) {
             intent = classifyAmbiguous(withoutPetNames);
         }
         if (intent.isPresent()) {
-            trace.intent = intent.get() == PersonalIntent.APPOINTMENT_UPCOMING ? ChatIntent.APPOINTMENT_UPCOMING
-                    : ChatIntent.VACCINATION_SCHEDULE;
+            trace.intent = switch (intent.get()) {
+                case APPOINTMENT_UPCOMING -> ChatIntent.APPOINTMENT_UPCOMING;
+                case VACCINATION_SCHEDULE -> ChatIntent.VACCINATION_SCHEDULE;
+                case PRODUCT_RECOMMENDATION -> ChatIntent.PRODUCT_RECOMMENDATION;
+                case BOARDING_UPCOMING -> ChatIntent.BOARDING_UPCOMING;
+                case ORDER_RECENT -> ChatIntent.ORDER_RECENT;
+            };
             // Câu cá nhân không ghi nội dung vào nhật ký (BR-AI-24).
-            return finish(viewer.signedIn() ? personalResponse(intent.get(), viewer, masked)
-                    : ChatResponse.canned(ChatResult.NEED_LOGIN, ChatTexts.NEED_LOGIN, false), trace, false);
+            return finish(viewer.signedIn() ? personalResponse(intent.get(), viewer, masked, activePetId)
+                    : ChatResponse.canned(ChatResult.NEED_LOGIN, ChatTexts.needLoginFor(intent.get()), false),
+                    trace, false);
         }
         if (config.getBool(ConfigKey.AI_CHAT_BUSINESS_INTENT_ENABLED)) {
-            // BR-AI-31: giá dịch vụ và chi nhánh từ CSDL, trước hai lớp T92 và truy hồi; không nhúng, không gọi mô hình.
+            // BR-AI-31: giá dịch vụ/sản phẩm và chi nhánh từ CSDL, trước hai lớp T92 và truy hồi; không nhúng, không gọi mô hình.
             Optional<String> reply = business.answer(withoutPetNames);
             if (reply.isPresent()) {
                 // Hỏi cả giá lẫn chi nhánh thì ghi giá; "phí" + tên dịch vụ cũng là giá.
                 trace.intent = BusinessIntents.isBranch(withoutPetNames) && !BusinessIntents.isPrice(withoutPetNames)
                         ? ChatIntent.BUSINESS_BRANCH : ChatIntent.BUSINESS_PRICE;
-                return finish(ChatResponse.database(reply.get()), trace, true);
+                List<ChatProductCard> cards = business.matchedProductCards(withoutPetNames);
+                ChatResponse res = cards == null || cards.isEmpty()
+                        ? ChatResponse.database(reply.get())
+                        : ChatResponse.database(reply.get(), cards, new ChatActionLink("Xem cửa hàng", "/shop"));
+                return finish(res, trace, true);
             }
         }
         boolean general = config.getBool(ConfigKey.AI_CHAT_GENERAL_KNOWLEDGE_ENABLED);
@@ -181,8 +199,9 @@ public class ChatService {
             trace.intent = ChatIntent.MEDICAL_RISK;
             return finish(ChatResponse.canned(ChatResult.MEDICAL_REFUSAL, ChatTexts.MEDICAL_REFUSAL, true), trace, true);
         }
+        Long resolvedPetId = resolvePetIdForTurn(viewer, masked, petNames, activePetId);
         return retrieveAndAnswer(withoutPetNames, maskedPrevious.stream().map(text -> maskPetNames(text, petNames)).toList(),
-                trace, general, open, petContextOf(viewer, masked, withoutPetNames, petNames));
+                trace, general, open, petContextOf(viewer, masked, withoutPetNames, petNames, activePetId), resolvedPetId);
     }
 
     private boolean guardOn() {
@@ -194,17 +213,38 @@ public class ChatService {
      * lượt, nên endpoint công khai và khách chưa có hồ sơ không bao giờ chạm tới công tắc). {@code null} = không có khối.
      * Khối chỉ là phần phụ: lỗi đọc dữ liệu thú không được làm hỏng lượt hỏi (BR-AI-10), nên không gửi khối và đi tiếp.
      */
-    private String petContextOf(Viewer viewer, String masked, String withoutPetNames, List<String> petNames) {
+    private String petContextOf(Viewer viewer, String masked, String withoutPetNames, List<String> petNames,
+            Long activePetId) {
         if (viewer.customerId() == null || !config.getBool(ConfigKey.AI_CHAT_PET_CONTEXT_ENABLED)) {
             return null;
         }
         try {
-            return petContext.build(viewer.customerId(), viewer.pets(), router.mentionedPetNames(masked, petNames),
-                    withoutPetNames).orElse(null);
+            List<String> mentioned = router.mentionedPetNames(masked, petNames);
+            Optional<String> built = activePetId == null
+                    ? petContext.build(viewer.customerId(), viewer.pets(), mentioned, withoutPetNames)
+                    : petContext.build(viewer.customerId(), viewer.pets(), mentioned, withoutPetNames, activePetId);
+            return built.orElse(null);
         } catch (RuntimeException e) {
             log.warn("PET_CONTEXT_FAILED exception={}", e.getClass().getSimpleName());
             return null;
         }
+    }
+
+    private Long resolvePetIdForTurn(Viewer viewer, String masked, List<String> petNames, Long activePetId) {
+        if (!viewer.signedIn() || viewer.pets().isEmpty()) {
+            return null;
+        }
+        List<String> mentioned = router.mentionedPetNames(masked, petNames);
+        if (!mentioned.isEmpty()) {
+            Set<String> normNamed = mentioned.stream().map(PhraseMatcher::norm).collect(Collectors.toSet());
+            List<PetQueryApi.LivingPet> matches = viewer.pets().stream()
+                    .filter(p -> normNamed.contains(PhraseMatcher.norm(p.name()))).toList();
+            return matches.size() == 1 ? matches.get(0).petId() : null;
+        }
+        if (viewer.pets().size() == 1) {
+            return viewer.pets().get(0).petId();
+        }
+        return activePetId;
     }
 
     /**
@@ -237,16 +277,29 @@ public class ChatService {
         return petNames.isEmpty() ? text : router.maskPetNames(text, petNames);
     }
 
-    private ChatResponse personalResponse(PersonalIntent intent, Viewer viewer, String question) {
+    private ChatResponse personalResponse(PersonalIntent intent, Viewer viewer, String question, Long activePetId) {
         List<String> petNames = viewer.pets().stream().map(PetQueryApi.LivingPet::name).toList();
-        PersonalService.Reply reply = personal.answer(intent, viewer.customerId(), viewer.pets(),
-                router.mentionedPetNames(question, petNames));
-        return reply.result() == ChatResult.NEED_PET_CHOICE ? ChatResponse.needPetChoice(reply.answer(), reply.pets())
+        List<String> mentioned = router.mentionedPetNames(question, petNames);
+        PersonalService.Reply reply = (intent == PersonalIntent.APPOINTMENT_UPCOMING
+                || intent == PersonalIntent.VACCINATION_SCHEDULE) && activePetId == null
+                        ? personal.answer(intent, viewer.customerId(), viewer.pets(), mentioned)
+                        : personal.answer(intent, viewer.accountId(), viewer.customerId(), viewer.pets(), mentioned,
+                                activePetId, question);
+        if (reply.result() == ChatResult.NEED_PET_CHOICE) {
+            return reply.petChoiceIntent() != null
+                    ? ChatResponse.needPetChoice(reply.answer(), reply.pets(), reply.petChoiceIntent())
+                    : ChatResponse.needPetChoice(reply.answer(), reply.pets());
+        }
+        boolean hasExtras = (reply.recommendedProducts() != null && !reply.recommendedProducts().isEmpty())
+                || reply.actionLink() != null || reply.resolvedPetId() != null;
+        return hasExtras
+                ? ChatResponse.personal(reply.answer(), reply.bookingHint(), reply.recommendedProducts(),
+                        reply.actionLink(), reply.resolvedPetId())
                 : ChatResponse.personal(reply.answer(), reply.bookingHint());
     }
 
     private ChatResponse retrieveAndAnswer(String question, List<String> previous, Trace trace, boolean general, boolean open,
-            String petContextBlock) {
+            String petContextBlock, Long resolvedPetId) {
         List<RetrievedChunk> nearest;
         try {
             float[] vector = embeddings.embedQuery(question);
@@ -297,7 +350,11 @@ public class ChatService {
         if (hits.isEmpty() && !answer.startsWith(ChatTexts.GENERAL_PREFIX)) {
             answer = ChatTexts.GENERAL_PREFIX + " " + answer;   // không có tài liệu làm căn cứ: không giả vờ lấy từ tài liệu nội bộ
         }
-        return finish(ChatResponse.answered(answer, sourcesOf(hits), ChatTexts.DISCLAIMER), trace, true);
+        ChatResponse answered = ChatResponse.answered(answer, sourcesOf(hits), ChatTexts.DISCLAIMER);
+        if (resolvedPetId != null) {
+            answered = answered.withResolvedPetId(resolvedPetId);
+        }
+        return finish(answered, trace, true);
     }
 
     /** Mở đầu đúng một lần bằng tiền tố của chế độ mở; tiền tố ngắn của kiến thức chung (nếu mô hình dùng) bị thay, không chồng. */
@@ -388,8 +445,8 @@ public class ChatService {
     }
 
     /** Người hỏi: khách vãng lai, hoặc khách đã đăng nhập (có thể chưa có hồ sơ khách: {@code customerId} null). */
-    private record Viewer(boolean signedIn, Long customerId, List<PetQueryApi.LivingPet> pets) {
-        static final Viewer GUEST = new Viewer(false, null, List.of());
+    private record Viewer(boolean signedIn, Long accountId, Long customerId, List<PetQueryApi.LivingPet> pets) {
+        static final Viewer GUEST = new Viewer(false, null, null, List.of());
     }
 
     /** Dữ liệu một lượt để ghi nhật ký (BR-AI-24); {@code question} đã che. */

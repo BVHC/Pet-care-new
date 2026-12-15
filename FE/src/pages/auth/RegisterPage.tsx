@@ -175,7 +175,7 @@ export function RegisterPage() {
           onChange={(v) => setField('name', v)}
           onBlur={() => blurField('name')}
           error={errors.name}
-          placeholder="Nguyễn Văn A"
+          placeholder="Nguyễn Minh Anh"
         />
         <AuthField
           label="Email"

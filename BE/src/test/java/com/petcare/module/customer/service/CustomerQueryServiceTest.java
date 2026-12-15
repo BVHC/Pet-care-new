@@ -61,7 +61,7 @@ class CustomerQueryServiceTest {
 
     @Test
     void linkCandidatesMaskTheNameAndReportEmailPresence() {
-        Customer withEmail = withId(Customer.createAtCounter("Nguyễn Văn A", "0901234567", "a@x.vn", 5L), 1L);
+        Customer withEmail = withId(Customer.createAtCounter("Nguyễn Văn An", "0901234567", "a@x.vn", 5L), 1L);
         Customer withoutEmail = withId(Customer.createAtCounter("Lê Hoa", "0901234567", null, 5L), 2L);
         when(customers.findUnlinkedCounterProfilesByPhone("0901234567")).thenReturn(List.of(withEmail, withoutEmail));
 

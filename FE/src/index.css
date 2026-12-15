@@ -195,6 +195,13 @@
 /* ===================== */
 /* BASE STYLES            */
 /* ===================== */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
 body {
   font-family: var(--font-professional);
   color: var(--text-primary);
@@ -780,6 +787,15 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Fallback alias for legacy font-bayon classes to use Baloo 2 */

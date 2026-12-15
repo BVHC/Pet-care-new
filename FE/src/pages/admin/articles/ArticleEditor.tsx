@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Eye, Pencil } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { FormModal, Modal, ModalBody, ModalHeader, ModalTitle } from '../../../components/ui/modal-templates';
@@ -15,7 +14,7 @@ import {
   type UpdateArticleRequest,
 } from '../../../shared/types/content';
 import { Field, FormError, selectClass } from '../../../components/admin/form-ui';
-import { previewDocument } from './preview';
+import { ArticleContentField, ArticleCoverField } from './ArticleFields';
 import { SLUG_PATTERN, slugify } from './slug';
 
 interface Draft {
@@ -145,12 +144,13 @@ function ArticleForm({
   const author = useSessionUser()?.name ?? '';
   const [draft, setDraft] = useState(() => draftOf(original, author));
   const [slugTouched, setSlugTouched] = useState(original !== null);
-  const [preview, setPreview] = useState(false);
+  const [uploading, setUploading] = useState(0);
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<ApiError | null>(null);
   const create = useArticleMutation(contentApi.createArticle);
   const update = useArticleMutation((vars: { id: number; patch: UpdateArticleRequest }) => contentApi.updateArticle(vars.id, vars.patch));
   const locked = !!original?.firstPublishedAt; // BR-BV-01: slug khóa sau lần xuất bản đầu tiên
+  const onUploadBusy = (busy: boolean) => setUploading((n) => n + (busy ? 1 : -1));
 
   const set = (change: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...change }));
@@ -189,6 +189,7 @@ function ArticleForm({
       onSubmit={submit}
       submitText={original ? 'Lưu thay đổi' : 'Lưu nháp'}
       loading={create.isPending || update.isPending}
+      submitDisabled={uploading > 0}
       size="xl"
     >
       <div className="grid gap-4 sm:grid-cols-2">
@@ -244,9 +245,13 @@ function ArticleForm({
         )}
       </Field>
 
-      <Field label="Ảnh bìa (URL https)" error={shown.coverImageUrl} hint="Tùy chọn. Chỉ nhận địa chỉ https, chưa hỗ trợ tải ảnh lên.">
-        {(id) => <Input id={id} inputMode="url" value={draft.coverImageUrl} maxLength={500} onChange={(e) => set({ coverImageUrl: e.target.value })} />}
-      </Field>
+      <ArticleCoverField
+        value={draft.coverImageUrl}
+        error={shown.coverImageUrl}
+        maxLength={500}
+        onChange={(coverImageUrl) => set({ coverImageUrl })}
+        onBusyChange={onUploadBusy}
+      />
 
       <Field label="Tóm tắt" error={shown.summary}>
         {(id) => (
@@ -257,40 +262,24 @@ function ArticleForm({
         )}
       </Field>
 
-      <Field label="Nội dung (HTML)" error={shown.content}>
-        {(id) => (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs text-(--text-tertiary)">Link và ảnh chỉ nhận https. Thẻ ngoài danh sách, script, style và thuộc tính sự kiện bị bỏ khi lưu.</p>
-              <Button type="button" size="sm" variant="outline" onClick={() => setPreview((p) => !p)}>
-                {preview ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                {preview ? 'Tiếp tục soạn' : 'Xem trước'}
-              </Button>
-            </div>
-            <textarea
-              id={id}
-              hidden={preview}
-              className="input min-h-64 font-mono text-sm"
-              rows={12}
-              spellCheck={false}
-              value={draft.content}
-              onChange={(e) => set({ content: e.target.value })}
-            />
-            {preview && (
-              <iframe
-                title="Xem trước bài viết"
-                sandbox=""
-                srcDoc={previewDocument(draft.content)}
-                className="h-80 w-full rounded-lg border border-(--border-color) bg-white"
-              />
-            )}
-            <details className="text-xs text-(--text-tertiary)">
-              <summary className="cursor-pointer">Thẻ HTML được phép</summary>
-              <p className="mt-1 font-mono leading-relaxed">{ALLOWED_TAGS}</p>
-            </details>
-          </div>
-        )}
-      </Field>
+      <ArticleContentField
+        value={draft.content}
+        error={shown.content}
+        onChange={(content) => set({ content })}
+        onTitleHint={(hint) => {
+          if (!draft.title.trim()) {
+            const title = hint.slice(0, 250);
+            set({ title, ...(slugTouched || locked ? {} : { slug: slugify(title) }) });
+          }
+        }}
+        onBusyChange={onUploadBusy}
+        footer={
+          <details className="text-xs text-(--text-tertiary)">
+            <summary className="cursor-pointer">Thẻ HTML được phép</summary>
+            <p className="mt-1 font-mono leading-relaxed">{ALLOWED_TAGS}</p>
+          </details>
+        }
+      />
 
       <FormError message={generic} />
     </FormModal>

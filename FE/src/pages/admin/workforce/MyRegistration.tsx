@@ -12,7 +12,7 @@ import { useMyShiftRegistration, useShiftDefinitions, useWorkforceMutation } fro
 import type { ShiftRegistration, ShiftRegistrationItem } from '@/shared/types/workforce';
 import { DAY_LABELS, isoDayOfWeek } from '@/shared/utils/branch-schedule';
 import { shiftTime } from './labels';
-import { gridShifts, isPast, keyOf, nextWeekStart, weekDays, weekRange, type GridShift } from './registration';
+import { gridShifts, isPast, keyOf, nextWeekStart, overlappingShift, weekDays, weekRange, type GridShift } from './registration';
 import { WeekPicker } from './WeekPicker';
 
 type SaveArgs = { weekStart: string; items: ShiftRegistrationItem[] };
@@ -74,13 +74,18 @@ function RegistrationEditor({ data, shifts, onNotice }: { data: ShiftRegistratio
   const save = useWorkforceMutation(({ weekStart, items }: SaveArgs) => workforceApi.putMyShiftRegistration(weekStart, { items }));
   const days = weekDays(data.weekStart);
   const locked = isPast(data.editableUntil);
+  const activeKeys = new Set([...managed, ...selected]);
   const total = selected.size + managed.size;
   const missing = Math.max(0, data.requiredShifts - total);
 
-  const toggle = (key: string) => {
+  const toggle = (workDate: string, shift: GridShift) => {
+    const key = keyOf(workDate, shift.shiftDefinitionId);
     setSelected((prev) => {
       const next = new Set(prev);
-      if (!next.delete(key)) next.add(key);
+      if (next.delete(key)) return next;
+      const active = new Set([...managed, ...prev]);
+      if (overlappingShift(workDate, shift, shifts, active)) return prev;
+      next.add(key);
       return next;
     });
     onNotice(null);
@@ -120,16 +125,20 @@ function RegistrationEditor({ data, shifts, onNotice }: { data: ShiftRegistratio
               {days.map((d) => {
                 const key = keyOf(d, s.shiftDefinitionId);
                 const byManager = managed.has(key);
+                const checked = byManager || selected.has(key);
+                const conflict = !checked && !locked ? overlappingShift(d, s, shifts, activeKeys) : undefined;
+                const conflictHint = conflict ? `Trùng giờ với ${conflict.name} (${shiftTime(conflict)})` : undefined;
                 return (
-                  <td key={d} className="text-center align-middle">
-                    <label className="inline-flex flex-col items-center gap-1">
+                  <td key={d} className="text-center align-middle" title={conflictHint}>
+                    <label className={`inline-flex flex-col items-center gap-1 ${conflict ? 'cursor-not-allowed opacity-45' : ''}`} title={conflictHint}>
                       <input
                         type="checkbox"
                         className="h-4 w-4 accent-[#a43324]"
-                        checked={byManager || selected.has(key)}
-                        disabled={byManager || locked}
-                        aria-label={`${s.name}, ${d}${byManager ? ', quản lý xếp' : ''}`}
-                        onChange={() => toggle(key)}
+                        checked={checked}
+                        disabled={byManager || locked || Boolean(conflict)}
+                        title={conflictHint}
+                        aria-label={`${s.name}, ${d}${byManager ? ', quản lý xếp' : conflict ? `, trùng giờ với ${conflict.name}` : ''}`}
+                        onChange={() => toggle(d, s)}
                       />
                       {byManager && <StatusBadge status="Quản lý xếp" variant="neutral" />}
                     </label>

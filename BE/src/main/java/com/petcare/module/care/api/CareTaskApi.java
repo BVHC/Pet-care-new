@@ -68,4 +68,14 @@ public interface CareTaskApi {
         throw new UnsupportedOperationException("CareTaskApi.reassignBranch chưa cài (placeholder T55b, docs/06 §6b); "
                 + "bản thật ở T75");
     }
+
+    /** Số Care Task {@code OPEN} của chi nhánh (BR-CN-07). */
+    default long countOpenByBranch(Long branchId) {
+        return 0;
+    }
+
+    /** Hủy mọi Care Task {@code OPEN} của chi nhánh kèm lý do khi tạm ngừng / đóng cửa không chọn chi nhánh nhận. */
+    default int cancelOpenByBranch(Long branchId, String reason) {
+        return 0;
+    }
 }

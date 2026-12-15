@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { ArrowDown, ArrowUp, Edit, Eye, EyeOff, ImageOff, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Edit, Eye, EyeOff, Plus, Search, Trash2 } from 'lucide-react';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { Card, CardContent } from '../../../components/ui/card';
@@ -21,7 +21,7 @@ import {
 } from '../../../shared/types/catalog';
 import { ActiveBadge, Checkbox, EmptyRow, Field, FormError, NoticeBar, selectClass, type Notice } from '../../../components/admin/form-ui';
 import { Pager } from '../../../components/admin/Pager';
-import { ImageUploadButton } from '../../../components/admin/ImageUploadButton';
+import { ImageThumb, ImageUploadButton } from '../../../components/admin/ImageUploadButton';
 
 const PAGE_SIZE = 20;
 /** Giới hạn ảnh phụ của BE (`galleryUrls`, tối đa 8) và độ dài mỗi đường dẫn (như `imageUrl`). */
@@ -312,7 +312,7 @@ function ProductForm({
       onSubmit={submit}
       submitText={product ? 'Lưu thay đổi' : 'Tạo sản phẩm'}
       loading={save.isPending}
-      size="lg"
+      size="xl"
     >
       <div className="grid grid-cols-2 gap-4">
         <Field label="Danh mục">
@@ -411,7 +411,7 @@ function ProductForm({
       <Field label="Ảnh bìa" hint="Hiện ở thẻ sản phẩm trong cửa hàng, giỏ hàng và gợi ý AI. Tải ảnh lên hoặc dán đường dẫn.">
         {(id) => (
           <div className="flex flex-wrap items-center gap-2">
-            <Thumb key={form.imageUrl.trim()} url={form.imageUrl.trim()} />
+            <ImageThumb key={form.imageUrl.trim()} url={form.imageUrl.trim()} className="h-14 w-14" />
             <Input
               id={id}
               className="min-w-0 flex-1"
@@ -427,20 +427,6 @@ function ProductForm({
       <GalleryField urls={form.gallery} onChange={(gallery) => set({ gallery })} onAppend={appendGallery} onBusyChange={onUploadBusy} />
       <FormError message={error} />
     </FormModal>
-  );
-}
-
-/** Ảnh xem trước nhỏ; đường dẫn trống hoặc ảnh tải lỗi thì hiện khung trống (đổi đường dẫn thì thử lại nhờ `key`). */
-function Thumb({ url }: { url: string }) {
-  const [broken, setBroken] = useState(false);
-  return (
-    <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-md border border-(--color-border-default) bg-(--bg-tertiary)">
-      {url && !broken ? (
-        <img src={url} alt="" onError={() => setBroken(true)} className="h-full w-full object-cover" />
-      ) : (
-        <ImageOff className="h-4 w-4 text-(--text-tertiary)" aria-hidden />
-      )}
-    </span>
   );
 }
 
@@ -472,9 +458,21 @@ function GalleryField({
           {urls.length}/{GALLERY_MAX}
         </span>
       </div>
+      {urls.some((u) => u.trim() !== '') && (
+        <div className="flex flex-wrap gap-2 rounded-lg border border-(--color-border-default) bg-(--bg-secondary)/60 p-2" aria-label="Xem trước ảnh phụ">
+          {urls.map((u, idx) =>
+            u.trim() ? (
+              <div key={`${idx}-${u.trim()}`} className="relative">
+                <ImageThumb url={u.trim()} className="h-14 w-14" />
+                <span className="absolute top-0.5 left-0.5 rounded bg-black/65 px-1 text-[10px] font-semibold text-white">{idx + 1}</span>
+              </div>
+            ) : null,
+          )}
+        </div>
+      )}
       {urls.map((url, i) => (
         <div key={i} className="flex items-center gap-2">
-          <Thumb key={url.trim()} url={url.trim()} />
+          <ImageThumb key={url.trim()} url={url.trim()} />
           <Input
             aria-label={`Đường dẫn ảnh phụ ${i + 1}`}
             value={url}

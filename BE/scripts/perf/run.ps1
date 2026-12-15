@@ -49,7 +49,9 @@ param(
     [switch] $Reset,
     [switch] $JobsOff,
     [switch] $K6Docker,
-    [switch] $NoBuild
+    [switch] $NoBuild,
+    # Bật pg_stat_statements (Postgres tạo lại container, volume giữ nguyên): mỗi lần chạy reset trước k6, xuất pgss.tsv sau k6
+    [switch] $PgStat
 )
 
 $ErrorActionPreference = 'Stop'
@@ -73,6 +75,7 @@ $env:PERF_POOL_SIZE = [string]$cfg.Pool
 $env:BACKEND_CPUS = $cfg.Cpus
 $env:BACKEND_MEM_LIMIT = $cfg.Mem
 if ($Script -eq 'ratelimit') { $env:PERF_RATE_LIMIT_ENABLED = 'true' } else { $env:PERF_RATE_LIMIT_ENABLED = 'false' }
+if ($PgStat) { $env:PERF_PG_PRELOAD = 'pg_stat_statements' } else { $env:PERF_PG_PRELOAD = '' }
 
 # D2: tắt mọi job nền khi đo từng endpoint
 $CronVars = @('PENDING_ACCOUNT_CLEANUP_CRON', 'NO_SHOW_CRON', 'APPOINTMENT_REMINDER_CRON', 'VACCINE_REMINDER_CRON',
@@ -123,6 +126,10 @@ if ($accounts -eq '0') {
     & python (Join-Path $Perf 'seed_perf.py') --check
 }
 if ($LASTEXITCODE -ne 0) { throw 'seed_perf.py thất bại' }
+if ($PgStat) {
+    Invoke-Docker @('exec', 'petcare-perf-postgres', 'psql', '-U', 'postgres', '-d', 'petcare', '-q', '-c',
+        'CREATE EXTENSION IF NOT EXISTS pg_stat_statements')
+}
 
 # ---------------------------------------------------------------- k6
 $ScriptFile = @{ mix = 'mix.js'; single = 'single.js'; contention = 's5_contention.js'; ratelimit = 's6_rate_limit.js';
@@ -237,6 +244,64 @@ function Write-Window([string] $Dir, [double] $Start, [double] $End, [string] $C
     }
 }
 
+# Chẩn đoán cache (phương án D, 10/12/2026): CPU / RAM từng container mỗi 5 s (docker stats) và số liệu phía Redis.
+function Start-ContainerSampler([string] $File) {
+    return Start-Job -ArgumentList $File -ScriptBlock {
+        param($f)
+        Set-Content -Path $f -Value 'epoch,container,cpu_percent,mem_usage' -Encoding utf8
+        while ($true) {
+            $epoch = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+            $lines = & docker stats --no-stream --format '{{.Name}},{{.CPUPerc}},{{.MemUsage}}' `
+                petcare-perf-api petcare-perf-postgres petcare-perf-redis 2>$null
+            foreach ($l in $lines) { Add-Content -Path $f -Value "$epoch,$($l -replace '%', '')" -Encoding utf8 }
+            Start-Sleep -Seconds 3
+        }
+    }
+}
+
+function Invoke-RedisCli([string[]] $Arguments) {
+    $ErrorActionPreference = 'Continue'
+    return (& docker exec petcare-perf-redis redis-cli @Arguments 2>&1 | ForEach-Object { "$_" })
+}
+
+# Trước k6: xóa thống kê lệnh, slowlog (ngưỡng mặc định 10 ms) và bật latency monitor 25 ms
+function Reset-RedisStats([string] $Dir) {
+    Invoke-RedisCli @('CONFIG', 'RESETSTAT') | Out-Null
+    Invoke-RedisCli @('SLOWLOG', 'RESET') | Out-Null
+    Invoke-RedisCli @('CONFIG', 'SET', 'latency-monitor-threshold', '25') | Out-Null
+    Invoke-RedisCli @('LATENCY', 'RESET') | Out-Null
+    (@('# INFO cpu trước k6') + (Invoke-RedisCli @('INFO', 'cpu'))) | Out-File -FilePath (Join-Path $Dir 'redis-before.txt') -Encoding utf8
+}
+
+# Sau k6: thống kê lệnh (thời gian thực thi phía server), CPU, client, bộ nhớ, latency, slowlog
+function Save-RedisStats([string] $Dir) {
+    $out = @()
+    foreach ($section in @('commandstats', 'latencystats', 'stats', 'cpu', 'clients', 'memory')) {
+        $out += "# INFO $section"
+        $out += Invoke-RedisCli @('INFO', $section)
+    }
+    $out += '# LATENCY LATEST (sự kiện > 25 ms: tên, lúc cuối, ms lần cuối, ms lớn nhất)'
+    $out += Invoke-RedisCli @('LATENCY', 'LATEST')
+    $out += '# SLOWLOG LEN / GET 20 (lệnh > 10 ms thời gian thực thi)'
+    $out += Invoke-RedisCli @('SLOWLOG', 'LEN')
+    $out += Invoke-RedisCli @('SLOWLOG', 'GET', '20')
+    $out | Out-File -FilePath (Join-Path $Dir 'redis.txt') -Encoding utf8
+}
+
+function Invoke-Psql([string] $Sql) {
+    $ErrorActionPreference = 'Continue'
+    return (& docker exec petcare-perf-postgres psql -U postgres -d petcare -At -F "`t" -c $Sql 2>&1 | ForEach-Object { "$_" })
+}
+
+# -PgStat: số lần chạy và thời gian thực thi của từng câu (chỉ câu client gửi, pg_stat_statements.track = top)
+function Reset-PgStat { if ($PgStat) { Invoke-Psql 'SELECT pg_stat_statements_reset()' | Out-Null } }
+function Save-PgStat([string] $Dir) {
+    if (-not $PgStat) { return }
+    $rows = Invoke-Psql ("SELECT calls, round(total_exec_time::numeric, 3), rows, regexp_replace(query, '\s+', ' ', 'g') " +
+        "FROM pg_stat_statements s JOIN pg_database d ON d.oid = s.dbid WHERE d.datname = 'petcare' ORDER BY calls DESC")
+    (@("calls`ttotal_exec_ms`trows`tquery") + $rows) | Out-File -FilePath (Join-Path $Dir 'pgss.tsv') -Encoding utf8
+}
+
 function Get-EpochNow { return [double]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) / 1000 }
 
 $ResultsRoot = Join-Path $Perf 'results'
@@ -273,10 +338,16 @@ foreach ($item in $plan) {
         Write-Host "» k6 $ScriptFile — $v VU, lần $r / $Repeat → $dir"
         $cpuFile = Join-Path $dir 'host-cpu.txt'
         $sampler = Start-HostCpuSampler $cpuFile
+        $containerSampler = Start-ContainerSampler (Join-Path $dir 'containers.csv')
+        Reset-RedisStats $dir
+        Reset-PgStat
         $t0 = Get-EpochNow
         $code = Invoke-K6 $dir $v $name
         $t1 = Get-EpochNow
+        Save-RedisStats $dir
+        Save-PgStat $dir
         Stop-Job $sampler; Remove-Job $sampler -Force
+        Stop-Job $containerSampler; Remove-Job $containerSampler -Force
         Write-Window $dir $t0 $t1 $cpuFile
         if ($Script -eq 'stress' -and $code -eq 99) {
             Write-Host "  Stress dừng ở ngưỡng (k6 exit 99) - đúng thiết kế; điểm gãy: số VU lúc dừng (summarize.py, Grafana)"

@@ -77,4 +77,10 @@ public class AppointmentLookupService implements AppointmentQueryApi {
         return appointments.findUpcomingBookedByCustomerId(customerId, now.toLocalDate(), now.toLocalTime(),
                 PageRequest.ofSize(limit));
     }
+
+    @Override
+    public long countBookedByBranch(Long branchId) {
+        Objects.requireNonNull(branchId, "branchId");
+        return appointments.countBookedByBranch(branchId);
+    }
 }

@@ -78,3 +78,79 @@ bé
 con
 chú
 em
+
+# Từ khóa ý định BOARDING_UPCOMING
+[BOARDING]
+lưu trú
+khách sạn thú cưng
+đặt chỗ
+đặt chuồng
+gửi thú
+gửi bé
+
+# Từ khóa ý định ORDER_RECENT
+[ORDER]
+đơn hàng
+đơn mua
+đơn online
+tình trạng đơn
+lịch sử mua
+giao hàng
+
+# Cụm hỏi đơn hàng đủ rõ không cần từ sở hữu mạnh
+[ORDER_STRONG]
+tình trạng đơn
+lịch sử mua
+đơn hàng gần đây
+đơn hàng mới nhất
+đơn hàng giao tới đâu
+kiểm tra đơn hàng
+tra cứu đơn hàng
+đơn hàng của
+
+# Từ khóa gợi ý sản phẩm theo thú (đã đủ rõ ý định gợi ý)
+[PRODUCT_RECO]
+gợi ý sản phẩm
+gợi ý thức ăn
+gợi ý hạt
+gợi ý pate
+gợi ý đồ ăn
+gợi ý đồ dùng
+sản phẩm phù hợp
+sản phẩm nào phù hợp
+thức ăn phù hợp
+thức ăn nào phù hợp
+hạt phù hợp
+hạt nào phù hợp
+pate phù hợp
+pate nào phù hợp
+phù hợp với thức ăn
+phù hợp với hạt
+phù hợp với pate
+thức ăn gì của shop
+sản phẩm của shop
+sản phẩm nào của shop
+nên mua thức ăn
+nên mua hạt
+nên mua pate
+nên mua sản phẩm
+
+# Từ khóa gợi ý sản phẩm cần kèm dấu hiệu sở hữu mạnh
+[PRODUCT_RECO_OWNED]
+sản phẩm
+của shop
+mua thức ăn
+mua hạt
+mua pate
+mua đồ ăn
+mua đồ chơi
+đồ dùng phù hợp
+
+# Đại từ / cụm nối tiếp khi đã có activePetId trong phiên chat
+[FOLLOWUP_PET]
+bé
+nó
+em ấy
+thì sao
+còn lịch tiêm
+còn thức ăn

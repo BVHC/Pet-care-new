@@ -18,7 +18,9 @@ const LOOK: Record<PaymentTransactionStatus, { icon: typeof CircleCheck; ring: s
   CANCELLED: { icon: CircleX, ring: styles.ringFail },
 }
 
-function Result({ txn, refreshing, onRefresh }: { txn: PaymentTransaction; refreshing: boolean; onRefresh: () => void }) {
+function Result({ txn, cancelled, refreshing, onRefresh }: {
+  txn: PaymentTransaction; cancelled: boolean; refreshing: boolean; onRefresh: () => void
+}) {
   const { icon: Icon, ring } = LOOK[txn.status]
   const orderLink = `/order/${txn.onlineOrderId}`
   return (
@@ -45,7 +47,13 @@ function Result({ txn, refreshing, onRefresh }: { txn: PaymentTransaction; refre
         )}
       </dl>
 
-      {txn.status === 'PENDING' && <p className="text-[13.5px] text-(--color-text-secondary)">Hệ thống chưa nhận được kết quả từ cổng thanh toán. Bạn có thể kiểm tra lại sau ít phút.</p>}
+      {txn.status === 'PENDING' && (
+        <p className="text-[13.5px] text-(--color-text-secondary)">
+          {cancelled
+            ? 'Bạn đã quay lại từ cổng thanh toán. Chọn “Về đơn hàng” để thử thanh toán lại khi giao dịch này hết hạn, hoặc “Kiểm tra lại” để cập nhật trạng thái.'
+            : 'Hệ thống chưa nhận được kết quả từ cổng thanh toán. Bạn có thể kiểm tra lại sau ít phút.'}
+        </p>
+      )}
       {txn.failureReason && txn.status !== 'SUCCEEDED' && <p className="rounded-xl bg-red-50 px-3 py-2 text-[13.5px] font-medium text-red-700">{txn.failureReason}</p>}
       {(txn.status === 'FAILED' || txn.status === 'EXPIRED' || txn.status === 'CANCELLED') && (
         <p className="text-[13.5px] text-(--color-text-secondary)">Đơn hàng vẫn được giữ trong thời hạn thanh toán, bạn có thể thanh toán lại từ chi tiết đơn.</p>
@@ -69,6 +77,7 @@ function Result({ txn, refreshing, onRefresh }: { txn: PaymentTransaction; refre
 
 export function PaymentPage() {
   const [params] = useSearchParams()
+  const cancelled = params.get('cancelled') === 'true'
   const raw = params.get('transactionId') ?? ''
   const vnpTxnRef = params.get('vnp_TxnRef')?.trim() ?? ''
   const transactionId = raw !== ''
@@ -98,7 +107,7 @@ export function PaymentPage() {
         ) : !txn.data ? (
           <LoadingBlock label="Đang kiểm tra giao dịch" />
         ) : (
-          <Result txn={txn.data} refreshing={txn.isFetching} onRefresh={() => void txn.refetch()} />
+          <Result txn={txn.data} cancelled={cancelled} refreshing={txn.isFetching} onRefresh={() => void txn.refetch()} />
         )}
       </div>
     </div>

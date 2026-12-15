@@ -29,6 +29,11 @@ public interface CashierShiftQueryApi {
         throw placeholder("hasOpenShift", "T75");
     }
 
+    /** Số ca thu ngân {@code OPEN} tại chi nhánh (BR-CN-07, BR-CN-08). */
+    default long countOpenShifts(Long branchId) {
+        return hasOpenShift(branchId) ? 1 : 0;
+    }
+
     private static UnsupportedOperationException placeholder(String method, String task) {
         return new UnsupportedOperationException("CashierShiftQueryApi." + method + " chưa cài (placeholder T55c, docs/06 §6b); "
                 + "bản thật ở " + task);

@@ -28,7 +28,7 @@ class AiPropertiesTest {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             AiProperties properties = context.getBean(AiProperties.class);
-            assertThat(properties.provider()).isEqualTo("gemini");
+            assertThat(properties.provider()).isEqualTo("openai");
             assertThat(properties.baseUrl()).isEqualTo("https://generativelanguage.googleapis.com/v1beta/models/");
             assertThat(properties.llmModel()).isEqualTo("gemini-3.1-flash-lite");
             assertThat(properties.embeddingModel()).isEqualTo("gemini-embedding-001");

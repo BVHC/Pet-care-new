@@ -30,6 +30,20 @@ function renderPage() {
 }
 
 describe('AdminCustomersPage — bác sĩ tra cứu khách & thú (UC23)', () => {
+  it('mở trang là tải ngay toàn bộ hồ sơ khách, form tìm lọc thu hẹp và xóa lọc trả lại đủ', async () => {
+    const user = renderPage();
+    expect(await screen.findByRole('button', { name: /^Mở hồ sơ Nguyễn Thu Trang/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Mở hồ sơ Lê Thị Hoa/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Họ tên' }));
+    await user.type(screen.getByLabelText('Tra cứu theo Họ tên'), 'Thu Trang');
+    expect(await screen.findByRole('button', { name: /^Mở hồ sơ Nguyễn Thu Trang/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Mở hồ sơ Lê Thị Hoa/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Xóa lọc' }));
+    expect(await screen.findByRole('button', { name: /^Mở hồ sơ Lê Thị Hoa/ })).toBeInTheDocument();
+  });
+
   it('chỉ xem: không tạo hồ sơ, không sửa, không thao tác thú', async () => {
     const user = renderPage();
     expect(screen.queryByRole('button', { name: /Tạo hồ sơ/ })).not.toBeInTheDocument();

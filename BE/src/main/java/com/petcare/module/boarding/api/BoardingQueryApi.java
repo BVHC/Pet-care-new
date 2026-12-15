@@ -50,6 +50,14 @@ public interface BoardingQueryApi {
     /** Đặt chỗ BOOKED/CHECKED_IN/OVERDUE của khách — việc dở khi khóa tài khoản khách (BR-QT-11, Q2). */
     List<StaySummary> findActiveStaysByCustomer(Long customerId);
 
+    /** Chi tiết đặt chỗ đang hoạt động (BOOKED/CHECKED_IN/OVERDUE) của khách cho trợ lý AI. */
+    record ActiveStayDetail(Long bookingId, String code, Long branchId, Long petId, Long kennelTypeId,
+                            StayStatus status, LocalDate checkInDate, LocalDate checkOutDate) {}
+
+    default List<ActiveStayDetail> findActiveStayDetailsByCustomer(Long customerId) {
+        return List.of();
+    }
+
     /**
      * Đặt chỗ lưu trú đang giữ thú trong chuồng ({@code CHECKED_IN} hoặc {@code OVERDUE}) — nhập viện từ lưu trú
      * (BR-LT-13b) và chặn nhập từ lượt khám khi thú đang lưu trú (docs/adr/0148). Một thú không có hai đặt chỗ chồng
@@ -88,6 +96,11 @@ public interface BoardingQueryApi {
     /** BR-CN-07, BR-CN-08 (UC13): số đặt chỗ {@code CHECKED_IN} / {@code OVERDUE} (thú đang trong chuồng) của chi nhánh. Bản thật trước 7/12 (T75). */
     default long countActiveStaysByBranch(Long branchId) {
         throw placeholder("countActiveStaysByBranch", "T75");
+    }
+
+    /** BR-CN-07, BR-CN-09 (UC13): số đặt chỗ lưu trú {@code BOOKED} của chi nhánh. */
+    default long countBookedByBranch(Long branchId) {
+        return 0;
     }
 
     private static UnsupportedOperationException placeholder(String method, String task) {

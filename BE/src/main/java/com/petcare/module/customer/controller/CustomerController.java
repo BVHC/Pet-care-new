@@ -59,7 +59,7 @@ public class CustomerController {
     @Operation(operationId = "searchCustomers", tags = "Customers",
             summary = "Tra cứu khách & thú cưng",
             description = "UC23 · BR-KH-01, 10. Actor: A06, A07, A08. Quyền: Nhân viên mọi chi nhánh. Chuyển "
-                + "trạng thái: —. Cần ít nhất một điều kiện tìm.",
+                + "trạng thái: —. Lọc tùy chọn; không truyền điều kiện trả toàn bộ hồ sơ chưa gộp (phân trang).",
             parameters = {
                     @Parameter(name = "phone", in = ParameterIn.QUERY, example = "0901234567",
                             description = "Khớp đúng SĐT đã chuẩn hóa"),
@@ -70,7 +70,6 @@ public class CustomerController {
                             description = "Tên thú chứa chuỗi (không phân biệt hoa thường và dấu tiếng Việt)"),
                     @Parameter(name = "page", in = ParameterIn.QUERY, example = "0"),
                     @Parameter(name = "size", in = ParameterIn.QUERY, example = "20")})
-    @ApiErrorDoc(status = 400, description = "Không có điều kiện tìm nào")
     @ApiErrorDoc(status = 403)
     @GetMapping
     @PreAuthorize(CLINIC_STAFF)

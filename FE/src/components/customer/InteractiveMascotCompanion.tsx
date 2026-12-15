@@ -112,7 +112,7 @@ export const InteractiveMascotCompanion: React.FC = () => {
   return (
     <aside
       aria-label="Trợ lý AI & Mascot PetCare"
-      className="fixed bottom-24 right-6 z-50 flex flex-col items-end pointer-events-none select-none"
+      className="fixed bottom-5 right-6 z-50 flex flex-col items-end pointer-events-none select-none"
     >
       {isChatOpen && <ChatWindow chat={chat} onClose={() => setIsChatOpen(false)} />}
 

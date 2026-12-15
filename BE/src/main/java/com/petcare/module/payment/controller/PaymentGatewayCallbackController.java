@@ -12,9 +12,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.petcare.module.payment.dto.SepayWebhookAck;
+import com.petcare.module.payment.dto.StripeWebhookAck;
 import com.petcare.module.payment.dto.VnpayIpnAck;
 import com.petcare.module.payment.service.PaymentCallbackFacade;
 import com.petcare.module.payment.service.SepayWebhookService;
+import com.petcare.module.payment.service.StripeWebhookService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -32,10 +34,23 @@ public class PaymentGatewayCallbackController {
 
     private final PaymentCallbackFacade callbacks;
     private final SepayWebhookService sepay;
+    private final StripeWebhookService stripe;
 
-    public PaymentGatewayCallbackController(PaymentCallbackFacade callbacks, SepayWebhookService sepay) {
+    public PaymentGatewayCallbackController(PaymentCallbackFacade callbacks, SepayWebhookService sepay,
+            StripeWebhookService stripe) {
         this.callbacks = callbacks;
         this.sepay = sepay;
+        this.stripe = stripe;
+    }
+
+    @Operation(operationId = "receiveStripeWebhook", tags = "Gateway callback",
+            summary = "Nhận kết quả thanh toán Stripe Checkout",
+            description = "Public. Kiểm chữ ký Stripe-Signature trên nội dung gốc trước khi xử lý giao dịch.")
+    @PostMapping("/stripe-webhook")
+    public ResponseEntity<StripeWebhookAck> receiveStripeWebhook(
+            @RequestHeader(value = "Stripe-Signature", required = false) String signature,
+            @RequestBody(required = false) String rawBody) {
+        return stripe.receive(signature, rawBody);
     }
 
     @Operation(operationId = "receiveSepayWebhook", tags = "Gateway callback",

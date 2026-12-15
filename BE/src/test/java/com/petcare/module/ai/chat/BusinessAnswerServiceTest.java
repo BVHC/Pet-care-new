@@ -24,7 +24,12 @@ import com.petcare.module.branch.api.BranchQueryApi.BranchStatus;
 import com.petcare.module.branch.api.BranchQueryApi.BranchSummary;
 import com.petcare.module.branch.api.BranchQueryApi.TimeRange;
 import com.petcare.module.catalog.api.CatalogQueryApi;
+import com.petcare.module.catalog.api.CatalogQueryApi.ProductDisplay;
+import com.petcare.module.catalog.api.CatalogQueryApi.ProductInfo;
+import com.petcare.module.catalog.api.CatalogQueryApi.RecommendDisplay;
+import com.petcare.module.catalog.api.CatalogQueryApi.Recommendable;
 import com.petcare.module.catalog.api.CatalogQueryApi.ServiceInfo;
+import com.petcare.module.catalog.api.ProductType;
 import com.petcare.module.catalog.api.ServiceGroup;
 
 /**
@@ -181,5 +186,23 @@ class BusinessAnswerServiceTest {
         assertThat(text).contains("Tắm & sấy: 120.000 ₫").contains("PetCare Tây Hồ");
         assertThat(text.indexOf("Tắm & sấy")).isLessThan(text.indexOf("PetCare Tây Hồ"));
         assertThat(Set.of(text.split("\n\n"))).hasSize(2);
+    }
+
+    @Test
+    void aPriceQuestionAlsoMatchesActiveNonPrescriptionGoodsAndExcludesPrescription() {
+        when(catalog.listActiveServices()).thenReturn(List.of());
+        ProductInfo pate = new ProductInfo(101L, "Pate mèo Royal Canin", ProductType.GOODS, false, false, null, 45_000L, true);
+        ProductInfo rx = new ProductInfo(102L, "Pate kê đơn đặc trị", ProductType.GOODS, true, false, null, 95_000L, true);
+        when(catalog.listRecommendable()).thenReturn(new Recommendable(List.of(), List.of(), List.of(pate, rx)));
+        when(catalog.findRecommendDisplay(List.of(), List.of(101L))).thenReturn(
+                new RecommendDisplay(Set.of(), Map.of(101L, new ProductDisplay(1L, "/products/pate.jpg"))));
+
+        String text = answer("Giá pate mèo bao nhiêu?");
+        var cards = service.matchedProductCards("Giá pate mèo bao nhiêu?");
+
+        assertThat(text).contains("Pate mèo Royal Canin: 45.000 ₫").doesNotContain("Pate kê đơn");
+        assertThat(cards).hasSize(1);
+        assertThat(cards.get(0).productId()).isEqualTo(101L);
+        assertThat(cards.get(0).imageUrl()).isEqualTo("/products/pate.jpg");
     }
 }

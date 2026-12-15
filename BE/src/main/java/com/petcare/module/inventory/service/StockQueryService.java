@@ -73,4 +73,24 @@ public class StockQueryService implements StockQueryApi {
     public Set<Long> findProductIdsInStockAnywhere(Collection<Long> productIds) {
         return inventory.productIdsInStockAnywhere(productIds, LocalDate.now(clock));
     }
+
+    @Override
+    public List<LotMovement> findMovementsOfLot(Long lotId) {
+        return inventory.findMovementsOfLot(lotId);
+    }
+
+    @Override
+    public StockTotals sumQuantityByBranch(Long branchId) {
+        return inventory.sumQuantityByBranch(branchId);
+    }
+
+    @Override
+    public long countInTransitTransfersByBranch(Long branchId) {
+        return inventory.countInTransitTransfersByBranch(branchId);
+    }
+
+    @Override
+    public long countOpenStockCountsByBranch(Long branchId) {
+        return inventory.countOpenStockCountsByBranch(branchId);
+    }
 }

@@ -42,6 +42,7 @@ export const QUERY_KEYS = {
     productCategories: () => ['public', 'product-categories'] as const,
     products: (query: object) => ['public', 'products', 'list', query] as const,
     product: (productId: number) => ['public', 'products', 'detail', productId] as const,
+    relatedProducts: (productId: number) => ['public', 'products', 'related', productId] as const,
     articleCategories: () => ['public', 'article-categories'] as const,
     articles: (query: object) => ['public', 'articles', 'list', query] as const,
     article: (slug: string) => ['public', 'articles', 'detail', slug] as const,

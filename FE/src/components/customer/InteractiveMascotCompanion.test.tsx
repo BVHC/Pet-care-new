@@ -60,6 +60,15 @@ describe('mở khung chat', () => {
     await user.click(within(chat).getByRole('button', { name: 'Thu nhỏ khung chat' }));
     expect(screen.queryByRole('region', { name: 'Trò chuyện với trợ lý AI' })).not.toBeInTheDocument();
   });
+
+  it('thông báo BR-AI-25 có thể thu gọn và mở lại', async () => {
+    const user = renderMascot();
+    const chat = await openChat(user);
+    await user.click(within(chat).getByRole('button', { name: 'Thu gọn' }));
+    expect(within(chat).queryByText(AI_PROVIDER_NOTICE)).not.toBeInTheDocument();
+    await user.click(within(chat).getByRole('button', { name: 'Chi tiết' }));
+    expect(within(chat).getByText(AI_PROVIDER_NOTICE)).toBeInTheDocument();
+  });
 });
 
 describe('khách vãng lai (endpoint công khai)', () => {
@@ -112,11 +121,13 @@ describe('khách vãng lai (endpoint công khai)', () => {
     expect(phone).toBeDefined();
   });
 
-  it('NEED_LOGIN: hỏi lịch của bé nhà mình thì được mời đăng nhập, không lộ dữ liệu', async () => {
+  it('NEED_LOGIN: hỏi lịch của bé nhà mình hoặc gợi ý sản phẩm thì mời đăng nhập', async () => {
     const user = renderMascot();
     const chat = await openChat(user);
     await ask(user, chat, 'Lịch tiêm của bé nhà tôi');
     expect(await within(chat).findByRole('link', { name: 'Đăng nhập' })).toHaveAttribute('href', '/auth/login');
+    await ask(user, chat, 'Có sản phẩm nào phù hợp với bé nhà tôi?');
+    expect((await within(chat).findAllByRole('link', { name: 'Đăng nhập' })).length).toBeGreaterThanOrEqual(2);
   });
 
   it('gửi kèm tối đa 3 câu hỏi trước CỦA NGƯỜI DÙNG, không có câu trả lời của trợ lý (BR-AI-08)', async () => {
@@ -179,6 +190,25 @@ describe('khách hàng đã đăng nhập (endpoint /me)', () => {
     await ask(user, chat, 'Sắp tới tôi có lịch hẹn không?');
     expect(await within(chat).findByText(/^Bạn (có|chưa có) [^]*lịch hẹn sắp tới/)).toBeInTheDocument();
     expect(within(chat).queryByRole('link', { name: 'Đăng nhập' })).not.toBeInTheDocument();
+  });
+
+  it('gợi ý sản phẩm: chọn thú → tải gợi ý (#4) và nhớ activePetId cho câu nối tiếp', async () => {
+    const meAsk = vi.spyOn(aiApi, 'askAsCustomer');
+    const reco = vi.spyOn(aiApi, 'getRecommendations');
+    const user = renderMascot();
+    const chat = await openChat(user);
+    await ask(user, chat, 'Có sản phẩm nào phù hợp với bé nhà tôi?');
+    await user.click(await within(chat).findByRole('button', { name: 'Bim' }));
+    expect(await within(chat).findByText(/Gợi ý sản phẩm phù hợp cho Bim/)).toBeInTheDocument();
+    expect(reco).toHaveBeenCalledWith(2, { group: 'PRODUCT', limit: 4 });
+
+    await ask(user, chat, 'lịch tiêm của bé thì sao?');
+    expect(meAsk.mock.calls[1][0]).toEqual({
+      question: 'lịch tiêm của bé thì sao?',
+      previousQuestions: ['Có sản phẩm nào phù hợp với bé nhà tôi?'],
+      activePetId: 2,
+    });
+    expect(await within(chat).findByText(/Lịch tiêm của Bim/)).toBeInTheDocument();
   });
 });
 

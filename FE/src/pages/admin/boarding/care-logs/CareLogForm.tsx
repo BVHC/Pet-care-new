@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, Plus, Trash2, TriangleAlert } from 'lucide-reac
 import { useId, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Field, FormError } from '@/components/admin/form-ui';
+import { ImageThumb, ImageUploadButton } from '@/components/admin/ImageUploadButton';
 import { todayVn } from '@/components/appointments/format';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -41,6 +42,7 @@ export function CareLogForm(props: Props) {
   const [errors, setErrors] = useState<DraftErrors>({});
   const [serverError, setServerError] = useState('');
   const [confirming, setConfirming] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const warningId = useId();
   const save = useBoardingMutation((d: CareLogDraft) =>
     props.kind === 'create' ? boardingApi.createCareLog(props.bookingId, toCreateRequest(d)) : boardingApi.updateCareLog(props.log.careLogId, toUpdateRequest(d)),
@@ -58,6 +60,13 @@ export function CareLogForm(props: Props) {
     if (errorKey) clearError(errorKey);
   };
   const setPhotos = (photoUrls: string[]) => change({ photoUrls }, 'photoUrls');
+  const appendPhotos = (added: string[]) => {
+    setDraft((prev) => ({
+      ...prev,
+      photoUrls: [...prev.photoUrls.filter((u) => u.trim() !== ''), ...added].slice(0, MAX_PHOTOS),
+    }));
+    clearError('photoUrls');
+  };
   const movePhoto = (from: number, to: number) => {
     const next = [...draft.photoUrls];
     [next[from], next[to]] = [next[to], next[from]];
@@ -148,10 +157,11 @@ export function CareLogForm(props: Props) {
       <fieldset className="space-y-2">
         <legend className="mb-1 text-sm font-medium text-(--text-primary)">Ảnh đính kèm</legend>
         <p className="text-xs text-(--text-tertiary)">
-          Dán đường dẫn ảnh http hoặc https (chưa tải ảnh lên được); số ảnh tối đa theo cấu hình hệ thống (mặc định {BOARDING_CFG.careLogMaxPhotos}, nhiều nhất {MAX_PHOTOS}).
+          Tải ảnh từ máy lên (tối đa 5 MB/ảnh) hoặc dán đường dẫn ảnh http/https; số ảnh tối đa theo cấu hình hệ thống (mặc định {BOARDING_CFG.careLogMaxPhotos}, nhiều nhất {MAX_PHOTOS}).
         </p>
         {draft.photoUrls.map((url, i) => (
           <div key={i} className="flex flex-wrap items-center gap-1.5">
+            <ImageThumb key={url.trim()} url={url.trim()} />
             <Input
               aria-label={`Đường dẫn ảnh ${i + 1}`}
               inputMode="url"
@@ -180,10 +190,19 @@ export function CareLogForm(props: Props) {
           </div>
         ))}
         {errors.photoUrls && <p className="text-xs font-medium text-red-600">{errors.photoUrls}</p>}
-        <Button type="button" variant="outline" disabled={draft.photoUrls.length >= MAX_PHOTOS} onClick={() => setPhotos([...draft.photoUrls, ''])}>
-          <Plus aria-hidden className="size-4" />
-          Thêm ảnh
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <ImageUploadButton
+            label="Tải ảnh lên"
+            multiple
+            limit={Math.max(0, MAX_PHOTOS - draft.photoUrls.filter((u) => u.trim() !== '').length)}
+            onUploaded={appendPhotos}
+            onBusyChange={setUploading}
+          />
+          <Button type="button" variant="outline" size="sm" disabled={draft.photoUrls.length >= MAX_PHOTOS} onClick={() => setPhotos([...draft.photoUrls, ''])}>
+            <Plus aria-hidden className="size-4" />
+            Thêm ảnh
+          </Button>
+        </div>
       </fieldset>
 
       {creating ? (
@@ -233,7 +252,7 @@ export function CareLogForm(props: Props) {
             <Button type="button" variant="outline" className="bg-white" onClick={() => setConfirming(false)} disabled={save.isPending}>
               Quay lại chỉnh sửa
             </Button>
-            <Button type="button" onClick={() => attempt(true)} disabled={save.isPending}>
+            <Button type="button" onClick={() => attempt(true)} disabled={save.isPending || uploading}>
               {save.isPending ? 'Đang xử lý…' : 'Xác nhận và gửi thông báo'}
             </Button>
           </div>
@@ -243,7 +262,7 @@ export function CareLogForm(props: Props) {
           <Button type="button" variant="outline" onClick={props.onCancel} disabled={save.isPending}>
             Hủy
           </Button>
-          <Button type="submit" disabled={save.isPending}>
+          <Button type="submit" disabled={save.isPending || uploading}>
             {save.isPending ? 'Đang xử lý…' : creating ? 'Lưu nhật ký' : 'Lưu thay đổi'}
           </Button>
         </div>

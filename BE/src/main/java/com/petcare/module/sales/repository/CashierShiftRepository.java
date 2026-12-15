@@ -99,4 +99,9 @@ public interface CashierShiftRepository extends JpaRepository<CashierShift, Long
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM CashierShift s WHERE s.id = :id")
     Optional<CashierShift> findByIdForUpdate(@Param("id") Long id);
+
+    /** Số ca {@code OPEN} tại chi nhánh (BR-CN-07, BR-CN-08). */
+    @Query(value = "SELECT count(*) FROM cashier_shifts WHERE branch_id = :branchId AND status = 'OPEN'",
+            nativeQuery = true)
+    long countOpenByBranch(@Param("branchId") Long branchId);
 }

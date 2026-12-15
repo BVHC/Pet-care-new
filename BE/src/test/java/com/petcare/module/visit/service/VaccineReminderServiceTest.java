@@ -96,7 +96,7 @@ class VaccineReminderServiceTest {
     }
 
     private static CustomerContact contact(String email, Long accountId, String phone) {
-        return new CustomerContact(CUSTOMER, "Nguyễn Văn A", phone, email, accountId, false);
+        return new CustomerContact(CUSTOMER, "Nguyễn Minh Quân", phone, email, accountId, false);
     }
 
     /** Dựng toàn bộ đường đi tới bước đầu ra với thú sống. */
@@ -172,7 +172,7 @@ class VaccineReminderServiceTest {
         assertThat(email.templateCode()).isEqualTo("VACCINE_REMINDER");
         assertThat(email.recipientEmail()).isEqualTo("a@x.vn");
         assertThat(email.linkUrl()).isNull();
-        assertThat(app.payload()).containsEntry("ten_khach", "Nguyễn Văn A").containsEntry("ten_thu_cung", "Mi")
+        assertThat(app.payload()).containsEntry("ten_khach", "Nguyễn Minh Quân").containsEntry("ten_thu_cung", "Mi")
                 .containsEntry("loai_vaccine", "Dại").containsEntry("ngay_tai_chung", "03/11/2026")
                 .containsEntry("chi_nhanh", "Chi nhánh Q1").containsEntry("so_dien_thoai_chi_nhanh", "0281234567");
     }

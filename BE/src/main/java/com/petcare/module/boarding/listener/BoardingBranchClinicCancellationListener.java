@@ -30,6 +30,8 @@ public class BoardingBranchClinicCancellationListener {
         return switch (cause) {
             case HOLIDAY_ADDED -> BoardingClinicCause.HOLIDAY_ADDED;
             case OPENING_HOURS_REDUCED -> BoardingClinicCause.OPENING_HOURS_REDUCED;
+            case BRANCH_SUSPENDED -> BoardingClinicCause.BRANCH_SUSPENDED;
+            case BRANCH_CLOSED -> BoardingClinicCause.BRANCH_CLOSED;
         };
     }
 }

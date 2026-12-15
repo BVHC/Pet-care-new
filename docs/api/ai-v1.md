@@ -16,7 +16,7 @@
 
 ---
 
-## A. Danh sách endpoint (16)
+## A. Danh sách endpoint (17)
 
 | # | Endpoint | Thao tác | Use case | Rule |
 |---|---|---|---|---|
@@ -36,6 +36,7 @@
 | 14 | `POST /ai/documents/{documentId}/reindex` | Nạp lại chỉ mục của tài liệu | UC93 | BR-AI-15, 16, 17 |
 | 15 | `GET /ai/item-profiles` | Danh sách dịch vụ / sản phẩm kèm hồ sơ gợi ý | UC94 | BR-AI-18, 20 |
 | 16 | `PUT /ai/item-profiles/{itemType}/{itemId}` | Lưu hồ sơ gợi ý | UC94 | BR-AI-18, 20, 17 |
+| 17 | `GET /public/ai/products/{productId}/related` | Sản phẩm thường mua kèm và tương tự | UC92 | BR-AI-18, 40 |
 
 ---
 
@@ -59,6 +60,7 @@
 | Nạp lại chỉ mục của tài liệu | A04 | Chỉ SUPER_MANAGER | — | Có | Dùng để thử lại khi `indexStatus = FAILED`. Trả ngay với `indexStatus = PENDING`; ST22 làm nền. |
 | Danh sách dịch vụ / sản phẩm kèm hồ sơ gợi ý | A04 | Chỉ SUPER_MANAGER | — | — | Chỉ dịch vụ thẩm mỹ và sản phẩm `GOODS` không kê đơn đang kinh doanh; loại chuồng dùng `kennel_types` nên không có ở đây (BR-AI-20). |
 | Lưu hồ sơ gợi ý | A04 | Chỉ SUPER_MANAGER | — | Có | Ghi đè toàn bộ hồ sơ; gửi mọi trường rỗng để xóa thuộc tính (mục trở về điểm trung tính, BR-AI-20). |
+| Sản phẩm thường mua kèm và tương tự | A01 | Public | — | — | Công khai cho `/shop/:id`. Ưu tiên đồng xuất hiện (co-purchase) rồi bổ sung sản phẩm cùng danh mục/loài còn hàng; không bao giờ trả thuốc kê đơn (BR-AI-18, 40). |
 
 ---
 
@@ -73,6 +75,7 @@
 - **`GET /me/ai/pets/{petId}/vaccination-summary`** — Tra lịch tiêm của thú. Response `200` `VaccinationSummary`. Lỗi: `400` `BR-KH-05` thú đã mất · `MALFORMED_REQUEST` `petId` sai kiểu · `401` · `403` · `404` Không tìm thấy thú — cả khi thú thuộc người khác hoặc chủ cũ (ADR-0006).
 - **`GET /me/ai/pets/{petId}/recommendations`** — Gợi ý cá nhân hóa cho thú. Query: `group?`, `limit?`. Response `200` `RecommendationResponse`. Lỗi: `400` `BR-KH-05` thú đã mất · `VALIDATION_FAILED` `limit` ngoài 1–12 · `401` · `403` · `404` Không tìm thấy thú (kể cả thú của người khác).
 - **`POST /me/ai/recommendations/events`** — Ghi nhận sự kiện phản hồi gợi ý. Request `RecordRecoEventsRequest`. Response `204` rỗng. Lỗi: `400` `BR-KH-05` thú đã mất · `BR-AI-38` `ADDED_TO_CART` cho dịch vụ · `VALIDATION_FAILED` lô rỗng / quá 18 mục / điểm ngoài 0–100 · `401` · `403` · `404` Không tìm thấy thú (kể cả thú của người khác).
+- **`GET /public/ai/products/{productId}/related`** — Sản phẩm thường mua kèm và tương tự. Public. Query: `limit?`. Response `200` `RelatedProductItem[]`. Lỗi: `400` `VALIDATION_FAILED` `limit` ngoài 1–8.
 - **`GET /ai/reco-stats`** — Thống kê tương tác gợi ý. Query: `days?`. Response `200` `RecoStatsResponse`. Lỗi: `400` `VALIDATION_FAILED` `days` ngoài 1–365 · `401` · `403`.
 ### Knowledge
 

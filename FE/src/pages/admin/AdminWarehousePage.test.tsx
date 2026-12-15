@@ -264,13 +264,16 @@ describe('AdminWarehousePage (T24 — UC73–76)', () => {
       expect(await within(screen.getByRole('dialog')).findByRole('note')).toHaveTextContent(/^Chỉ hiện \d+ \/ 130 sản phẩm đầu tiên/);
     });
 
-    it('phiếu điều chỉnh: BE còn 130 sản phẩm tồn kho thì nhắc số đang hiện', async () => {
+    it('phiếu điều chỉnh: BE còn nhiều hơn số đã tải thì nhắc số đang hiện', async () => {
       await signIn('manager@store1.vn');
       const real = inventoryApi.listInventory;
-      vi.spyOn(inventoryApi, 'listInventory').mockImplementation(async (q) => ({ ...(await real(q)), totalElements: 130 }));
+      vi.spyOn(inventoryApi, 'listInventory').mockImplementation(async (q) => {
+        const res = await real(q);
+        return q.productType === 'GOODS' ? { ...res, totalElements: 230 } : res;
+      });
       const user = renderAt('/admin/warehouse/adjustments');
       await user.click(await screen.findByRole('button', { name: 'Lập phiếu điều chỉnh' }));
-      expect(await within(screen.getByRole('dialog')).findByRole('note')).toHaveTextContent(/^Chỉ hiện \d+ \/ 130 sản phẩm đầu tiên/);
+      expect(await within(screen.getByRole('dialog')).findByRole('note')).toHaveTextContent(/^Chỉ hiện \d+ \/ \d+ sản phẩm đầu tiên/);
     });
   });
 

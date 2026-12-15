@@ -11,5 +11,5 @@ import java.util.List;
 public record BranchClinicCancellationEvent(Long branchId, Cause cause, List<Long> appointmentIds,
                                             List<Long> boardingBookingIds, Long actorId) {
 
-    public enum Cause { HOLIDAY_ADDED, OPENING_HOURS_REDUCED }
+    public enum Cause { HOLIDAY_ADDED, OPENING_HOURS_REDUCED, BRANCH_SUSPENDED, BRANCH_CLOSED }
 }

@@ -4,6 +4,7 @@ import { FormError } from '../../../components/admin/form-ui';
 import { plainMessage, toApiError } from '../../../shared/api/api-error';
 import { useMyArticle } from '../../../shared/hooks/useArticlex';
 import { ARTICLE_REVIEW_STATUS_LABELS } from '../../../shared/types/articlex';
+import { ArticleCoverPreview } from './ArticleFields';
 import { formatDateTimeVn } from './format';
 import { previewDocument } from './preview';
 
@@ -45,6 +46,7 @@ export function MyArticleDetail({ articleId, onClose, onEdit }: { articleId: num
               <InfoRow label="Cập nhật" value={formatDateTimeVn(a.updatedAt)} />
             </div>
             {a.summary && <p className="text-sm text-(--text-secondary)">{a.summary}</p>}
+            <ArticleCoverPreview key={a.coverImageUrl ?? ''} url={a.coverImageUrl} />
             <iframe title="Nội dung bài viết" sandbox="" srcDoc={previewDocument(a.content)} className="h-52 w-full rounded-lg border border-(--border-color) bg-white" />
           </>
         )}

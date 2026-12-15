@@ -67,6 +67,17 @@ describe('PaymentPage (UC63): kết quả thanh toán', () => {
     expect(screen.getByRole('link', { name: 'Về đơn hàng của tôi' })).toHaveAttribute('href', '/orders');
   });
 
+  it('Stripe cancel return keeps a pending payment and offers refresh and order details', async () => {
+    const txn = await paymentApi.getMyTransaction(1);
+    vi.spyOn(paymentApi, 'getMyTransaction').mockResolvedValue({ ...txn, status: 'PENDING' });
+    renderResult('?transactionId=1&cancelled=true', '/checkout/result');
+
+    expect(await screen.findByText(/Bạn đã quay lại từ cổng thanh toán/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Đang chờ thanh toán' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Kiểm tra lại' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Về đơn hàng' })).toHaveAttribute('href', '/order/1');
+  });
+
   it('vào /payment không kèm transactionId (vd từ menu tài khoản): khung hướng dẫn mở đơn, không gọi API', () => {
     const get = vi.spyOn(paymentApi, 'getMyTransaction');
     renderResult('');

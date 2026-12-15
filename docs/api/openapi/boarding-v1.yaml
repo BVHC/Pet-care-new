@@ -27,7 +27,7 @@ paths:
     get:
       tags: [Kennels]
       summary: "Danh sách chuồng của chi nhánh"
-      description: "UC54, UC59 · BR-LT-01. Actor: A05, A06, A08. Quyền: Nhân viên chi nhánh. Chuyển trạng thái: —."
+      description: "UC54, UC55, UC59 · BR-LT-01. Actor: A05, A06, A07, A08. Quyền: Nhân viên chi nhánh. Chuyển trạng thái: —."
       operationId: listKennels
       security:
         - bearerAuth: []

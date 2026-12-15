@@ -300,11 +300,11 @@ class AiSchemaIT {
     }
 
     @Test
-    void theBusinessSwitchStartsOffAndIsABooleanConfig() {
+    void theBusinessSwitchStartsOnAndIsABooleanConfig() {
         Map<String, Object> row = jdbc.queryForMap(
                 "SELECT value, value_type FROM system_configs WHERE key = 'ai.chat.business_intent_enabled'");
 
-        assertThat(row).containsEntry("value", "false").containsEntry("value_type", "BOOL");
+        assertThat(row).containsEntry("value", "true").containsEntry("value_type", "BOOL");
     }
 
     @Test

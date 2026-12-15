@@ -103,4 +103,10 @@ public class VisitQueryService implements VisitQueryApi {
         return visits.findByAppointmentIds(appointmentIds).stream()
                 .collect(Collectors.toUnmodifiableMap(AppointmentVisitRow::appointmentId, AppointmentVisitRow::visitId));
     }
+
+    @Override
+    public long countOpenByBranch(Long branchId) {
+        Objects.requireNonNull(branchId, "branchId");
+        return visits.countOpenByBranch(branchId);
+    }
 }

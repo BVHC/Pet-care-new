@@ -18,6 +18,7 @@ import com.petcare.module.appointment.repository.AppointmentRepository.SlotBooke
 import com.petcare.module.branch.api.BranchQueryApi;
 import com.petcare.module.branch.api.BranchQueryApi.BranchStatus;
 import com.petcare.module.branch.api.BranchQueryApi.BranchSummary;
+import com.petcare.module.branch.api.BranchQueryApi.DayQuotas;
 import com.petcare.module.catalog.api.CatalogQueryApi;
 import com.petcare.module.catalog.api.CatalogQueryApi.ServiceInfo;
 import com.petcare.module.catalog.api.MedicalType;
@@ -38,7 +39,7 @@ import com.petcare.platform.security.SecurityPrincipal;
  * Thứ tự: phạm vi lễ tân (trước mọi lần đọc DB) → chi nhánh tồn tại (khách: DRAFT cũng 404 cùng message, BR-CN-01) →
  * dịch vụ tồn tại → chi nhánh DRAFT (lễ tân, 400 BR-LH-01) → dịch vụ nội trú (400 BR-LT-18, docs/adr/0149 mục 40) →
  * dịch vụ đặt được tại chi nhánh (400 BR-LH-01) → cửa sổ
- * BR-LH-04 → khung của ngày (BR-LH-02) → đếm + quota (BR-LH-03). Khách không đi qua {@code BranchScope} (docs/adr/0006
+ * BR-LH-04 → khung của ngày (BR-LH-02) → đếm + quota cả ngày một lần (BR-LH-03, docs/adr/0177). Khách không đi qua {@code BranchScope} (docs/adr/0006
  * §4); không kiểm BR-TK-19, BR-LH-09 ở đây (chặn khi đặt lịch).
  */
 @Service
@@ -113,9 +114,10 @@ public class AvailableSlotService {
         for (SlotBookedCount row : appointments.countActiveBySlot(branchId, service.group().name(), date)) {
             booked.put(LocalTime.ofSecondOfDay(row.getSecondOfDay()), row.getBooked());
         }
+        DayQuotas quotas = branches.quotasOn(branchId, service.group(), date);
         return starts.stream()
-                .map(start -> mapper.toSlotResponse(new SlotAvailability(start,
-                        branches.quotaFor(branchId, service.group(), date, start), booked.getOrDefault(start, 0))))
+                .map(start -> mapper.toSlotResponse(new SlotAvailability(start, quotas.quotaAt(start),
+                        booked.getOrDefault(start, 0))))
                 .toList();
     }
 }

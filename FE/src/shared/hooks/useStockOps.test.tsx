@@ -68,12 +68,12 @@ describe('truy vấn đọc', () => {
     return ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);
   };
 
-  it('tìm lô chỉ chạy khi có số lô hoặc sản phẩm; truy vết và chi tiết phiên chạy theo id', async () => {
+  it('tìm lô tải toàn bộ lô theo chi nhánh khi chưa lọc; truy vết và chi tiết phiên chạy theo id', async () => {
     const wrapper = wrap();
     const empty = renderHook(() => useStockLotSearch({}), { wrapper });
-    expect(empty.result.current.fetchStatus).toBe('idle');
+    await waitFor(() => expect(empty.result.current.data?.content.map((l) => l.lotId)).toEqual([17, 16, 15, 14, 13, 12, 11]));
     const blank = renderHook(() => useStockLotSearch({ lotNumber: '  ' }), { wrapper });
-    expect(blank.result.current.fetchStatus).toBe('idle');
+    await waitFor(() => expect(blank.result.current.data?.content.map((l) => l.lotId)).toEqual([17, 16, 15, 14, 13, 12, 11]));
 
     const search = renderHook(() => useStockLotSearch({ lotNumber: 'amx' }), { wrapper });
     await waitFor(() => expect(search.result.current.data?.content.map((l) => l.lotId)).toEqual([14, 13]));

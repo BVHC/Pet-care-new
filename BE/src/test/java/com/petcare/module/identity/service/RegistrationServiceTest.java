@@ -95,7 +95,7 @@ class RegistrationServiceTest {
     @Test
     void registersPendingCustomerThenProfileThenOtpThenOutboxInOrder() {
         RegistrationResponse response = service.registerAccount(request(" Khach@PetCare.Test ", "abc12345",
-                " Nguyễn Văn A ", "0901234567", true, true));
+                " Nguyễn Minh Quân ", "0901234567", true, true));
 
         Account saved = savedAccount();
         assertThat(saved.getEmail()).isEqualTo("khach@petcare.test");
@@ -112,7 +112,7 @@ class RegistrationServiceTest {
         InOrder order = inOrder(accounts, customers, otps, notifications);
         order.verify(accounts).existsByEmail("khach@petcare.test");
         order.verify(accounts).save(any(Account.class));
-        order.verify(customers).createOnlineProfile(ACCOUNT_ID, "Nguyễn Văn A", "0901234567");
+        order.verify(customers).createOnlineProfile(ACCOUNT_ID, "Nguyễn Minh Quân", "0901234567");
         order.verify(otps).issueOtp(ACCOUNT_ID, OtpPurpose.REGISTER, "khach@petcare.test");
         order.verify(notifications).enqueue(any(NotificationRequest.class));
 
@@ -121,7 +121,7 @@ class RegistrationServiceTest {
         assertThat(sent.channel()).isEqualTo(Channel.EMAIL);
         assertThat(sent.recipientEmail()).as("BR-TK-04: gửi tới email vừa nhập").isEqualTo("khach@petcare.test");
         assertThat(sent.recipientAccountId()).isNull();
-        assertThat(sent.payload()).containsEntry("ma_otp", "123456").containsEntry("ten_khach", "Nguyễn Văn A")
+        assertThat(sent.payload()).containsEntry("ma_otp", "123456").containsEntry("ten_khach", "Nguyễn Minh Quân")
                 .containsEntry("thoi_han_phut", 5);
 
         assertThat(response).isEqualTo(new RegistrationResponse(ACCOUNT_ID, "khach@petcare.test",
@@ -135,7 +135,7 @@ class RegistrationServiceTest {
                 .thenReturn(new IssuedOtp("24681012", EXPIRES, RESEND, 5));
 
         RegistrationResponse response = service.registerAccount(request("khach@petcare.test", "abc12345",
-                "Nguyễn Văn A", "0901234567", true, true));
+                "Nguyễn Minh Quân", "0901234567", true, true));
 
         assertThat(response.otpCodeLength()).isEqualTo(8);
     }

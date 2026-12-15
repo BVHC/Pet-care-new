@@ -50,6 +50,17 @@ describe('SiteHeader: mục "Lưu trú của tôi"', () => {
     expect(onNav).toHaveBeenCalledWith('boardingbookings');
   });
 
+  it('hiện ảnh đại diện ở header và menu người dùng khi phiên có avatarUrl', async () => {
+    await useSession.getState().login({ email: 'khach@petcare.vn', password: MOCK_PASSWORD });
+    useSession.getState().setAvatarUrl('https://cdn.example.com/khach.jpg');
+    const { user } = renderHeader();
+    const trigger = await screen.findByRole('button', { name: /Nguyễn Thu Trang/ });
+    expect(trigger.querySelector('img[src="https://cdn.example.com/khach.jpg"]')).not.toBeNull();
+
+    await user.click(trigger);
+    expect(document.querySelectorAll('img[src="https://cdn.example.com/khach.jpg"]').length).toBeGreaterThanOrEqual(3);
+  });
+
   it('chưa đăng nhập: không có menu người dùng nên không có mục này', () => {
     renderHeader();
     expect(screen.queryByRole('button', { name: 'Lưu trú của tôi' })).not.toBeInTheDocument();

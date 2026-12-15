@@ -72,6 +72,16 @@ public interface StaffProfileRepository extends JpaRepository<StaffProfile, Long
             """)
     long countActiveBranchManagers(@Param("branchId") Long branchId);
 
+    /** Mọi nhân viên {@code status = ACTIVE} gắn chi nhánh (tính cả đang khóa, BR-CN-08). */
+    @Query("""
+            SELECT COUNT(sp)
+            FROM StaffProfile sp
+            JOIN Account a ON a.id = sp.accountId
+            WHERE sp.branchId = :branchId
+              AND a.status = com.petcare.module.identity.entity.AccountStatus.ACTIVE
+            """)
+    long countActiveByBranch(@Param("branchId") Long branchId);
+
     /**
      * identity-v1 #16, #17 (docs/adr/0030): một nhân viên theo {@code account_id}. Tài khoản khách không có dòng
      * {@code staff_profiles} nên không bao giờ khớp. Đọc không khóa.

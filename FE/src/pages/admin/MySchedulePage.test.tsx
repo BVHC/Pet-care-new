@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../shared/api/api-error';
 import { apiClient } from '../../shared/api/axios';
 import { MOCK_PASSWORD } from '../../shared/api/mock/identity.mock';
 import { installMockApi } from '../../shared/api/mock/mock-api';
@@ -300,13 +301,49 @@ describe('MySchedulePage: lưu đăng ký ca theo tuần (#15)', () => {
     reload.mockRestore();
   });
 
-  it('lỗi theo mục của máy chủ (chồng giờ giữa hai ca) hiện nguyên văn, không lưu gì', async () => {
+  it('chặn chủ động ở lưới khi chồng giờ trong ngày, hiện tooltip; chạm đầu mút không chặn', async () => {
     const user = await renderPage('doctor3@store1.vn');
     await registrationTable();
-    await tick(user, [...tenCells, ['Ca hành chính', '2026-11-09']]);
+
+    await user.click(await cell('Ca sáng', '2026-11-09'));
+    const adminMon = await cell('Ca hành chính', '2026-11-09');
+    expect(adminMon).toBeDisabled();
+    expect(adminMon).toHaveAttribute('title', 'Trùng giờ với Ca sáng (07:30–12:00)');
+    expect(adminMon.closest('label')).toHaveAttribute('title', 'Trùng giờ với Ca sáng (07:30–12:00)');
+    expect(adminMon).toHaveAccessibleName('Ca hành chính, 2026-11-09, trùng giờ với Ca sáng');
+    expect(await cell('Ca chiều', '2026-11-09')).toBeEnabled();
+    expect(await cell('Ca tối', '2026-11-09')).toBeEnabled();
+    expect(await cell('Ca hành chính', '2026-11-10')).toBeEnabled();
+
+    await user.click(await cell('Ca sáng', '2026-11-09'));
+    expect(await cell('Ca hành chính', '2026-11-09')).toBeEnabled();
+
+    await user.click(await cell('Ca hành chính', '2026-11-09'));
+    expect(await cell('Ca sáng', '2026-11-09')).toBeDisabled();
+    expect(await cell('Ca chiều', '2026-11-09')).toBeDisabled();
+    expect(await cell('Ca tối', '2026-11-09')).toBeEnabled();
+  });
+
+  it('ca do quản lý xếp cũng khóa sẵn các ca chồng giờ trong cùng ngày', async () => {
+    await renderPage();
+    await registrationTable();
+    const adminMon = await cell('Ca hành chính', '2026-11-09');
+    expect(adminMon).toBeDisabled();
+    expect(adminMon).toHaveAttribute('title', 'Trùng giờ với Ca chiều (13:00–17:30)');
+    expect(await cell('Ca sáng', '2026-11-09')).toBeEnabled();
+    expect(await cell('Ca tối', '2026-11-09')).toBeEnabled();
+  });
+
+  it('lỗi theo mục của máy chủ (khi gửi thất bại) vẫn hiện nguyên văn', async () => {
+    const user = await renderPage('doctor3@store1.vn');
+    await registrationTable();
+    await tick(user, tenCells);
+    const spy = vi
+      .spyOn(workforceApi, 'putMyShiftRegistration')
+      .mockRejectedValueOnce(new ApiError('BUSINESS_RULE_VIOLATION', 'Đăng ký tuần không hợp lệ: Mục 1 và mục 2 chồng giờ ngày 09/11/2026', 400));
     await user.click(screen.getByRole('button', { name: 'Lưu đăng ký' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/^Đăng ký tuần không hợp lệ: Mục 1 và mục 2 chồng giờ ngày 09\/11\/2026: Ca sáng \(07:30–12:00\) \/ Ca hành chính \(08:00–17:00\)/);
-    expect((await workforceApi.getMyShiftRegistration('2026-11-09')).shiftCount).toBe(0);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Đăng ký tuần không hợp lệ: Mục 1 và mục 2 chồng giờ ngày 09/11/2026');
+    spy.mockRestore();
   });
 
   it('đăng ký đổi ở nơi khác khi trang đang mở: tải lại thì lưới theo máy chủ', async () => {

@@ -13,7 +13,7 @@ final class Maskers {
     }
 
     /**
-     * "Nguyễn Văn A" → "Ng*** V** A": từ đầu giữ 2 ký tự + {@code ***}, từ giữa giữ 1 ký tự + {@code **}, từ cuối chỉ giữ
+     * "Nguyễn Văn An" → "Ng*** V** A": từ đầu giữ 2 ký tự + {@code ***}, từ giữa giữ 1 ký tự + {@code **}, từ cuối chỉ giữ
      * chữ cái đầu. Một từ → "Ng***". Họ tên trắng → {@code ***}.
      */
     static String fullName(String fullName) {

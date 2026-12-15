@@ -148,4 +148,27 @@ describe('Nhãn nguồn của câu trả lời (sourceType)', () => {
     show({ result: 'ANSWERED', answer: 'Thông tin tham khảo chung: ...', sourceType: 'GENERAL_KNOWLEDGE' });
     expect(screen.getByText(LABELS.GENERAL_KNOWLEDGE).className).toMatch(/amber/);
   });
+
+  it('recommendedProducts và actionLink hiển thị thẻ bấm sang /shop/:id và nút điều hướng', () => {
+    show({
+      result: 'PERSONAL',
+      answer: 'Gợi ý sản phẩm phù hợp cho Bim:',
+      sourceType: 'DATABASE',
+      recommendedProducts: [{ productId: 42, name: 'Hạt Royal Canin', price: 250000, reason: 'Phù hợp chó' }],
+      actionLink: { label: 'Xem tất cả gợi ý', path: '/recommend' },
+    });
+    expect(screen.getByRole('link', { name: /Hạt Royal Canin/ })).toHaveAttribute('href', '/shop/42');
+    expect(screen.getByRole('link', { name: 'Xem tất cả gợi ý' })).toHaveAttribute('href', '/recommend');
+  });
+
+  it('NEED_PET_CHOICE có petChoiceIntent truyền kèm intent khi chọn thú', async () => {
+    const onChoose = show({
+      result: 'NEED_PET_CHOICE',
+      answer: 'Bạn muốn gợi ý sản phẩm phù hợp cho bé nào?',
+      pets: [{ petId: 12, name: 'Mochi' }],
+      petChoiceIntent: 'PRODUCT_RECOMMENDATION',
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Mochi' }));
+    expect(onChoose).toHaveBeenCalledWith({ petId: 12, name: 'Mochi' }, 'PRODUCT_RECOMMENDATION');
+  });
 });

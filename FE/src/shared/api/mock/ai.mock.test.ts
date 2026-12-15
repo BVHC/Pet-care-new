@@ -667,9 +667,10 @@ const llmCalls = () => (storedState().llm?.count ?? 0) as number;
 const putConfig = async (key: string, value: string) => client.put(`/api/system-configs/${key}`, { value }, await as(ROLES.ADMIN));
 
 const KEYS = ['answer', 'bookingHint', 'disclaimer', 'emergencyBranches', 'pets', 'result', 'sourceType', 'sources'];
+const OPTIONAL_CHAT_KEYS = new Set(['recommendedProducts', 'actionLink', 'resolvedPetId', 'petChoiceIntent']);
 /** Bất biến của ChatResponse (một nơi dựng): đủ khóa; sources / disclaimer chỉ ANSWERED; emergencyBranches chỉ EMERGENCY; pets chỉ NEED_PET_CHOICE; sourceType theo BR-AI-34 (SAFETY, DATABASE, KNOWLEDGE_BASE, vắng với OUT_OF_SCOPE / UNAVAILABLE). */
 function expectInvariants(res: ChatResponse, label = res.result) {
-  expect(Object.keys(res).sort(), label).toEqual(KEYS);
+  expect(Object.keys(res).filter((k) => !OPTIONAL_CHAT_KEYS.has(k)).sort(), label).toEqual(KEYS);
   expect(typeof res.answer, label).toBe('string');
   expect(res.answer.length, label).toBeGreaterThan(0);
   expect(res.sources.length > 0, label).toBe(res.result === 'ANSWERED');
@@ -1087,6 +1088,38 @@ describe('chatbot: công tắc ai.chat.business_intent_enabled (BR-AI-31)', () =
     expect((await askPublic('Giá tắm sấy bao nhiêu?')).sourceType).toBe('DATABASE');
     expect((await putConfig(BUSINESS_FLAG, 'false')).status).toBe(200);
     expect((await askPublic('Giá tắm sấy bao nhiêu?')).sourceType).not.toBe('DATABASE');
+  });
+
+  it('gợi ý sản phẩm, lưu trú, đơn hàng, giá sản phẩm và nhớ activePetId', async () => {
+    const guest = await askPublic('có sản phẩm nào phù hợp với bé nhà tôi');
+    expect(guest.result).toBe('NEED_LOGIN');
+
+    const pick = await askMe('có sản phẩm nào phù hợp với bé nhà tôi');
+    expect(pick.result).toBe('NEED_PET_CHOICE');
+    expect(pick.petChoiceIntent).toBe('PRODUCT_RECOMMENDATION');
+
+    const reco = await askMe('Bim phù hợp với thức ăn gì của shop?');
+    expect(reco.result).toBe('PERSONAL');
+    expect(reco.resolvedPetId).toBe(2);
+    expect(reco.recommendedProducts?.length).toBeGreaterThan(0);
+    expect(reco.actionLink?.path).toBe('/recommend');
+
+    const followUp = await askMe('lịch tiêm của bé thì sao?', { activePetId: 2 });
+    expect(followUp.result).toBe('PERSONAL');
+    expect(followUp.answer).toContain('Bim');
+
+    const boarding = await askMe('đặt chỗ lưu trú của tôi');
+    expect(boarding.result).toBe('PERSONAL');
+    expect(boarding.actionLink?.path).toBe('/boarding-bookings');
+
+    const order = await askMe('đơn hàng của tôi');
+    expect(order.result).toBe('PERSONAL');
+    expect(order.actionLink?.path).toBe('/orders');
+
+    await turnOn(BUSINESS_FLAG);
+    const price = await askPublic('Giá hạt cho chó bao nhiêu?');
+    expect(price.result).toBe('ANSWERED');
+    expect(price.sourceType).toBe('DATABASE');
   });
 });
 

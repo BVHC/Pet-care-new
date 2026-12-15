@@ -208,11 +208,14 @@ class CounterCustomerIT extends CustomerMeItSupport {
     // ---------------------------------------------------------------- tra cứu
 
     @Test
-    void searchNeedsAtLeastOneCondition() {
+    void searchWithoutConditionReturnsPagedCustomers() {
+        long created = fx.track(counterProfile(null, "Khách " + tag, uniquePhone(), null));
         for (String url : new String[] {PATH, PATH + "?phone=", PATH + "?phone= &name=&email=&petName=",
-                PATH + "?page=0&size=5"}) {
-            assertError(call(HttpMethod.GET, url, receptionist, null), HttpStatus.BAD_REQUEST, "VALIDATION_FAILED");
+                PATH + "?page=0&size=20"}) {
+            var res = call(HttpMethod.GET, url, receptionist, null);
+            assertThat(data(res, HttpStatus.OK).get("content")).isInstanceOf(List.class);
         }
+        assertThat(ids(search("size=100"))).contains(created);
     }
 
     @Test

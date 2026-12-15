@@ -29,16 +29,17 @@ function renderTab() {
 }
 
 describe('LotTraceTab (UC79)', () => {
-  it('quản lý: bắt buộc số lô hoặc sản phẩm; tìm theo số lô rồi xem đường đi kèm tên thú, tên khách', async () => {
+  it('quản lý: mở tab hiện ngay toàn bộ lô; tìm lọc theo số lô, xóa lọc và xem đường đi kèm tên thú, tên khách', async () => {
     await signIn('manager@store1.vn');
     const user = renderTab();
-    await user.click(screen.getByRole('button', { name: 'Tìm lô' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Nhập số lô hoặc chọn sản phẩm để tìm lô');
-    expect(screen.queryByRole('table', { name: 'Kết quả tìm lô' })).not.toBeInTheDocument();
+    const results = await screen.findByRole('table', { name: 'Kết quả tìm lô' });
+    expect(await within(results).findByText('AMX2405')).toBeInTheDocument();
+    expect(within(results).getByText('AMX2501')).toBeInTheDocument();
+    expect(within(results).getByText('RB2401')).toBeInTheDocument();
+    expect(within(results).getAllByText('Lô mặc định').length).toBeGreaterThan(0);
 
     await user.type(screen.getByLabelText('Số lô'), 'amx24');
     await user.click(screen.getByRole('button', { name: 'Tìm lô' }));
-    const results = await screen.findByRole('table', { name: 'Kết quả tìm lô' });
     expect(await within(results).findByText('AMX2405')).toBeInTheDocument();
     expect(within(results).queryByText('AMX2501')).not.toBeInTheDocument();
 
@@ -49,6 +50,9 @@ describe('LotTraceTab (UC79)', () => {
     expect(within(path).getByText('Lu — Lê Hoàng Long')).toBeInTheDocument();
     expect(within(path).getByText('Miu — Lê Thị Hoa')).toBeInTheDocument();
     expect(screen.getByText(/còn lại 200/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Xóa lọc' }));
+    expect(await within(results).findByText('AMX2501')).toBeInTheDocument();
   });
 
   it('quản lý tìm theo sản phẩm hàng hóa thì thấy lô mặc định, không có cột thú / khách', async () => {
@@ -62,18 +66,22 @@ describe('LotTraceTab (UC79)', () => {
     expect(within(path).queryByText('Thú / khách')).not.toBeInTheDocument();
   });
 
-  it('bác sĩ: ô chọn sản phẩm chỉ có thuốc, vaccine và tìm theo số lô không lộ lô hàng hóa', async () => {
+  it('bác sĩ: hiện sẵn lô thuốc, vaccine (không lộ lô hàng hóa) và ô chọn sản phẩm chỉ có thuốc, vaccine', async () => {
     await signIn('doctor@store1.vn');
     const user = renderTab();
+    const results = await screen.findByRole('table', { name: 'Kết quả tìm lô' });
+    expect(await within(results).findByText('RB2401')).toBeInTheDocument();
+    expect(within(results).getByText('AMX2405')).toBeInTheDocument();
+    expect(within(results).queryByText('Lô mặc định')).not.toBeInTheDocument();
+
     expect(await screen.findByRole('option', { name: 'Vaccine Dại Rabisin' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Hạt Royal Canin Mini Adult 2kg' })).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText('Sản phẩm'), 'Vaccine Dại Rabisin');
     await user.click(screen.getByRole('button', { name: 'Tìm lô' }));
-    const results = await screen.findByRole('table', { name: 'Kết quả tìm lô' });
     expect(await within(results).findByText('RB2401')).toBeInTheDocument();
     expect(within(results).getByText('RB2309')).toBeInTheDocument();
-    expect(within(results).queryByText('Lô mặc định')).not.toBeInTheDocument();
+    expect(within(results).queryByText('AMX2405')).not.toBeInTheDocument();
   });
 
   it('vai trò không được truy vết (đổi quyền giữa chừng): lỗi 403 của BE hiện trong bảng, có nút thử lại', async () => {

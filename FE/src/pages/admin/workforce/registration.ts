@@ -1,6 +1,6 @@
 import { formatShortDate } from '@/components/appointments/format';
 import type { ShiftAssignment, ShiftDefinition } from '@/shared/types/workforce';
-import { addDays, isoDayOfWeek } from '@/shared/utils/branch-schedule';
+import { addDays, isoDayOfWeek, toMinutes } from '@/shared/utils/branch-schedule';
 import { vnDate } from '@/shared/utils/vn-time';
 
 // Tuần đăng ký ca (UC35, BR-NS-11, BR-NS-12): tuần là thứ Hai → Chủ nhật; hạn đăng ký là 00:00 thứ Hai của tuần (giờ Việt Nam).
@@ -21,6 +21,27 @@ export const weekRange = (weekStart: string) => `${formatShortDate(weekStart)} �
 export const isPast = (iso: string, now = Date.now()) => now >= Date.parse(iso);
 
 export const keyOf = (workDate: string, shiftDefinitionId: number) => `${workDate}|${shiftDefinitionId}`;
+
+/** Hai ca chồng giờ khi khoảng thời gian giao nhau thật sự; chạm đầu mút (kết thúc = bắt đầu) không tính (khớp BE). */
+export const shiftsOverlap = (
+  a: Pick<GridShift, 'startTime' | 'endTime'>,
+  b: Pick<GridShift, 'startTime' | 'endTime'>,
+): boolean => toMinutes(a.startTime) < toMinutes(b.endTime) && toMinutes(b.startTime) < toMinutes(a.endTime);
+
+/** Ca khác đã chọn (SELF) hoặc do quản lý xếp (MANAGER) trong cùng `workDate` bị chồng giờ với `shift`. */
+export function overlappingShift(
+  workDate: string,
+  shift: GridShift,
+  shifts: GridShift[],
+  activeKeys: ReadonlySet<string>,
+): GridShift | undefined {
+  return shifts.find(
+    (other) =>
+      other.shiftDefinitionId !== shift.shiftDefinitionId &&
+      activeKeys.has(keyOf(workDate, other.shiftDefinitionId)) &&
+      shiftsOverlap(shift, other),
+  );
+}
 
 export interface GridShift {
   shiftDefinitionId: number;

@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { ApiError } from '@/shared/api/api-error';
 import { boardingApi } from '@/shared/api/boarding.api';
 import type { CareLog } from '@/shared/types/boarding';
+import { isUploadConfigured, uploadImage } from '@/shared/utils/cloudinary';
 import { CareLogDialog } from './CareLogDialog';
 import {
   ACCOUNTS,
@@ -22,8 +23,14 @@ import {
 
 // UC57 "Nhật ký chăm sóc" (A7, A8, BR-LT-11, BR-LT-12). Đồng hồ ghim thứ Sáu 23/10/2026 09:00 giờ VN; dữ liệu mẫu: xem đầu care-harness.ts.
 
+vi.mock('@/shared/utils/cloudinary', () => ({ isUploadConfigured: vi.fn(), uploadImage: vi.fn() }));
+
 beforeAll(installCareMock);
-beforeEach(startDay);
+beforeEach(() => {
+  vi.mocked(isUploadConfigured).mockReturnValue(true);
+  vi.mocked(uploadImage).mockReset();
+  startDay();
+});
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -338,7 +345,7 @@ describe('ghi mới', () => {
     const { user } = await open(ACCOUNTS.caretaker);
     const spy = vi.spyOn(boardingApi, 'createCareLog');
     const form = await openNewForm(user);
-    expect(within(form).getByText(/chưa tải ảnh lên được/)).toBeInTheDocument();
+    expect(within(form).getByRole('button', { name: 'Tải ảnh lên' })).toBeInTheDocument();
     const add = () => user.click(within(form).getByRole('button', { name: 'Thêm ảnh' }));
     await add();
     await paste(user, within(form).getByLabelText('Đường dẫn ảnh 1'), 'ftp://images.example.com/a.jpg');
@@ -370,6 +377,32 @@ describe('ghi mới', () => {
     await user.click(save(form));
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
     expect(spy.mock.calls[0][1]).toMatchObject({ photoUrls: ['https://i.example.com/c.jpg', 'https://i.example.com/a.jpg'] });
+  });
+
+  it('tải ảnh trực tiếp từ máy điền vào danh sách ảnh và gửi đúng photoUrls', async () => {
+    vi.mocked(uploadImage)
+      .mockResolvedValueOnce('https://res.cloudinary.com/demo/image/upload/v1/petcare/log1.jpg')
+      .mockResolvedValueOnce('https://res.cloudinary.com/demo/image/upload/v1/petcare/log2.jpg');
+    const { user } = await open(ACCOUNTS.vet);
+    const spy = vi.spyOn(boardingApi, 'createCareLog');
+    const form = await openNewForm(user);
+    await user.upload(within(form).getByLabelText('Tải ảnh lên (chọn tệp)'), [
+      new File(['1'], '1.png', { type: 'image/png' }),
+      new File(['2'], '2.png', { type: 'image/png' }),
+    ]);
+    await waitFor(() => expect(photoInputs(form)).toHaveLength(2));
+    expect(photoInputs(form).map((i) => i.value)).toEqual([
+      'https://res.cloudinary.com/demo/image/upload/v1/petcare/log1.jpg',
+      'https://res.cloudinary.com/demo/image/upload/v1/petcare/log2.jpg',
+    ]);
+    await user.click(save(form));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    expect(spy.mock.calls[0][1]).toMatchObject({
+      photoUrls: [
+        'https://res.cloudinary.com/demo/image/upload/v1/petcare/log1.jpg',
+        'https://res.cloudinary.com/demo/image/upload/v1/petcare/log2.jpg',
+      ],
+    });
   });
 
   it('ảnh: http và https đều được nhận (như BE); gửi đúng địa chỉ, ô không bị đánh dấu sai', async () => {

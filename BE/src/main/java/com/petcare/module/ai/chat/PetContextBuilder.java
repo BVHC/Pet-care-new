@@ -80,7 +80,12 @@ public class PetContextBuilder {
      * @return khối văn bản, hoặc rỗng khi không chọn được thú, thú không thuộc khách, thú đã mất, hay đọc không được
      */
     public Optional<String> build(Long customerId, List<LivingPet> livingPets, List<String> mentionedNames, String question) {
-        Optional<LivingPet> chosen = choosePet(livingPets, mentionedNames);
+        return build(customerId, livingPets, mentionedNames, question, null);
+    }
+
+    public Optional<String> build(Long customerId, List<LivingPet> livingPets, List<String> mentionedNames, String question,
+            Long activePetId) {
+        Optional<LivingPet> chosen = choosePet(livingPets, mentionedNames, activePetId);
         if (chosen.isEmpty()) {
             return Optional.empty();
         }
@@ -113,10 +118,17 @@ public class PetContextBuilder {
         return Optional.of(lines.stream().filter(line -> !line.isEmpty()).collect(Collectors.joining("\n")));
     }
 
-    /** Đúng một thú được nêu tên, hoặc không nêu tên nào và khách chỉ có một thú còn sống; còn lại không chọn. */
-    private static Optional<LivingPet> choosePet(List<LivingPet> livingPets, List<String> mentionedNames) {
+    /** Đúng một thú được nêu tên, hoặc không nêu tên nào và khách chỉ có một thú còn sống hoặc có activePetId; còn lại không chọn. */
+    private static Optional<LivingPet> choosePet(List<LivingPet> livingPets, List<String> mentionedNames,
+            Long activePetId) {
         if (mentionedNames.isEmpty()) {
-            return livingPets.size() == 1 ? Optional.of(livingPets.get(0)) : Optional.empty();
+            if (livingPets.size() == 1) {
+                return Optional.of(livingPets.get(0));
+            }
+            if (activePetId != null) {
+                return livingPets.stream().filter(pet -> pet.petId().equals(activePetId)).findFirst();
+            }
+            return Optional.empty();
         }
         Set<String> named = mentionedNames.stream().map(PhraseMatcher::norm).collect(Collectors.toSet());
         List<LivingPet> matching = livingPets.stream().filter(pet -> named.contains(PhraseMatcher.norm(pet.name()))).toList();

@@ -103,6 +103,14 @@ public class PaymentTransactionDao {
         requireOne(rows, "redirect_url", id);
     }
 
+    public void setRedirectUrlAndExpiry(long id, String redirectUrl, Instant expiresAt) {
+        int rows = jdbc.update(
+                "UPDATE payment_transactions SET redirect_url = :url, expires_at = :expires WHERE id = :id",
+                new MapSqlParameterSource("url", redirectUrl)
+                        .addValue("expires", Timestamp.from(expiresAt)).addValue("id", id));
+        requireOne(rows, "redirect_url and expires_at", id);
+    }
+
     /** Callback: tìm theo mã tham chiếu, không khóa (chỉ để biết đơn nào cần khóa trước). */
     public Optional<TransactionRow> findByCode(String code) {
         return jdbc.query(SELECT_ROW + " WHERE code = :code", new MapSqlParameterSource("code", code), ROW)

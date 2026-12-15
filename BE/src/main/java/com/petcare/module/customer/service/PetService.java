@@ -74,7 +74,7 @@ public class PetService {
     /** customer-v1 #10: hồ sơ + mọi thú (kể cả đã mất), theo mã tăng dần. */
     @Transactional(readOnly = true)
     public CustomerDetailResponse getCustomerDetail(Long customerId) {
-        Customer customer = customers.findById(customerId)
+        Customer customer = customers.findById(customerId).filter(c -> !c.isMerged())
                 .orElseThrow(() -> new ResourceNotFoundException("khách hàng", customerId));
         return new CustomerDetailResponse(customerMapper.toProfile(customer),
                 views.views(pets.findByCustomer(customerId)));
@@ -92,7 +92,7 @@ public class PetService {
     /** customer-v1 #12: lễ tân thêm thú cho khách bất kỳ (kể cả hồ sơ online còn cờ chờ liên kết). */
     @Transactional
     public PetWriteResultResponse createForCustomer(Long customerId, CreatePetRequest request) {
-        customers.findByIdForUpdate(customerId)
+        customers.findByIdForUpdate(customerId).filter(c -> !c.isMerged())
                 .orElseThrow(() -> new ResourceNotFoundException("khách hàng", customerId));
         return create(customerId, request);
     }

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Bed,
@@ -99,6 +100,16 @@ export interface AccountSidebarProps {
   userName?: string
   /** User email. */
   userEmail?: string
+  /** User avatar URL (override session khi vừa tải từ profile). */
+  userAvatar?: string | null
+}
+
+function SidebarAvatar({ avatarUrl, initials }: { avatarUrl: string | null; initials: string }) {
+  const [broken, setBroken] = useState(false)
+  if (avatarUrl && !broken) {
+    return <img src={avatarUrl} alt="" onError={() => setBroken(true)} className={styles.userAvatarImg} />
+  }
+  return <>{initials}</>
 }
 
 /* ================================================================
@@ -110,6 +121,7 @@ export function AccountSidebar({
   petCount = 0,
   userName,
   userEmail,
+  userAvatar,
 }: AccountSidebarProps) {
   const navigate = useNavigate()
   const logout = useSession((s) => s.logout)
@@ -119,6 +131,7 @@ export function AccountSidebar({
 
   const displayName = userName ?? authName
   const displayEmail = userEmail ?? authEmail
+  const avatarUrl = (userAvatar !== undefined ? userAvatar : user?.avatarUrl)?.trim() || null
 
   const initials = doctorInitials(displayName)
 
@@ -132,7 +145,9 @@ export function AccountSidebar({
     <aside className={styles.sidebar}>
       {/* User card */}
       <div className={styles.userCard}>
-        <div className={styles.userAvatar}>{initials}</div>
+        <div className={styles.userAvatar}>
+          <SidebarAvatar key={avatarUrl ?? 'none'} avatarUrl={avatarUrl} initials={initials} />
+        </div>
         <div>
           <div className={styles.userName}>{displayName}</div>
           {displayEmail && <div className={styles.userEmail}>{displayEmail}</div>}

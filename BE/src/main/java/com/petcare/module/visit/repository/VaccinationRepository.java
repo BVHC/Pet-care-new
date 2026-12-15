@@ -28,6 +28,9 @@ public interface VaccinationRepository extends JpaRepository<Vaccination, Long> 
     /** Mọi mũi của thú ở mọi chi nhánh, ngày tiêm mới nhất trước, cùng ngày thì mũi ghi sau (visit-v1 #21). */
     List<Vaccination> findByPetIdOrderByAdministeredOnDescIdDesc(Long petId);
 
+    /** Các mũi tiêm dùng một lô kho, phục vụ truy vết lô (BR-KO-13). */
+    List<Vaccination> findByStockLotIdOrderByAdministeredOnAscIdAsc(Long stockLotId);
+
     /**
      * Mũi gần nhất của thú cùng một loại (visit-v1 #18, docs/adr/0073): ngày tiêm mới nhất, cùng ngày thì mũi ghi sau —
      * cùng cách chọn với {@link #findLatestDoses}. Đi {@code ix_vaccinations_pet_type_administered}.

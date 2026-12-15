@@ -89,7 +89,7 @@ class SystemConfigIT {
         expect("ai.chat.max_question_chars", "500", "INT", "100", "2000");        // BR-AI-08
         expect("ai.chat.max_previous_questions", "3", "INT", "0", "5");           // BR-AI-08
         expect("ai.retrieval.top_k", "5", "INT", "1", "10");                      // BR-AI-04
-        expect("ai.retrieval.min_similarity", "0.6", "DECIMAL", "0.3", "0.9");    // BR-AI-04
+        expect("ai.retrieval.min_similarity", "0.72", "DECIMAL", "0.3", "0.9");    // BR-AI-04
         expect("ai.llm.timeout_seconds", "15", "INT", "5", "60");                 // BR-AI-10
         expect("ai.personal.appointments_limit", "5", "INT", "1", "10");          // BR-AI-27
         expect("ai.index.catalog_sync_minutes", "60", "INT", "5", "1440");        // ST22
@@ -105,7 +105,7 @@ class SystemConfigIT {
         expect("ai.reco.senior_age_years_other", "7", "INT", "5", "15");          // 07 §7.3, Q3 (giá trị tạm)
         expect("ai.log.retention_days", "30", "INT", "1", "180");                 // BR-AI-24
         expect("ai.chat.general_knowledge_enabled", "false", "BOOL", "false", "true"); // BR-AI-33, V52 (min / max của BOOL không dùng)
-        expect("ai.chat.business_intent_enabled", "false", "BOOL", "false", "true"); // BR-AI-31, V53
+        expect("ai.chat.business_intent_enabled", "true", "BOOL", "false", "true"); // BR-AI-31, V53, V76
         expect("ai.chat.pet_context_enabled", "false", "BOOL", "false", "true"); // BR-AI-32, V56
         expect("ai.chat.open_domain_enabled", "false", "BOOL", "false", "true"); // BR-AI-33 (chế độ mở), V57
         expect("ai.chat.intent_llm_enabled", "true", "BOOL", "false", "true");   // BR-AI-26 câu mơ hồ, V67 (docs/adr/0157)

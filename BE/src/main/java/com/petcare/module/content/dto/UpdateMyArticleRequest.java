@@ -1,0 +1,25 @@
+package com.petcare.module.content.dto;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+/** articlex-v1 {@code UpdateMyArticleRequest} (#4): trường vắng / null = giữ nguyên. */
+public record UpdateMyArticleRequest(
+        @Schema(description = "Tiêu đề (1–200 ký tự)", example = "5 thói quen chăm sóc răng miệng cho chó")
+        String title,
+        @Schema(description = "Chuyên mục đề xuất", example = "1")
+        @Positive(message = "Mã chuyên mục phải là số dương")
+        Long categoryId,
+        @Schema(description = "Tóm tắt", example = "Tóm tắt mới.")
+        @Size(max = 500, message = "Tóm tắt tối đa 500 ký tự")
+        String summary,
+        @Schema(description = "Nội dung HTML (được lọc khi lưu)", example = "<p>Nội dung cập nhật.</p>")
+        String content,
+        @Schema(description = "Ảnh bìa (https)", example = "https://cdn.petcare.vn/anh/bia.jpg")
+        @Size(max = 500, message = "Địa chỉ ảnh bìa tối đa 500 ký tự")
+        @Pattern(regexp = "^https://\\S+$", message = "Ảnh bìa phải là địa chỉ https")
+        String coverImageUrl) {
+}
+

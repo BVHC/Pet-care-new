@@ -37,12 +37,21 @@ function CustomerAccount({ section }: { section: Section }) {
   const me = useMe();
   const profile = useCustomerProfile();
   const setLinkDecisionPending = useSession((s) => s.setLinkDecisionPending);
+  const setSessionName = useSession((s) => s.setFullName);
+  const setSessionAvatar = useSession((s) => s.setAvatarUrl);
   const pending = me.data?.linkDecisionPending ?? false;
 
   // Cờ chờ liên kết có thể đổi ở nơi khác (lễ tân liên kết hộ): đồng bộ về phiên để chặn đúng các trang (BR-TK-19).
   useEffect(() => {
     if (me.data) setLinkDecisionPending(me.data.linkDecisionPending);
   }, [me.data, setLinkDecisionPending]);
+
+  // Đồng bộ tên và ảnh đại diện vào phiên (kể cả phiên mở trước khi có trường avatarUrl).
+  useEffect(() => {
+    if (!profile.data) return;
+    setSessionName(profile.data.fullName);
+    setSessionAvatar(profile.data.avatarUrl ?? null);
+  }, [profile.data, setSessionName, setSessionAvatar]);
 
   return (
     <div className="bg-(--color-surface-page) pb-24">
@@ -64,7 +73,12 @@ function CustomerAccount({ section }: { section: Section }) {
 
       <div className="mx-auto max-w-[1280px] px-5 pt-8 sm:px-8">
         <div className={styles.page}>
-          <AccountSidebar active="profile" userName={profile.data?.fullName} userEmail={profile.data?.email ?? undefined} />
+          <AccountSidebar
+            active="profile"
+            userName={profile.data?.fullName}
+            userEmail={profile.data?.email ?? undefined}
+            userAvatar={profile.data?.avatarUrl}
+          />
 
           <div className={styles.main}>
             <nav aria-label="Mục hồ sơ" className={styles.tabs}>
@@ -116,6 +130,7 @@ function PendingLinkBanner() {
 
 function ProfileForm({ profile }: { profile: CustomerProfile }) {
   const setSessionName = useSession((s) => s.setFullName);
+  const setSessionAvatar = useSession((s) => s.setAvatarUrl);
   const [fullName, setFullName] = useState(profile.fullName);
   const [phone, setPhone] = useState(profile.phone ?? '');
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl ?? '');
@@ -135,6 +150,7 @@ function ProfileForm({ profile }: { profile: CustomerProfile }) {
       // Chuỗi rỗng = xóa SĐT (chỉ hồ sơ online) / bỏ ảnh.
       const saved = await save.mutateAsync({ fullName, phone, avatarUrl });
       setSessionName(saved.fullName);
+      setSessionAvatar(saved.avatarUrl ?? null);
       setNotice({ kind: 'success', text: 'Đã cập nhật hồ sơ' });
     } catch (err) {
       const error = toApiError(err);

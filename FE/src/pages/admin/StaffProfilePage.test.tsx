@@ -70,6 +70,7 @@ describe('staff profile (UC06)', () => {
     await user.click(screen.getByRole('button', { name: 'Lưu thông tin' }));
     await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(2));
     expect(update.mock.calls[1][0].avatarUrl).toBe('https://anh.vn/a.png');
+    await vi.waitFor(() => expect(useSession.getState().avatarUrl).toBe('https://anh.vn/a.png'));
   });
 
   it('puts the BE errors under their fields', async () => {

@@ -122,7 +122,7 @@ export interface TxnRow {
   transactionId: number;
   code: string;
   onlineOrderId: number;
-  gateway?: 'VNPAY' | 'VIETQR';
+  gateway?: 'VNPAY' | 'VIETQR' | 'STRIPE';
   amount: number;
   status: PaymentTransactionStatus;
   gatewayTxnId: string | null;

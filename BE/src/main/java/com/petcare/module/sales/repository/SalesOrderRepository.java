@@ -236,4 +236,9 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
 
         Long getOrderId();
     }
+
+    /** Số Order {@code OPEN} / {@code PENDING} của chi nhánh (BR-CN-07, BR-CN-08). */
+    @Query(value = "SELECT count(*) FROM orders WHERE branch_id = :branchId AND status IN ('OPEN', 'PENDING')",
+            nativeQuery = true)
+    long countOpenByBranch(@Param("branchId") Long branchId);
 }

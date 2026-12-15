@@ -53,7 +53,7 @@ public class CounterCustomerService {
 
     @Transactional
     public CustomerWriteResultResponse updateCustomer(Long customerId, UpdateCustomerRequest request) {
-        Customer customer = customers.findByIdForUpdate(customerId)
+        Customer customer = customers.findByIdForUpdate(customerId).filter(c -> !c.isMerged())
                 .orElseThrow(() -> new ResourceNotFoundException("khách hàng", customerId));
 
         String newEmail = emailFor(customer, request.email());

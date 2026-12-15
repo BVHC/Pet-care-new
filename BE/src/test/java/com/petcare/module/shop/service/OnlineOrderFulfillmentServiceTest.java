@@ -42,6 +42,7 @@ import com.petcare.module.sales.api.OnlineSalesOrderApi;
 import com.petcare.module.sales.api.OnlineSalesOrderApi.OnlineOrderLineInput;
 import com.petcare.module.shop.api.OnlineOrderStatus;
 import com.petcare.module.shop.api.OnlinePaymentMethod;
+import com.petcare.module.shop.dto.OnlineOrderListScope;
 import com.petcare.module.shop.dto.OnlineOrderResponse;
 import com.petcare.module.shop.dto.ShipRequest;
 import com.petcare.module.shop.entity.OnlineOrder;
@@ -422,6 +423,40 @@ class OnlineOrderFulfillmentServiceTest {
         assertThat(statuses.getValue()).isEqualTo(EnumSet.of(OnlineOrderStatus.SHIPPED));
         assertThat(pageable.getValue().getPageNumber()).isZero();
         assertThat(pageable.getValue().getPageSize()).isEqualTo(1);
+    }
+
+    @Test
+    void listWithHistoryScopeQueriesCompletedDeliveredCancelledNewestFirst() {
+        when(scope.resolve(null)).thenReturn(BRANCH);
+        when(onlineOrders.findByBranchIdAndStatusIn(eq(BRANCH), anyCollection(), any(Pageable.class)))
+                .thenAnswer(call -> Page.empty(call.<Pageable>getArgument(2)));
+
+        service.list(null, OnlineOrderListScope.HISTORY, null, 0, 20);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<java.util.Collection<OnlineOrderStatus>> statuses = ArgumentCaptor.forClass(java.util.Collection.class);
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(onlineOrders).findByBranchIdAndStatusIn(eq(BRANCH), statuses.capture(), pageable.capture());
+        assertThat(statuses.getValue()).containsExactlyInAnyOrder(OnlineOrderStatus.DELIVERED,
+                OnlineOrderStatus.COMPLETED, OnlineOrderStatus.CANCELLED);
+        assertThat(pageable.getValue().getSort().toString()).isEqualTo("createdAt: DESC,id: DESC");
+    }
+
+    @Test
+    void listWithAllScopeAndQueryCallsSearchWithNormalizedNeedleNewestFirst() {
+        when(scope.resolve(null)).thenReturn(BRANCH);
+        when(onlineOrders.searchByBranchIdAndStatusIn(eq(BRANCH), anyCollection(), eq("do-2612"), any(Pageable.class)))
+                .thenAnswer(call -> Page.empty(call.<Pageable>getArgument(3)));
+
+        service.list(null, OnlineOrderListScope.ALL, "  DO-2612 ", 0, 20);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<java.util.Collection<OnlineOrderStatus>> statuses = ArgumentCaptor.forClass(java.util.Collection.class);
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(onlineOrders).searchByBranchIdAndStatusIn(eq(BRANCH), statuses.capture(), eq("do-2612"),
+                pageable.capture());
+        assertThat(statuses.getValue()).containsAll(EnumSet.allOf(OnlineOrderStatus.class));
+        assertThat(pageable.getValue().getSort().toString()).isEqualTo("createdAt: DESC,id: DESC");
     }
 
     // ================================================================ COD

@@ -185,12 +185,14 @@ class RecommendationServiceTest {
         when(profiles.findByProductIdIn(any())).thenAnswer(i -> ((Collection<Long>) i.getArgument(0)).stream()
                 .filter(productProfiles::containsKey).map(id -> AiItemProfile.forProduct(id, productProfiles.get(id), 1L)).toList());
         when(recoEvents.findDismissedItems(eq(PET), any())).thenAnswer(i -> dismissedItems);
+        when(recoEvents.findEngagedBonusPoints(eq(PET), any())).thenAnswer(i -> engagedBonus);
         when(careReminders.remindersFor(eq(PET), any(), any())).thenAnswer(i -> testReminders);
         service = new RecommendationService(pets, customers, catalog, branches, stock, visits, boarding, orders,
                 profiles, recoEvents, careReminders, config, clock, new RecommendationCache());
     }
 
     private Set<String> dismissedItems = Set.of();
+    private Map<String, Integer> engagedBonus = Map.of();
     private List<com.petcare.module.ai.dto.CareReminder> testReminders = List.of();
 
     // ---- dựng dữ liệu ------------------------------------------------------------------------------------------------
@@ -979,5 +981,35 @@ class RecommendationServiceTest {
         assertThat(item(res, 302).score()).hasToString("15.0");
         assertThat(item(res, 302).reasons()).doesNotContain("Khách mua Hạt Mèo thường mua thêm");
         assertThat(res.weights().wC()).isNull();
+    }
+
+    @Test
+    void engagementBonusAddsPointsCappedAt100AndInvalidatesCache() {
+        config.values.put(ConfigKey.AI_RECO_CACHE_MINUTES, new BigDecimal("10"));
+        goods(301, "Hạt Chuẩn");
+        goods(302, "Bánh Thưởng");
+        groom(101, "Tắm chó");
+        productProfiles.put(301L, new ProfileCriteria(ProfileSpecies.DOG, null, null, null, null, List.of(), null,
+                true, true, List.of()));
+        productProfiles.put(302L, new ProfileCriteria(ProfileSpecies.DOG, null, null, null, null, List.of(), null,
+                true, true, List.of()));
+        // A=1, H=1, P=1 -> 100.0 để kiểm trần cap 100.0
+        purchases.put(301L, TODAY.minusDays(60));
+        soldUnits.put(301L, 10L);
+        soldUnits.put(302L, 0L);
+
+        RecommendationResponse baseline = recommend();
+        assertThat(item(baseline, 301).score()).hasToString("100.0");
+        assertThat(item(baseline, 302).score()).hasToString("62.0");
+        assertThat(item(baseline, 101).score()).hasToString("15.0");
+
+        engagedBonus = Map.of(
+                "PRODUCT:301", 4,
+                "PRODUCT:302", 4,
+                "SERVICE:101", 2);
+        RecommendationResponse boosted = recommend();
+        assertThat(item(boosted, 301).score()).hasToString("100.0");
+        assertThat(item(boosted, 302).score()).hasToString("66.0");
+        assertThat(item(boosted, 101).score()).hasToString("17.0");
     }
 }

@@ -19,7 +19,7 @@ class ReminderChannelsTest {
     private static final Map<String, Object> PAYLOAD = Map.of("ten_thu_cung", "Mi");
 
     private static CustomerContact contact(String email, Long accountId) {
-        return new CustomerContact(7L, "Nguyễn Văn A", "0901234567", email, accountId, false);
+        return new CustomerContact(7L, "Nguyễn Minh Quân", "0901234567", email, accountId, false);
     }
 
     private static List<NotificationRequest> requests(CustomerContact contact, AccountContact account) {

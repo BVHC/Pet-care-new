@@ -2,6 +2,7 @@ package com.petcare.module.ai.service;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -88,6 +89,7 @@ public class RecommendationService {
     private static final BigDecimal SAME_CATEGORY = new BigDecimal("0.4");
     private static final BigDecimal STAYED_ELSEWHERE = new BigDecimal("0.6");
     private static final BigDecimal NOT_DUE_FACTOR = new BigDecimal("0.2");
+    private static final BigDecimal MAX_SCORE = new BigDecimal("100.0");
     private static final Set<StayStatus> REAL_STAYS = Set.of(StayStatus.CHECKED_IN, StayStatus.OVERDUE, StayStatus.CHECKED_OUT);
     private static final Comparator<RecommendedItem> RANKING = Comparator.comparing(RecommendedItem::score).reversed()
             .thenComparing(RecommendedItem::itemId);
@@ -149,6 +151,8 @@ public class RecommendationService {
         Map<Long, LocalDate> purchases = goodsIds.isEmpty() ? Map.of() : orders.findLastPurchaseDates(customerId, goodsIds);
         Set<Allergen> allergens = pets.findAllergens(petId);
         Set<String> dismissed = recoEvents.findDismissedItems(petId, now);
+        Map<String, Integer> rawEngaged = recoEvents.findEngagedBonusPoints(petId, now);
+        Map<String, Integer> engaged = rawEngaged == null ? Map.of() : rawEngaged;
 
         RecoWeights weights = RecoWeights.normalized(config.getDecimal(ConfigKey.AI_RECO_WEIGHT_ATTR),
                 config.getDecimal(ConfigKey.AI_RECO_WEIGHT_HISTORY), config.getDecimal(ConfigKey.AI_RECO_WEIGHT_POPULARITY));
@@ -158,11 +162,11 @@ public class RecommendationService {
                 ? orders.findCoPurchaseCounts(purchases.keySet(), today.minusDays(POPULARITY_DAYS))
                 : List.of();
         int cacheMinutes = config.getInt(ConfigKey.AI_RECO_CACHE_MINUTES);
-        String key = petId + ":" + Sha256.hex(trace(pet, allergens, dismissed, weights.snapshot(), wC, minSupport,
+        String key = petId + ":" + Sha256.hex(trace(pet, allergens, dismissed, engaged, weights.snapshot(), wC, minSupport,
                 lastServices, stays, purchases, coStats));
         Ranked ranked = cacheMinutes > 0 ? cache.get(key, now).orElse(null) : null;
         if (ranked == null) {
-            ranked = rank(pet, allergens, dismissed, weights, wC, minSupport, today, now, grooming, kennels, goods,
+            ranked = rank(pet, allergens, dismissed, engaged, weights, wC, minSupport, today, now, grooming, kennels, goods,
                     lastServices, stays, purchases, coStats);
             if (cacheMinutes > 0) {
                 cache.put(key, ranked, now, now.plus(cacheMinutes, ChronoUnit.MINUTES));
@@ -197,8 +201,9 @@ public class RecommendationService {
      * vụ, lưu trú và mua hàng. Thiếu một trong số này thì lượt khám, đơn mới hoặc đổi trọng số vẫn nhận gợi ý cũ tới hết hạn.
      */
     private static String trace(PetProfile pet, Set<Allergen> allergens, Set<String> dismissed,
-            RecoWeightsSnapshot weights, BigDecimal wC, int minSupport, Map<Long, LocalDate> lastServices,
-            List<StayOfPet> stays, Map<Long, LocalDate> purchases, List<CoPurchaseStat> coStats) {
+            Map<String, Integer> engaged, RecoWeightsSnapshot weights, BigDecimal wC, int minSupport,
+            Map<Long, LocalDate> lastServices, List<StayOfPet> stays, Map<Long, LocalDate> purchases,
+            List<CoPurchaseStat> coStats) {
         String weight = pet.currentWeightKg() == null ? "" : pet.currentWeightKg().stripTrailingZeros().toPlainString();
         String stayTrace = stays.stream().map(s -> s.bookingId() + "/" + s.kennelTypeId() + "/" + s.status() + "/"
                 + s.checkInDate() + "/" + s.checkOutDate()).sorted().collect(Collectors.joining(","));
@@ -210,13 +215,14 @@ public class RecommendationService {
                 weights.wA() + "/" + weights.wH() + "/" + weights.wP() + "/" + wC.stripTrailingZeros().toPlainString()
                         + "/" + minSupport,
                 new TreeSet<>(allergens).toString(), new TreeSet<>(dismissed).toString(),
+                new TreeMap<>(engaged).toString(),
                 new TreeMap<>(lastServices).toString(), stayTrace, new TreeMap<>(purchases).toString(), coTrace);
     }
 
     // ---------------------------------------------------------------- xếp hạng
 
-    private Ranked rank(PetProfile pet, Set<Allergen> allergens, Set<String> dismissed, RecoWeights weights,
-            BigDecimal wC, int minSupport, LocalDate today, Instant now, List<ServiceInfo> grooming,
+    private Ranked rank(PetProfile pet, Set<Allergen> allergens, Set<String> dismissed, Map<String, Integer> engaged,
+            RecoWeights weights, BigDecimal wC, int minSupport, LocalDate today, Instant now, List<ServiceInfo> grooming,
             List<KennelTypeInfo> kennels, List<ProductInfo> goods, Map<Long, LocalDate> lastServices,
             List<StayOfPet> stays, Map<Long, LocalDate> purchases, List<CoPurchaseStat> coStats) {
         Species species = pet.species();
@@ -259,11 +265,11 @@ public class RecommendationService {
 
         String cohort = cohortWords(species, ageGroup);
         Map<RecoGroup, List<RecommendedItem>> byGroup = new EnumMap<>(RecoGroup.class);
-        byGroup.put(RecoGroup.GROOMING, rankGrooming(groomCandidates, dismissed, serviceProfiles, facts, weights, today,
+        byGroup.put(RecoGroup.GROOMING, rankGrooming(groomCandidates, dismissed, engaged, serviceProfiles, facts, weights, today,
                 lastServices, groomCounts, display, cohort));
-        byGroup.put(RecoGroup.BOARDING, rankBoarding(kennelCandidates, dismissed, facts, weights, stays, stayCounts,
+        byGroup.put(RecoGroup.BOARDING, rankBoarding(kennelCandidates, dismissed, engaged, facts, weights, stays, stayCounts,
                 display, cohort));
-        ProductRankResult productRank = rankProducts(productCandidates, keptProducts, dismissed, productProfiles, facts,
+        ProductRankResult productRank = rankProducts(productCandidates, keptProducts, dismissed, engaged, productProfiles, facts,
                 weights, wC, minSupport, today, goods, purchases, coStats, soldUnits, display);
         byGroup.put(RecoGroup.PRODUCT, productRank.items());
         RecoWeightsSnapshot snapshot = productRank.usedCoPurchase()
@@ -276,7 +282,7 @@ public class RecommendationService {
     }
 
     private List<RecommendedItem> rankGrooming(List<ServiceInfo> candidates, Set<String> dismissed,
-            Map<Long, ProfileCriteria> profileOf, PetFacts facts, RecoWeights weights, LocalDate today,
+            Map<String, Integer> engaged, Map<Long, ProfileCriteria> profileOf, PetFacts facts, RecoWeights weights, LocalDate today,
             Map<Long, LocalDate> lastServices, Map<Long, Long> counts, RecommendDisplay display, String cohort) {
         // "Từng dùng dịch vụ thẩm mỹ khác": lịch sử có cả khám, tiêm nên phải phân loại theo nhóm của dịch vụ.
         boolean usedAnyGrooming = !lastServices.isEmpty() && catalog.findServices(lastServices.keySet()).stream()
@@ -316,13 +322,15 @@ public class RecommendationService {
             }
             items.add(item(RecoGroup.GROOMING, ItemType.SERVICE, s.serviceId(), s.name(), s.price(),
                     display.priceFromServiceIds().contains(s.serviceId()), null, null,
-                    weights.score(match.get().a(), h, p), reasonCodes));
+                    applyEngagementBonus(weights.score(match.get().a(), h, p), engaged, "SERVICE:" + s.serviceId()),
+                    reasonCodes));
         }
         return sorted(items);
     }
 
-    private List<RecommendedItem> rankBoarding(List<KennelTypeInfo> candidates, Set<String> dismissed, PetFacts facts,
-            RecoWeights weights, List<StayOfPet> stays, Map<Long, Long> counts, RecommendDisplay display, String cohort) {
+    private List<RecommendedItem> rankBoarding(List<KennelTypeInfo> candidates, Set<String> dismissed,
+            Map<String, Integer> engaged, PetFacts facts, RecoWeights weights, List<StayOfPet> stays,
+            Map<Long, Long> counts, RecommendDisplay display, String cohort) {
         List<StayOfPet> real = stays.stream().filter(s -> REAL_STAYS.contains(s.status())).toList();
         long max = candidates.stream().mapToLong(k -> counts.getOrDefault(k.serviceId(), 0L)).max().orElse(0);
         List<RecommendedItem> items = new ArrayList<>();
@@ -349,15 +357,16 @@ public class RecommendationService {
             }
             items.add(item(RecoGroup.BOARDING, ItemType.SERVICE, k.serviceId(), k.name(), k.nightlyPrice(),
                     display.priceFromServiceIds().contains(k.serviceId()), "đêm", null,
-                    weights.score(BigDecimal.ONE, h, p), reasonCodes));
+                    applyEngagementBonus(weights.score(BigDecimal.ONE, h, p), engaged, "SERVICE:" + k.serviceId()),
+                    reasonCodes));
         }
         return sorted(items);
     }
 
     private ProductRankResult rankProducts(List<ProductInfo> candidates, Set<Long> keptIds, Set<String> dismissed,
-            Map<Long, ProfileCriteria> profileOf, PetFacts facts, RecoWeights weights, BigDecimal wC, int minSupport,
-            LocalDate today, List<ProductInfo> goods, Map<Long, LocalDate> purchases, List<CoPurchaseStat> coStats,
-            Map<Long, Long> sold, RecommendDisplay display) {
+            Map<String, Integer> engaged, Map<Long, ProfileCriteria> profileOf, PetFacts facts, RecoWeights weights,
+            BigDecimal wC, int minSupport, LocalDate today, List<ProductInfo> goods, Map<Long, LocalDate> purchases,
+            List<CoPurchaseStat> coStats, Map<Long, Long> sold, RecommendDisplay display) {
         // Chỉ neo và danh mục của sản phẩm cùng loài (hoặc chưa gắn loài) để nhà nhiều thú không trộn chó/mèo (S3/S6).
         Set<Long> validAnchors = purchases.keySet().stream()
                 .filter(id -> {
@@ -421,9 +430,18 @@ public class RecommendationService {
                 score = weights.score(match.get().a(), h, pop);
             }
             items.add(item(RecoGroup.PRODUCT, ItemType.PRODUCT, p.productId(), p.name(), p.price(), false,
-                    null, shown == null ? null : shown.imageUrl(), score, reasonCodes));
+                    null, shown == null ? null : shown.imageUrl(),
+                    applyEngagementBonus(score, engaged, "PRODUCT:" + p.productId()), reasonCodes));
         }
         return new ProductRankResult(sorted(items), usedCoPurchase);
+    }
+
+    private static BigDecimal applyEngagementBonus(BigDecimal baseScore, Map<String, Integer> engaged, String itemKey) {
+        int bonus = engaged.getOrDefault(itemKey, 0);
+        if (bonus <= 0) {
+            return baseScore;
+        }
+        return baseScore.add(BigDecimal.valueOf(bonus)).min(MAX_SCORE).setScale(1, RoundingMode.HALF_UP);
     }
 
     private static RecommendedItem item(RecoGroup group, ItemType itemType, Long itemId, String name, long price,

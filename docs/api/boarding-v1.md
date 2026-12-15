@@ -19,7 +19,7 @@
 
 | # | Endpoint | Thao tác | Use case | Rule |
 |---|---|---|---|---|
-| 1 | `GET /kennels` | Danh sách chuồng của chi nhánh | UC54, UC59 | BR-LT-01 |
+| 1 | `GET /kennels` | Danh sách chuồng của chi nhánh | UC54, UC55, UC59 | BR-LT-01 |
 | 2 | `POST /kennels` | Tạo chuồng | UC54 | BR-LT-01, BR-SP-04 |
 | 3 | `PATCH /kennels/{kennelId}` | Sửa mã / ghi chú chuồng | UC54 | BR-LT-01 |
 | 4 | `DELETE /kennels/{kennelId}` | Xóa chuồng | UC54 | BR-LT-01 |
@@ -48,7 +48,7 @@
 
 | Thao tác | Actor | Quyền / phạm vi | Chuyển trạng thái | Idempotent | Ghi chú |
 |---|---|---|---|---|---|
-| Danh sách chuồng của chi nhánh | A05, A06, A08 | Nhân viên chi nhánh | — | — | — |
+| Danh sách chuồng của chi nhánh | A05, A06, A07, A08 | Nhân viên chi nhánh | — | — | — |
 | Tạo chuồng | A05 | BRANCH_MANAGER chi nhánh | — → AVAILABLE (Chuồng#1) | — | — |
 | Sửa mã / ghi chú chuồng | A05 | BRANCH_MANAGER chi nhánh | — | — | — |
 | Xóa chuồng | A05 | BRANCH_MANAGER chi nhánh | — | — | — |

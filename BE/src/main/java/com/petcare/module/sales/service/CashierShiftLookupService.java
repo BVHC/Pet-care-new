@@ -29,4 +29,15 @@ public class CashierShiftLookupService implements CashierShiftQueryApi {
         Objects.requireNonNull(cashierAccountId, "cashierAccountId");
         return shifts.findOpenShiftRow(cashierAccountId).map(row -> new OpenShift(row.getId(), row.getBranchId()));
     }
+
+    @Override
+    public boolean hasOpenShift(Long branchId) {
+        return countOpenShifts(branchId) > 0;
+    }
+
+    @Override
+    public long countOpenShifts(Long branchId) {
+        Objects.requireNonNull(branchId, "branchId");
+        return shifts.countOpenByBranch(branchId);
+    }
 }

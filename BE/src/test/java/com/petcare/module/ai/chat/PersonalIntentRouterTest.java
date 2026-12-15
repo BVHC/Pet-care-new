@@ -150,4 +150,30 @@ class PersonalIntentRouterTest {
         assertThat(router.isMedicalRecordQuestion("Đơn thuốc là gì?", MULTI)).isFalse();
         assertThat(router.isMedicalRecordQuestion("Mochi tiêm khi nào?", MULTI)).isFalse();
     }
+
+    // ---- gợi ý sản phẩm, lưu trú, đơn hàng, activePetId -----------------------------------------------------------
+
+    @Test
+    void productRecommendationMatchesUserQuestionsAndExcludesPrices() {
+        assertThat(detect("có sản phẩm nào phù hợp với bé nhà tôi", MULTI)).contains(PersonalIntent.PRODUCT_RECOMMENDATION);
+        assertThat(detect("123 phù hợp với thức ăn gì của shop", List.of("123"))).contains(PersonalIntent.PRODUCT_RECOMMENDATION);
+        assertThat(detect("gợi ý thức ăn cho chó con", List.of())).contains(PersonalIntent.PRODUCT_RECOMMENDATION);
+        assertThat(detect("giá hạt cho chó bao nhiêu", MULTI)).isEmpty();
+    }
+
+    @Test
+    void boardingAndOrderIntentsWorkWithOwnershipAndDoNotHijackCareOrRecords() {
+        assertThat(detect("đặt chỗ lưu trú của tôi", MULTI)).contains(PersonalIntent.BOARDING_UPCOMING);
+        assertThat(detect("Cần chuẩn bị gì khi gửi chó đi lưu trú?", MULTI)).isEmpty();
+        assertThat(detect("đơn hàng của tôi", MULTI)).contains(PersonalIntent.ORDER_RECENT);
+        assertThat(detect("đơn hàng gần đây", List.of())).contains(PersonalIntent.ORDER_RECENT);
+        assertThat(router.isMedicalRecordQuestion("Đơn thuốc của Mochi hôm qua là gì?", MULTI)).isTrue();
+        assertThat(detect("Đơn thuốc của Mochi hôm qua là gì?", MULTI)).isEmpty();
+    }
+
+    @Test
+    void hasActivePetEnablesFollowUpPronounRouting() {
+        assertThat(router.detect("lịch tiêm của bé thì sao", MULTI, false)).isEmpty();
+        assertThat(router.detect("lịch tiêm của bé thì sao", MULTI, true)).contains(PersonalIntent.VACCINATION_SCHEDULE);
+    }
 }

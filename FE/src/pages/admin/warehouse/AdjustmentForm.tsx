@@ -7,7 +7,7 @@ import { FormModal } from '../../../components/ui/modal-templates';
 import { formatDate } from '../../../lib/utils';
 import { inventoryApi } from '../../../shared/api/inventory.api';
 import { plainMessage, toApiError } from '../../../shared/api/api-error';
-import { useInventoryItems, useInventoryMutation, useStockLots } from '../../../shared/hooks/useInventory';
+import { useAllInventoryItems, useInventoryMutation, useStockLots } from '../../../shared/hooks/useInventory';
 import {
   ADJUSTMENT_REASON_LABELS,
   type AdjustmentReason,
@@ -33,7 +33,7 @@ const REASONS = (Object.keys(ADJUSTMENT_REASON_LABELS) as AdjustmentReason[]).fi
  * sản phẩm quản lý hạn dùng phải chọn lô, sản phẩm không quản lý hạn dùng dùng lô mặc định (A4); không giảm quá tồn của lô.
  */
 export function AdjustmentForm({ onClose, onSaved }: { onClose: () => void; onSaved: (saved: StockAdjustment) => void }) {
-  const items = useInventoryItems({ page: 0, size: 100 });
+  const { items: products, totalElements } = useAllInventoryItems();
   const [reason, setReason] = useState<AdjustmentReason | ''>('');
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
@@ -103,16 +103,15 @@ export function AdjustmentForm({ onClose, onSaved }: { onClose: () => void; onSa
       </div>
       <div className="space-y-2">
         <p className="text-sm font-medium text-(--text-primary)">Các dòng điều chỉnh</p>
-        {/* Ô chọn sản phẩm chỉ lấy 100 dòng đầu (trần của BE): còn nhiều hơn thì nói rõ, không cắt im lặng (L-15). */}
-        {items.data && items.data.totalElements > items.data.content.length && (
-          <p role="note" className="text-xs text-(--text-tertiary)">{`Chỉ hiện ${items.data.content.length} / ${items.data.totalElements} sản phẩm đầu tiên, chưa chọn được các sản phẩm còn lại ở phiếu này.`}</p>
+        {totalElements > products.length && (
+          <p role="note" className="text-xs text-(--text-tertiary)">{`Chỉ hiện ${products.length} / ${totalElements} sản phẩm đầu tiên, chưa chọn được các sản phẩm còn lại ở phiếu này.`}</p>
         )}
         {lines.map((l, i) => (
           <AdjustmentLineRow
             key={i}
             index={i}
             line={l}
-            items={items.data?.content ?? []}
+            items={products}
             onChange={(patch) => set(i, patch)}
             onRemove={lines.length > 1 ? () => setLines((ls) => ls.filter((_, j) => j !== i)) : undefined}
           />

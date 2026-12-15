@@ -35,16 +35,22 @@ export const ONLINE_ORDER_STATUS_LABELS: Record<OnlineOrderStatus, string> = {
 };
 
 /** Phương thức thanh toán đơn online (ADR-0174, ADR-0175). */
-export type OnlinePaymentMethod = 'ONLINE' | 'VIETQR' | 'COD';
+export type OnlinePaymentMethod = 'ONLINE' | 'VIETQR' | 'STRIPE' | 'COD';
 
 export const ONLINE_PAYMENT_METHOD_LABELS: Record<OnlinePaymentMethod, string> = {
   ONLINE: 'Thanh toán online (VNPay)',
   VIETQR: 'Chuyển khoản VietQR',
+  STRIPE: 'Thanh toán thẻ quốc tế (Stripe)',
   COD: 'Thanh toán khi nhận hàng (COD)',
 };
 
 /** Việc cần làm của lễ tân khi `status` vắng (shop-v1 #12). */
 export const FULFILLMENT_DEFAULT_STATUSES: readonly OnlineOrderStatus[] = ['PAID', 'PROCESSING', 'DELIVERY_FAILED'];
+
+/** Lịch sử xử lý đơn của chi nhánh (đã giao / hoàn tất / đã hủy). */
+export const FULFILLMENT_HISTORY_STATUSES: readonly OnlineOrderStatus[] = ['DELIVERED', 'COMPLETED', 'CANCELLED'];
+
+export type OnlineOrderListScope = 'TODO' | 'HISTORY' | 'ALL';
 
 /** Giới hạn của hợp đồng (BR-BH-07, yaml `maxLength`). */
 export const SHOP_LIMITS = { cartLines: 30, minQuantity: 1, maxQuantity: 99, reason: 300, carrier: 100, trackingCode: 100 } as const;
@@ -160,6 +166,8 @@ export interface ShipRequest {
 /** Danh sách đơn (#8, #12): `page` từ 0, `size` mặc định 20, tối đa 100. */
 export interface OnlineOrderQuery {
   status?: OnlineOrderStatus;
+  scope?: OnlineOrderListScope;
+  q?: string;
   page?: number;
   size?: number;
 }

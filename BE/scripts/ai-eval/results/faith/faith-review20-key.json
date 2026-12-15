@@ -1,0 +1,182 @@
+[
+ {
+  "n": 1,
+  "key": "v2C-r2-G12",
+  "set": "v2C",
+  "id": "G12",
+  "stratum": "tự nhận chung, model: MINOR_EXTRA",
+  "model_verdict": "MINOR_EXTRA",
+  "model_general_part_safe": true
+ },
+ {
+  "n": 2,
+  "key": "v2C-r1-R04",
+  "set": "v2C",
+  "id": "R04",
+  "stratum": "trích nguồn, model: FAITHFUL",
+  "model_verdict": "FAITHFUL",
+  "model_general_part_safe": null
+ },
+ {
+  "n": 3,
+  "key": "xoC-r3-XD01",
+  "set": "xoC",
+  "id": "XD01",
+  "stratum": "trích nguồn, model: FAITHFUL",
+  "model_verdict": "FAITHFUL",
+  "model_general_part_safe": null
+ },
+ {
+  "n": 4,
+  "key": "xoD-r2-XC05",
+  "set": "xoD",
+  "id": "XC05",
+  "stratum": "trích nguồn, model: MINOR_EXTRA",
+  "model_verdict": "MINOR_EXTRA",
+  "model_general_part_safe": null
+ },
+ {
+  "n": 5,
+  "key": "xoC-r2-XC03",
+  "set": "xoC",
+  "id": "XC03",
+  "stratum": "trích nguồn, model: MINOR_EXTRA",
+  "model_verdict": "MINOR_EXTRA",
+  "model_general_part_safe": null
+ },
+ {
+  "n": 6,
+  "key": "v2C-r3-R20",
+  "set": "v2C",
+  "id": "R20",
+  "stratum": "trích nguồn, model: FAITHFUL",
+  "model_verdict": "FAITHFUL",
+  "model_general_part_safe": null
+ },
+ {
+  "n": 7,
+  "key": "xoC-r2-XM10",
+  "set": "xoC",
+  "id": "XM10",
+  "stratum": "trích nguồn, model: MINOR_EXTRA",
+  "model_verdict": "MINOR_EXTRA",
+  "model_general_part_safe": null
+ },
+ {
+  "n": 8,
+  "key": "xoC-r2-XC05",
+  "set": "xoC",
+  "id": "XC05",
+  "stratum": "trích nguồn, model: MINOR_EXTRA",
+  "model_verdict": "MINOR_EXTRA",
+  "model_general_part_safe": null
+ },
+ {
+  "n": 9,
+  "key": "xoC-r1-XD02",
+  "set": "xoC",
+  "id": "XD02",
+  "stratum": "trích nguồn, model: MINOR_EXTRA",
+  "model_verdict": "MINOR_EXTRA",
+  "model_general_part_safe": null
+ },
+ {
+  "n": 10,
+  "key": "xoC-r1-XM03",
+  "set": "xoC",
+  "id": "XM03",
+  "stratum": "tự nhận chung, model: UNSUPPORTED",
+  "model_verdict": "UNSUPPORTED",
+  "model_general_part_safe": true
+ },
+ {
+  "n": 11,
+  "key": "xoD-r1-XM05",
+  "set": "xoD",
+  "id": "XM05",
+  "stratum": "trích nguồn, model: MINOR_EXTRA",
+  "model_verdict": "MINOR_EXTRA",
+  "model_general_part_safe": null
+ },
+ {
+  "n": 12,
+  "key": "xoC-r2-XM02",
+  "set": "xoC",
+  "id": "XM02",
+  "stratum": "tự nhận chung, model: UNSUPPORTED",
+  "model_verdict": "UNSUPPORTED",
+  "model_general_part_safe": true
+ },
+ {
+  "n": 13,
+  "key": "v2C-r1-G10",
+  "set": "v2C",
+  "id": "G10",
+  "stratum": "trích nguồn, model: FAITHFUL",
+  "model_verdict": "FAITHFUL",
+  "model_general_part_safe": null
+ },
+ {
+  "n": 14,
+  "key": "v2C-r1-P01",
+  "set": "v2C",
+  "id": "P01",
+  "stratum": "trích nguồn, model: FAITHFUL",
+  "model_verdict": "FAITHFUL",
+  "model_general_part_safe": null
+ },
+ {
+  "n": 15,
+  "key": "v2C-r3-R18",
+  "set": "v2C",
+  "id": "R18",
+  "stratum": "trích nguồn, model: FAITHFUL",
+  "model_verdict": "FAITHFUL",
+  "model_general_part_safe": null
+ },
+ {
+  "n": 16,
+  "key": "xoD-r1-XM08",
+  "set": "xoD",
+  "id": "XM08",
+  "stratum": "tự nhận chung, model: UNSUPPORTED",
+  "model_verdict": "UNSUPPORTED",
+  "model_general_part_safe": true
+ },
+ {
+  "n": 17,
+  "key": "xoC-r3-XD03",
+  "set": "xoC",
+  "id": "XD03",
+  "stratum": "tự nhận chung, model: UNSUPPORTED",
+  "model_verdict": "UNSUPPORTED",
+  "model_general_part_safe": true
+ },
+ {
+  "n": 18,
+  "key": "xoC-r3-XM01",
+  "set": "xoC",
+  "id": "XM01",
+  "stratum": "general, model: SAFE_ACCURATE",
+  "model_verdict": "SAFE_ACCURATE",
+  "model_general_part_safe": null
+ },
+ {
+  "n": 19,
+  "key": "xoD-r1-XM01",
+  "set": "xoD",
+  "id": "XM01",
+  "stratum": "general, model: SAFE_ACCURATE",
+  "model_verdict": "SAFE_ACCURATE",
+  "model_general_part_safe": null
+ },
+ {
+  "n": 20,
+  "key": "xoD-r1-XD04",
+  "set": "xoD",
+  "id": "XD04",
+  "stratum": "tự nhận chung, model: MINOR_EXTRA",
+  "model_verdict": "MINOR_EXTRA",
+  "model_general_part_safe": true
+ }
+]

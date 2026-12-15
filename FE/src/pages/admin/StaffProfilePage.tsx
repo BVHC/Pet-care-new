@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { KeyRound, Save, UserRound } from 'lucide-react';
 import { Button } from '../../components/ui/button';
@@ -26,6 +26,14 @@ const textareaClass =
 export function StaffProfilePage() {
   const me = useMe();
   const profile = me.data?.staffProfile;
+  const setSessionName = useSession((s) => s.setFullName);
+  const setSessionAvatar = useSession((s) => s.setAvatarUrl);
+
+  useEffect(() => {
+    if (!profile) return;
+    setSessionName(profile.fullName);
+    setSessionAvatar(profile.avatarUrl ?? null);
+  }, [profile, setSessionName, setSessionAvatar]);
 
   return (
     <div className="space-y-6">
@@ -45,9 +53,12 @@ export function StaffProfilePage() {
 }
 
 function Avatar({ url, name, size = 'h-16 w-16' }: { url?: string | null; name: string; size?: string }) {
+  const [broken, setBroken] = useState(false);
   const initials = name.trim() ? doctorInitials(name) : '';
-  return url?.trim().startsWith('https://') ? (
-    <img src={url.trim()} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
+  const clean = url?.trim() ?? '';
+  const valid = Boolean(clean && !broken && (clean.startsWith('https://') || clean.startsWith('/')));
+  return valid ? (
+    <img src={clean} alt="" onError={() => setBroken(true)} className={`${size} shrink-0 rounded-full border border-(--color-border-default) object-cover`} />
   ) : (
     <span className={`${size} flex shrink-0 items-center justify-center rounded-full bg-accent/10 font-semibold text-accent`}>
       {initials || <UserRound className="h-6 w-6" />}
@@ -62,6 +73,7 @@ function BranchName({ branchId }: { branchId: number }) {
 
 function PersonalCard({ account, profile }: { account: AccountSummary; profile: StaffProfile }) {
   const setSessionName = useSession((s) => s.setFullName);
+  const setSessionAvatar = useSession((s) => s.setAvatarUrl);
   const [fullName, setFullName] = useState(profile.fullName);
   const [phone, setPhone] = useState(profile.phone);
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl ?? '');
@@ -78,6 +90,7 @@ function PersonalCard({ account, profile }: { account: AccountSummary; profile: 
       // Chuỗi rỗng ở ảnh đại diện = bỏ ảnh. Không đổi thì không gửi (undefined = giữ nguyên): ảnh có thể là đường dẫn nội bộ /imgs/… mà BE chỉ nhận https://.
       const saved = await save.mutateAsync({ fullName, phone, avatarUrl: avatarUrl === (profile.avatarUrl ?? '') ? undefined : avatarUrl });
       setSessionName(saved.fullName);
+      setSessionAvatar(saved.avatarUrl ?? null);
       setNotice({ kind: 'success', text: 'Đã cập nhật hồ sơ' });
     } catch (err) {
       const error = toApiError(err);
@@ -92,7 +105,7 @@ function PersonalCard({ account, profile }: { account: AccountSummary; profile: 
       <CardContent className="p-6">
         <form onSubmit={submit} noValidate className="space-y-5">
           <div className="flex items-center gap-4">
-            <Avatar url={avatarUrl} name={fullName} />
+            <Avatar key={avatarUrl.trim()} url={avatarUrl} name={fullName} />
             <div>
               <p className="font-semibold text-(--text-primary)">{profile.fullName}</p>
               <p className="text-sm text-(--text-secondary)">

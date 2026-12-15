@@ -21,7 +21,7 @@ public record BookingResponse(
         @Schema(description = "Khách", example = "14")
         Long customerId,
 
-        @Schema(description = "Tên khách", example = "Nguyễn Văn A")
+        @Schema(description = "Tên khách", example = "Nguyễn Minh Anh")
         String customerName,
 
         @Schema(description = "Thú cưng", example = "21")

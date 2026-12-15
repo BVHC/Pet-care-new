@@ -163,4 +163,9 @@ public interface VisitRepository extends JpaRepository<Visit, Long>, JpaSpecific
             FROM Visit v WHERE v.appointmentId IN :appointmentIds
             """)
     List<AppointmentVisitRow> findByAppointmentIds(@Param("appointmentIds") Collection<Long> appointmentIds);
+
+    /** Số Visit {@code WAITING} / {@code IN_PROGRESS} của chi nhánh (BR-CN-07, BR-CN-08). */
+    @Query(value = "SELECT count(*) FROM visits WHERE branch_id = :branchId AND status IN ('WAITING', 'IN_PROGRESS')",
+            nativeQuery = true)
+    long countOpenByBranch(@Param("branchId") Long branchId);
 }

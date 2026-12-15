@@ -118,7 +118,7 @@ class MeChatIT {
         jdbc.update("DELETE FROM ai_chat_logs WHERE created_at >= ?", java.sql.Timestamp.from(T0));
         fx.cleanup();
         support.cleanUp();
-        setBusiness(false);
+        setBusiness(true);
     }
 
     // ================================================================ #2 lịch hẹn sắp tới
@@ -397,6 +397,7 @@ class MeChatIT {
         Customer a = customer("Khách A");
         fx.pet(a.customerId(), "Vàng", "DOG", today().minusYears(1), null, null);
 
+        setBusiness(false);
         data(chat(a, "Giá vàng hôm nay là bao nhiêu?"));
 
         assertThat(embeddings.queries()).containsExactly("Giá vàng hôm nay là bao nhiêu?");

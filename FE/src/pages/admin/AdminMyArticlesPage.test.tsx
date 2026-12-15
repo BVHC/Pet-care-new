@@ -2,13 +2,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { articlexApi } from '../../shared/api/articlex.api';
 import { apiClient } from '../../shared/api/axios';
 import { MOCK_PASSWORD } from '../../shared/api/mock/identity.mock';
 import { installMockApi } from '../../shared/api/mock/mock-api';
 import { useSession } from '../../shared/stores/session.store';
+import { isUploadConfigured, uploadImage } from '../../shared/utils/cloudinary';
 import { AdminMyArticlesPage } from './AdminMyArticlesPage';
+
+vi.mock('../../shared/utils/cloudinary', () => ({ isUploadConfigured: vi.fn(), uploadImage: vi.fn() }));
 
 // UC80, VET. Bài mẫu của BS. Minh Anh (doctor@store1.vn; articlex.mock.ts): #11 DRAFT, #12 PENDING_REVIEW, #13 REJECTED (có lý do), #14 PUBLISHED.
 // BS. Quốc Bảo (#15 chờ duyệt, #16 ẩn) không được thấy bài của người khác.
@@ -18,7 +21,11 @@ const login = async (email: string) => {
   useSession.getState().clear();
   await useSession.getState().login({ email, password: MOCK_PASSWORD });
 };
-beforeEach(() => login('doctor@store1.vn'));
+beforeEach(() => {
+  vi.mocked(isUploadConfigured).mockReturnValue(true);
+  vi.mocked(uploadImage).mockReset();
+  return login('doctor@store1.vn');
+});
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -155,5 +162,47 @@ describe('soạn, sửa, gửi duyệt, rút', () => {
     await articlexApi.withdraw(12);
     await user.click(within(row).getByRole('button', { name: /Rút/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/DRAFT/);
+  });
+
+  it('tải ảnh bìa, chèn ảnh vào bài và nạp tệp .md (kèm hỏi thay thế khi đã có chữ)', async () => {
+    vi.mocked(uploadImage)
+      .mockResolvedValueOnce('https://res.cloudinary.com/demo/image/upload/v1/petcare/cover.jpg')
+      .mockResolvedValueOnce('https://res.cloudinary.com/demo/image/upload/v1/petcare/inline.jpg');
+    const create = vi.spyOn(articlexApi, 'createMy');
+    const user = renderPage();
+    await rowOf(T.draft);
+    await user.click(screen.getByRole('button', { name: /Soạn bài mới/ }));
+    const form = await screen.findByRole('dialog', { name: 'Soạn bài mới' });
+
+    const coverFile = new File(['x'], 'bia.png', { type: 'image/png' });
+    await user.upload(within(form).getByLabelText('Tải ảnh bìa lên (chọn tệp)'), coverFile);
+    await waitFor(() =>
+      expect(within(form).getByLabelText('Ảnh bìa')).toHaveValue('https://res.cloudinary.com/demo/image/upload/v1/petcare/cover.jpg'),
+    );
+
+    const mdFile = new File(['# Cách chải lông chó\n\nChải mỗi ngày **5 phút**.'], 'chai-long.md', { type: 'text/markdown' });
+    await user.upload(within(form).getByLabelText('Tải tệp nội dung (chọn tệp)'), mdFile);
+    await waitFor(() => expect(within(form).getByLabelText('Tiêu đề')).toHaveValue('Cách chải lông chó'));
+    expect(within(form).getByLabelText('Nội dung (HTML)')).toHaveValue(
+      '<h1>Cách chải lông chó</h1>\n<p>Chải mỗi ngày <strong>5 phút</strong>.</p>',
+    );
+
+    const inlineFile = new File(['y'], 'inline.png', { type: 'image/png' });
+    await user.upload(within(form).getByLabelText('Chèn ảnh (chọn tệp)'), inlineFile);
+    await waitFor(() =>
+      expect((within(form).getByLabelText('Nội dung (HTML)') as HTMLTextAreaElement).value).toContain(
+        '<p><img src="https://res.cloudinary.com/demo/image/upload/v1/petcare/inline.jpg" alt="" /></p>',
+      ),
+    );
+
+    const txtFile = new File(['Đoạn bổ sung'], 'them.txt', { type: 'text/plain' });
+    await user.upload(within(form).getByLabelText('Tải tệp nội dung (chọn tệp)'), txtFile);
+    expect(await within(form).findByText(/Bài đang có nội dung/)).toBeInTheDocument();
+    await user.click(within(form).getByRole('button', { name: 'Chèn vào cuối' }));
+    expect((within(form).getByLabelText('Nội dung (HTML)') as HTMLTextAreaElement).value).toContain('<p>Đoạn bổ sung</p>');
+
+    await user.click(within(form).getByRole('button', { name: 'Lưu nháp' }));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0][0].coverImageUrl).toBe('https://res.cloudinary.com/demo/image/upload/v1/petcare/cover.jpg');
   });
 });

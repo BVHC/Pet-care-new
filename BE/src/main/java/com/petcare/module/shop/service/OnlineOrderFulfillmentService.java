@@ -6,6 +6,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -30,6 +31,7 @@ import com.petcare.module.sales.api.OnlineSalesOrderApi.OnlineOrderLineInput;
 import com.petcare.module.shop.api.OnlineOrderStatus;
 import com.petcare.module.shop.api.OnlinePaymentMethod;
 import com.petcare.module.shop.dto.OnlineOrderLineResponse;
+import com.petcare.module.shop.dto.OnlineOrderListScope;
 import com.petcare.module.shop.dto.OnlineOrderResponse;
 import com.petcare.module.shop.dto.OnlineOrderSummaryResponse;
 import com.petcare.module.shop.dto.ShipRequest;
@@ -61,10 +63,15 @@ import com.petcare.platform.security.BranchScope;
 public class OnlineOrderFulfillmentService {
 
     static final int MAX_PAGE_SIZE = 100;
+    static final int MAX_SEARCH_LENGTH = 100;
     static final Sort OLDEST_FIRST = Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id"));
+    static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
     /** Việc cần làm khi không lọc trạng thái (hợp đồng {@code listOnlineOrders}). */
     static final Set<OnlineOrderStatus> TO_DO = EnumSet.of(OnlineOrderStatus.PAID, OnlineOrderStatus.PROCESSING,
             OnlineOrderStatus.DELIVERY_FAILED);
+    static final Set<OnlineOrderStatus> HISTORY = EnumSet.of(OnlineOrderStatus.DELIVERED, OnlineOrderStatus.COMPLETED,
+            OnlineOrderStatus.CANCELLED);
+    static final Set<OnlineOrderStatus> ALL = EnumSet.allOf(OnlineOrderStatus.class);
 
     private final OnlineOrderRepository onlineOrders;
     private final OnlineSalesOrderApi sales;
@@ -106,13 +113,29 @@ public class OnlineOrderFulfillmentService {
     /** shop-v1 {@code listOnlineOrders}: đơn của chi nhánh người gọi, cũ nhất trước; vắng {@code status} = việc cần làm. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<OnlineOrderSummaryResponse> list(OnlineOrderStatus status, int page, int size) {
+        return list(status, null, null, page, size);
+    }
+
+    /**
+     * Danh sách đơn online của chi nhánh theo {@code status} hoặc nhóm {@code scope} ({@code TODO}/{@code HISTORY}/{@code ALL})
+     * kèm từ khóa {@code q} (mã đơn, người nhận, SĐT, mã vận đơn). Lịch sử/tất cả sắp mới nhất trước.
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PageResponse<OnlineOrderSummaryResponse> list(OnlineOrderStatus status, OnlineOrderListScope scopeParam,
+            String q, int page, int size) {
         Long branchId = scope.resolve(null);
         int clampedSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        Set<OnlineOrderStatus> statuses = resolveStatuses(status, scopeParam);
+        Sort sort = status == null && (scopeParam == OnlineOrderListScope.HISTORY || scopeParam == OnlineOrderListScope.ALL)
+                ? NEWEST_FIRST
+                : OLDEST_FIRST;
         // page × size không được vượt int (D075, ADR-0163): offset lớn hơn làm Spring Data ném lỗi → 500.
         Pageable pageable = PageRequest.of(Math.min(Math.max(page, 0), Integer.MAX_VALUE / clampedSize), clampedSize,
-                OLDEST_FIRST);
-        Page<OnlineOrder> found = onlineOrders.findByBranchIdAndStatusIn(branchId,
-                status == null ? TO_DO : EnumSet.of(status), pageable);
+                sort);
+        String needle = normalizeQuery(q);
+        Page<OnlineOrder> found = needle.isEmpty()
+                ? onlineOrders.findByBranchIdAndStatusIn(branchId, statuses, pageable)
+                : onlineOrders.searchByBranchIdAndStatusIn(branchId, statuses, needle, pageable);
         Map<Long, List<OnlineOrderLineInput>> lines = sales
                 .findLines(found.getContent().stream().map(OnlineOrder::getOrderId).toList());
         Map<Long, String> branchNames = new HashMap<>();
@@ -122,6 +145,27 @@ public class OnlineOrderFulfillmentService {
                     subtotalOf(orderLines));
         });
         return PageResponse.of(summaries);
+    }
+
+    private static Set<OnlineOrderStatus> resolveStatuses(OnlineOrderStatus status, OnlineOrderListScope scopeParam) {
+        if (status != null) {
+            return EnumSet.of(status);
+        }
+        if (scopeParam == OnlineOrderListScope.HISTORY) {
+            return HISTORY;
+        }
+        if (scopeParam == OnlineOrderListScope.ALL) {
+            return ALL;
+        }
+        return TO_DO;
+    }
+
+    private static String normalizeQuery(String q) {
+        if (q == null) {
+            return "";
+        }
+        String trimmed = q.trim().toLowerCase(Locale.ROOT);
+        return trimmed.length() > MAX_SEARCH_LENGTH ? trimmed.substring(0, MAX_SEARCH_LENGTH) : trimmed;
     }
 
     /** shop-v1 {@code getOnlineOrder}: không có → 404; đơn của chi nhánh khác → 403 (BR-QT-03). */

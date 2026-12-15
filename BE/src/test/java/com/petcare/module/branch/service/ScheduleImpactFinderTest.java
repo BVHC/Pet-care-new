@@ -121,7 +121,7 @@ class ScheduleImpactFinderTest {
         when(pets.findPets(anyCollection())).thenReturn(List.of(
                 new PetSummary(5L, 6L, "Mực", Species.DOG, null, null, null)));
         when(customers.findContacts(anyCollection())).thenReturn(List.of(
-                new CustomerContact(6L, "Nguyễn Văn A", "0901234567", null, null, false)));
+                new CustomerContact(6L, "Nguyễn Minh Quân", "0901234567", null, null, false)));
         Impact impact = new Impact(List.of(slot(1, MON, "15:00"), slot(2, MON, "15:30")),
                 List.of(stay(10, MON, SUN)));
 
@@ -130,7 +130,7 @@ class ScheduleImpactFinderTest {
         assertThat(described.appointments()).hasSize(2);
         assertThat(described.appointments().get(0).code()).isEqualTo("LH-1");
         assertThat(described.appointments().get(0).petName()).isEqualTo("Mực");
-        assertThat(described.appointments().get(0).customerName()).isEqualTo("Nguyễn Văn A");
+        assertThat(described.appointments().get(0).customerName()).isEqualTo("Nguyễn Minh Quân");
         assertThat(described.appointments().get(0).customerPhone()).isEqualTo("0901234567");
         assertThat(described.boardingBookings().get(0).code()).isEqualTo("LT-10");
         assertThat(described.boardingBookings().get(0).checkOutDate()).isEqualTo(SUN);

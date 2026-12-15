@@ -67,6 +67,11 @@ class BoardingBookingIT extends BoardingItSupport {
                 public List<DoseRecord> findDoseHistory(Long petId) {
                     return List.of();
                 }
+
+                @Override
+                public List<LotVaccination> findByStockLot(Long stockLotId) {
+                    return List.of();
+                }
             };
         }
     }

@@ -1,6 +1,17 @@
-import type { ElementType } from 'react';
+import { useState, type ElementType } from 'react';
 import { Link } from 'react-router-dom';
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, Tooltip, XAxis, YAxis } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import {
+  CHART_AXIS_TICK,
+  CHART_GRID_STROKE,
+  CHART_TOOLTIP_STYLE,
+  ChartPanel,
+  SOURCE_COLORS,
+  formatCompactVnd,
+} from '../../components/charts/ChartCard';
+import { SOURCE_LABELS, presetPeriod } from './reports/report-format';
+import type { ReportSource, RevenueReport } from '../../shared/types/report';
 import { useAccount } from '../../shared/stores/session.store';
 import { cn, formatCurrency } from '../../lib/utils';
 import {
@@ -52,12 +63,16 @@ export function AdminDashboardPage() {
   const canPending = role != null && ORDER_READERS.includes(role);
   const canRevenue = role != null && rolesForPath(REPORTS_PATH).includes(role);
 
+  const [chartPeriod, setChartPeriod] = useState<'today' | '30d'>('today');
   const today = vnDate();
+  const last30 = presetPeriod('last30', today);
   // `date` = ngày check-in theo giờ Việt Nam, mọi trạng thái; không `date` = lượt chưa kết thúc của mọi ngày (cùng khóa với thanh bên nên dùng chung một lần tải).
   const todayVisits = useVisitQueue({ date: today }, canQueue);
   const openVisits = useVisitQueue({}, canQueue);
   const pending = usePendingSalesOrders(canPending);
   const revenue = useRevenueReport({ from: today, to: today }, canRevenue);
+  const monthRevenue = useRevenueReport(last30, canRevenue && chartPeriod === '30d');
+  const activeRevenue = chartPeriod === 'today' ? revenue : monthRevenue;
 
   const countOpen = (status: 'WAITING' | 'IN_PROGRESS') => openVisits.data?.filter((v) => v.status === status).length ?? 0;
 
@@ -161,6 +176,15 @@ export function AdminDashboardPage() {
         </div>
       )}
 
+      {canRevenue && activeRevenue.data && (
+        <RevenueOverviewCard
+          data={activeRevenue.data}
+          period={chartPeriod}
+          onPeriodChange={setChartPeriod}
+          isSuper={role === 'SUPER_MANAGER'}
+        />
+      )}
+
       {(canQueue || workspaces.length > 0) && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {canQueue && <ServiceGroupCard visits={todayVisits.data} error={todayVisits.error} retry={() => void todayVisits.refetch()} />}
@@ -194,6 +218,116 @@ export function AdminDashboardPage() {
         </div>
       )}
     </div>
+  );
+}
+
+function RevenueOverviewCard({
+  data,
+  period,
+  onPeriodChange,
+  isSuper,
+}: {
+  data: RevenueReport;
+  period: 'today' | '30d';
+  onPeriodChange: (p: 'today' | '30d') => void;
+  isSuper: boolean;
+}) {
+  const sources: ReportSource[] = ['VISIT', 'RETAIL', 'BOARDING'];
+  const byBranch = new Map<string, { branch: string; VISIT: number; RETAIL: number; BOARDING: number }>();
+  const bySource: Record<ReportSource, number> = { VISIT: 0, RETAIL: 0, BOARDING: 0 };
+
+  for (const r of data.rows) {
+    const label = r.branchName || `Chi nhánh #${r.branchId}`;
+    const entry = byBranch.get(label) ?? { branch: label, VISIT: 0, RETAIL: 0, BOARDING: 0 };
+    entry[r.source] += r.amount;
+    byBranch.set(label, entry);
+    bySource[r.source] += r.amount;
+  }
+
+  const branchData = Array.from(byBranch.values());
+  const sourceData = sources.filter((s) => bySource[s] > 0).map((s) => ({
+    key: s,
+    name: SOURCE_LABELS[s],
+    value: bySource[s],
+    color: SOURCE_COLORS[s],
+  }));
+
+  return (
+    <Card className="card">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
+        <div>
+          <CardTitle className="text-base font-semibold">
+            {isSuper ? 'Tổng quan doanh thu toàn chuỗi' : 'Tổng quan doanh thu chi nhánh'}
+          </CardTitle>
+          <p className="text-xs text-(--text-secondary)">
+            Tổng cộng: <span className="font-semibold tabular-nums text-(--text-primary)">{formatCurrency(data.totalAmount)}</span>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-(--border-color) bg-(--bg-secondary) p-0.5 text-xs">
+            {(
+              [
+                ['today', 'Hôm nay'],
+                ['30d', '30 ngày qua'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => onPeriodChange(key)}
+                className={cn(
+                  'rounded-md px-2.5 py-1 font-medium transition-colors',
+                  period === key ? 'bg-(--bg-primary) text-(--text-primary) shadow-xs' : 'text-(--text-secondary) hover:text-(--text-primary)',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <Link to={REPORTS_PATH} className="text-xs font-semibold text-accent hover:underline">
+            Báo cáo chi tiết →
+          </Link>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {data.rows.length === 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-(--border-color) px-4 py-6 text-sm text-(--text-secondary)">
+            <span>Chưa có doanh thu phát sinh trong kỳ này.</span>
+            {period === 'today' && (
+              <button type="button" onClick={() => onPeriodChange('30d')} className="font-semibold text-accent hover:underline">
+                Xem 30 ngày qua
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <ChartPanel title="Doanh thu theo chi nhánh & nguồn" className="lg:col-span-7" height={220}>
+              <BarChart data={branchData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid stroke={CHART_GRID_STROKE} vertical={false} />
+                <XAxis dataKey="branch" tick={CHART_AXIS_TICK} tickLine={false} axisLine={false} />
+                <YAxis tickFormatter={formatCompactVnd} tick={CHART_AXIS_TICK} tickLine={false} axisLine={false} width={54} />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} formatter={(v) => formatCurrency(Number(v ?? 0))} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                {sources.map((s) => (
+                  <Bar key={s} dataKey={s} stackId="rev" name={SOURCE_LABELS[s]} fill={SOURCE_COLORS[s]} radius={s === 'BOARDING' ? [4, 4, 0, 0] : [0, 0, 0, 0]} />
+                ))}
+              </BarChart>
+            </ChartPanel>
+            <ChartPanel title="Tỷ trọng nguồn thu" className="lg:col-span-5" height={220}>
+              <PieChart>
+                <Pie data={sourceData} dataKey="value" nameKey="name" cx="50%" cy="46%" innerRadius={46} outerRadius={72} paddingAngle={3}>
+                  {sourceData.map((entry) => (
+                    <Cell key={entry.key} fill={entry.color} />
+                  ))}
+                </Pie>
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} formatter={(v) => formatCurrency(Number(v ?? 0))} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+              </PieChart>
+            </ChartPanel>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

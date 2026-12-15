@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -32,6 +33,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.petcare.platform.security.JwtProperties;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -48,6 +50,9 @@ import lombok.extern.slf4j.Slf4j;
  *   <li><b>Lỗi:</b> fail-open như {@code RedisRateLimiter}: Redis lỗi / quá timeout thì đọc DB và bỏ qua Redis
  *   {@code breaker-seconds} giây. Không tăng được phiên bản sau một lần sửa (Redis lỗi hoặc breaker đang mở) thì bỏ qua
  *   cache trọn một TTL, để không bản cache cũ nào còn được trả.</li>
+ *   <li><b>Metric chẩn đoán</b> (chỉ thêm, không đổi metric cũ): {@value #BYPASS} theo lý do bỏ qua, {@value #BUMPS} theo
+ *   kết quả tăng phiên bản, {@value #REDIS} = thời gian mỗi lệnh Redis do chính luồng gọi chờ (gồm cả lúc luồng bị đói CPU
+ *   hay JVM dừng vì GC), có bucket quanh timeout 300 ms.</li>
  * </ul>
  */
 @Slf4j
@@ -59,6 +64,14 @@ public class RedisVersionedCache implements VersionedCache {
     static final String VERSION_PREFIX = "pc:v:";
     static final String REQUESTS = "petcare.cache.requests";
     static final String UNAVAILABLE = "petcare.cache.unavailable";
+    /** Lượt bỏ qua cache, tag {@code reason}: {@code breaker} (breaker mở), {@code bump-failed} (sau bump lỗi), {@code error} (MGET lỗi). */
+    static final String BYPASS = "petcare.cache.bypass";
+    /** Mỗi nhóm phiên bản cần tăng, tag {@code outcome}: {@code ok}, {@code breaker-open} (không gửi), {@code error}. */
+    static final String BUMPS = "petcare.cache.bumps";
+    /** Thời gian một lệnh Redis của cache, tag {@code op} (mget, set, incr) và {@code outcome} (ok, timeout, error). */
+    static final String REDIS = "petcare.cache.redis";
+    private static final Duration[] REDIS_BUCKETS = Stream.of(1, 2, 5, 10, 25, 50, 100, 200, 300, 500, 1000, 2000)
+            .map(Duration::ofMillis).toArray(Duration[]::new);
     private static final String HMAC = "HmacSHA256";
 
     private final StringRedisTemplate redis;
@@ -89,8 +102,12 @@ public class RedisVersionedCache implements VersionedCache {
     public <T> T getOrLoad(String region, String key, List<String> versionKeys, TypeReference<T> type,
             Supplier<T> loader, Predicate<? super T> storeIf) {
         Instant now = Instant.now(clock);
-        if (now.isBefore(bypassUntil) || now.isBefore(unavailableUntil)) {
-            count(region, "bypass");
+        if (now.isBefore(unavailableUntil)) {
+            bypass(region, "breaker");
+            return loader.get();
+        }
+        if (now.isBefore(bypassUntil)) {
+            bypass(region, "bump-failed");
             return loader.get();
         }
         String entryKey = ENTRY_PREFIX + region + ":" + key;
@@ -98,14 +115,17 @@ public class RedisVersionedCache implements VersionedCache {
         versionKeys.forEach(v -> keys.add(VERSION_PREFIX + v));
         keys.add(entryKey);
         List<String> values;
+        Timer.Sample sample = Timer.start(meters);
         try {
             values = redis.opsForValue().multiGet(keys);
+            sample.stop(redisTimer("mget", "ok"));
             if (values == null || values.size() != keys.size()) {
                 throw new IllegalStateException("MGET trả kết quả không đúng dạng");
             }
         } catch (RuntimeException ex) {
+            sample.stop(redisTimer("mget", outcome(ex)));
             trip(now, ex);
-            count(region, "bypass");
+            bypass(region, "error");
             return loader.get();
         }
         List<String> versions = new ArrayList<>(versionKeys.size());
@@ -149,14 +169,24 @@ public class RedisVersionedCache implements VersionedCache {
     void bump(Set<String> versionKeys) {
         Instant now = Instant.now(clock);
         if (now.isBefore(unavailableUntil)) {
+            meters.counter(BUMPS, "outcome", "breaker-open").increment(versionKeys.size());
             bypassFor(now, "breaker đang mở");
             return;
         }
+        int done = 0;
+        Timer.Sample sample = Timer.start(meters);
         try {
             for (String versionKey : versionKeys) {
+                sample = Timer.start(meters);
                 redis.opsForValue().increment(VERSION_PREFIX + versionKey);
+                sample.stop(redisTimer("incr", "ok"));
+                done++;
             }
+            meters.counter(BUMPS, "outcome", "ok").increment(done);
         } catch (RuntimeException ex) {
+            sample.stop(redisTimer("incr", outcome(ex)));
+            meters.counter(BUMPS, "outcome", "ok").increment(done);
+            meters.counter(BUMPS, "outcome", "error").increment(versionKeys.size() - done);
             trip(now, ex);
             bypassFor(now, ex.toString());
         }
@@ -174,7 +204,15 @@ public class RedisVersionedCache implements VersionedCache {
             versions.forEach(v::add);
             node.set("d", mapper.valueToTree(value));
             String json = mapper.writeValueAsString(node);
-            redis.opsForValue().set(entryKey, sign(entryKey, json) + "." + json, ttl);
+            String signed = sign(entryKey, json) + "." + json;
+            Timer.Sample sample = Timer.start(meters);
+            try {
+                redis.opsForValue().set(entryKey, signed, ttl);
+                sample.stop(redisTimer("set", "ok"));
+            } catch (RuntimeException ex) {
+                sample.stop(redisTimer("set", outcome(ex)));
+                throw ex;
+            }
         } catch (JsonProcessingException | IllegalArgumentException ex) {
             log.warn("CACHE_ENCODE_FAILED: {} ({})", entryKey, ex.toString());
         } catch (RuntimeException ex) {
@@ -233,6 +271,28 @@ public class RedisVersionedCache implements VersionedCache {
 
     private void count(String region, String result) {
         meters.counter(REQUESTS, "region", region, "result", result).increment();
+    }
+
+    /** Vẫn đếm {@code result=bypass} như cũ (dashboard, collect_metrics.py), thêm một counter tách theo lý do. */
+    private void bypass(String region, String reason) {
+        count(region, "bypass");
+        meters.counter(BYPASS, "region", region, "reason", reason).increment();
+    }
+
+    private Timer redisTimer(String op, String outcome) {
+        return Timer.builder(REDIS).tags("op", op, "outcome", outcome).serviceLevelObjectives(REDIS_BUCKETS)
+                .register(meters);
+    }
+
+    /** {@code timeout} khi chuỗi nguyên nhân có lỗi hết giờ (Lettuce {@code RedisCommandTimeoutException}, Spring {@code QueryTimeoutException}). */
+    static String outcome(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            String name = t.getClass().getSimpleName();
+            if (name.contains("Timeout")) {
+                return "timeout";
+            }
+        }
+        return "error";
     }
 
     /** Khóa ký riêng; không có thì dẫn xuất từ {@code jwt.secret} để không dùng chung khóa với JWT. */

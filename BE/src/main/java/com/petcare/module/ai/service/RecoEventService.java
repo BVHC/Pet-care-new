@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -90,6 +91,11 @@ public class RecoEventService {
     public Set<String> findDismissedItems(Long petId, Instant now) {
         int days = config.getInt(ConfigKey.AI_RECO_DISMISS_DAYS);
         return events.findDismissedKeys(petId, now.minus(days, ChronoUnit.DAYS));
+    }
+
+    /** Điểm thưởng nhẹ (+2 CLICKED, +4 ADDED_TO_CART) trong 30 ngày gần nhất cho từng {@code <TYPE>:<id>}. */
+    public Map<String, Integer> findEngagedBonusPoints(Long petId, Instant now) {
+        return events.findEngagedBonusPoints(petId, now.minus(30, ChronoUnit.DAYS));
     }
 
     /** ai-v1 #16 — chỉ đọc thống kê theo nhóm và phiên bản thuật toán. */

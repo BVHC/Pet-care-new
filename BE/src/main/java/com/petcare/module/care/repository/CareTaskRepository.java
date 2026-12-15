@@ -150,4 +150,26 @@ public interface CareTaskRepository extends JpaRepository<CareTask, Long>, JpaSp
             """, nativeQuery = true)
     int moveOpenTasksToCustomer(@Param("petId") Long petId, @Param("customerId") Long customerId,
             @Param("now") Instant now);
+
+    @Query(value = "SELECT count(*) FROM care_tasks WHERE branch_id = :branchId AND status = 'OPEN'",
+            nativeQuery = true)
+    long countOpenByBranch(@Param("branchId") Long branchId);
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Modifying
+    @Query(value = """
+            UPDATE care_tasks SET branch_id = :toBranchId, updated_at = :now
+            WHERE branch_id = :fromBranchId AND status = 'OPEN'
+            """, nativeQuery = true)
+    int reassignOpenBranch(@Param("fromBranchId") Long fromBranchId, @Param("toBranchId") Long toBranchId,
+            @Param("now") Instant now);
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Modifying
+    @Query(value = """
+            UPDATE care_tasks SET status = 'CANCELLED', cancel_reason = :reason, handled_at = :now, updated_at = :now
+            WHERE branch_id = :branchId AND status = 'OPEN'
+            """, nativeQuery = true)
+    int cancelOpenByBranch(@Param("branchId") Long branchId, @Param("reason") String reason,
+            @Param("now") Instant now);
 }

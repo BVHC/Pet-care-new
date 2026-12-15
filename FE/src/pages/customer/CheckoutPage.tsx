@@ -1,7 +1,7 @@
 // Đặt hàng online (UC62, shop-v1 #5–7, BR-BH-08): trái là hàng trong giỏ + báo giá (ST09); phải chọn địa chỉ trong sổ, một chi nhánh xử lý đủ hàng, phương thức thanh toán, đặt đơn rồi sang cổng (UC63).
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Banknote, CreditCard, Landmark, MapPin, Minus, Plus, QrCode, ShoppingCart, Smartphone, Store, Trash2, Wallet, type LucideIcon } from 'lucide-react'
+import { Banknote, CreditCard, Landmark, MapPin, Minus, Plus, QrCode, ShoppingCart,  Store, Trash2, Wallet, type LucideIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { EmptyPanel, ErrorPanel, InlineError, LoadingBlock } from '@/components/customer/shop/panels'
 import { ProductThumb } from '@/components/customer/shop/ProductThumb'
@@ -86,13 +86,14 @@ function BranchStep({ branches, value, onChange }: { branches: FulfillmentBranch
 }
 
 // `logo` là ảnh thương hiệu trong public/imgs/payment; không có thì hiện biểu tượng thay thế (COD, VietQR).
-type PaymentMethod = { id: 'VNPAY' | 'VIETQR' | 'COD' | 'MOMO' | 'ZALOPAY'; Icon: LucideIcon; logo?: string; title: string; note: string; soon: boolean }
+type PaymentMethod = { id: 'VNPAY' | 'STRIPE' | 'VIETQR' | 'COD' | 'MOMO' | 'ZALOPAY'; Icon: LucideIcon; logo?: string; title: string; note: string; soon: boolean }
 const PAYMENT_METHODS: PaymentMethod[] = [
   { id: 'VNPAY', Icon: CreditCard, logo: '/imgs/payment/vnpay.svg', title: 'Thanh toán online qua VNPay', note: 'Chọn hình thức ngay tại cổng thanh toán.', soon: false },
+  { id: 'STRIPE', Icon: CreditCard, title: 'Thanh toán thẻ quốc tế (Stripe)', note: 'Visa, Mastercard qua cổng Stripe Checkout.', soon: false },
   { id: 'VIETQR', Icon: QrCode, title: 'Chuyển khoản ngân hàng (VietQR)', note: 'Quét mã QR bằng app ngân hàng, tự động xác nhận.', soon: false },
   { id: 'COD', Icon: Banknote, title: 'Thanh toán khi nhận hàng (COD)', note: 'Trả tiền mặt cho người giao hàng.', soon: false },
-  { id: 'MOMO', Icon: Smartphone, logo: '/imgs/payment/momo.png', title: 'Ví MoMo', note: 'Thanh toán bằng ví điện tử MoMo.', soon: true },
-  { id: 'ZALOPAY', Icon: Wallet, logo: '/imgs/payment/zalopay.svg', title: 'Ví ZaloPay', note: 'Thanh toán bằng ví điện tử ZaloPay.', soon: true },
+  // { id: 'MOMO', Icon: Smartphone, logo: '/imgs/payment/momo.png', title: 'Ví MoMo', note: 'Thanh toán bằng ví điện tử MoMo.', soon: true },
+  // { id: 'ZALOPAY', Icon: Wallet, logo: '/imgs/payment/zalopay.svg', title: 'Ví ZaloPay', note: 'Thanh toán bằng ví điện tử ZaloPay.', soon: true },
 ]
 type PaymentId = PaymentMethod['id']
 
@@ -287,8 +288,8 @@ export function CheckoutPage() {
   const submitting = frozen !== null
 
   const submit = async () => {
-    if (addressId == null || branchId == null || !cart.data || (payment !== 'VNPAY' && payment !== 'VIETQR' && payment !== 'COD')) return
-    const paymentMethod = payment === 'COD' ? 'COD' : payment === 'VIETQR' ? 'VIETQR' : 'ONLINE'
+    if (addressId == null || branchId == null || !cart.data || (payment !== 'VNPAY' && payment !== 'STRIPE' && payment !== 'VIETQR' && payment !== 'COD')) return
+    const paymentMethod = payment === 'COD' ? 'COD' : payment === 'VIETQR' ? 'VIETQR' : payment === 'STRIPE' ? 'STRIPE' : 'ONLINE'
     setError('')
     setFrozen({ cart: cart.data, quote: quote.data })
     try {
@@ -346,7 +347,7 @@ export function CheckoutPage() {
               onRemove={(productId, name) => cartEditor.run(() => shopApi.removeCartItem(productId), `Đã xóa "${name}" khỏi giỏ`)}
               error={error}
               quoteError={quote.isError && !submitting ? checkoutError(quote.error) : ''}
-              canOrder={!submitting && !cartEditor.busy && quote.isSuccess && !quote.isFetching && (payment === 'VNPAY' || payment === 'VIETQR' || payment === 'COD')}
+              canOrder={!submitting && !cartEditor.busy && quote.isSuccess && !quote.isFetching && (payment === 'VNPAY' || payment === 'STRIPE' || payment === 'VIETQR' || payment === 'COD')}
               submitting={submitting}
               payment={payment}
               onOrder={() => void submit()}
