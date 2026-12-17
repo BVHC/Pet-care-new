@@ -12,6 +12,7 @@ import { Pager } from '@/components/admin/Pager';
 import { QueryError, RowsSkeleton, StatePanel } from '@/components/staff/ui';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { CountBadge } from '@/components/ui/count-badge';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/modal-templates';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -48,6 +49,7 @@ type Acting = { kind: 'complete' | 'cancel'; task: CareTask };
 export function AdminCareTasksPage() {
   const viewerId = useSession((s) => s.account?.id);
   const [status, setStatus] = useState<CareTaskStatus>('OPEN');
+  const openCount = useCareTasks({ status: 'OPEN', size: 1 }).data?.totalElements;
   const [type, setType] = useState<CareTaskType | ''>('');
   const [dueFrom, setDueFrom] = useState('');
   const [dueTo, setDueTo] = useState('');
@@ -213,6 +215,7 @@ export function AdminCareTasksPage() {
               {CARE_TASK_STATUSES.map((s) => (
                 <TabsTrigger key={s} value={s}>
                   {CARE_TASK_STATUS_LABELS[s]}
+                  {s === 'OPEN' && <CountBadge count={openCount} className="ml-1.5" />}
                 </TabsTrigger>
               ))}
             </TabsList>

@@ -27,8 +27,8 @@ export const useMyShiftRequests = (query: ShiftRequestQuery = {}) =>
   useQuery({ queryKey: ['workforce', 'my-requests', query], queryFn: () => workforceApi.listMyShiftRequests(query), ...paged });
 
 /** #12 (BRANCH_MANAGER): `status` vắng = PENDING. */
-export const useShiftRequests = (query: ShiftRequestQuery = {}) =>
-  useQuery({ queryKey: ['workforce', 'requests', query], queryFn: () => workforceApi.listShiftRequests(query), ...paged });
+export const useShiftRequests = (query: ShiftRequestQuery = {}, enabled = true) =>
+  useQuery({ queryKey: ['workforce', 'requests', query], queryFn: () => workforceApi.listShiftRequests(query), enabled, ...paged });
 
 /** #17 (A06–A08): đăng ký ca của tôi trong tuần `weekStart` (thứ Hai) + định mức. */
 export const useMyShiftRegistration = (weekStart: string, enabled = true) =>

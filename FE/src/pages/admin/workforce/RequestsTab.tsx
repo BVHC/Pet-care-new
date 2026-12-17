@@ -6,6 +6,7 @@ import { Pager } from '@/components/admin/Pager';
 import { QueryError, RowsSkeleton, StatePanel } from '@/components/staff/ui';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { CountBadge } from '@/components/ui/count-badge';
 import { StatusBadge } from '@/components/ui/modal-templates';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
@@ -28,6 +29,7 @@ export function RequestsTab() {
   const [size, setSize] = useState(PAGE_SIZE);
   const [rejecting, setRejecting] = useState<ShiftRequest | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const pendingCount = useShiftRequests({ status: 'PENDING', size: 1 }).data?.totalElements;
   const list = useShiftRequests({ status, page, size });
   const approve = useWorkforceMutation(workforceApi.approveShiftRequest);
   const reject = useWorkforceMutation(({ id, body }: { id: number; body: RejectShiftRequestRequest }) => workforceApi.rejectShiftRequest(id, body));
@@ -124,6 +126,7 @@ export function RequestsTab() {
               {SHIFT_REQUEST_STATUSES.map((s) => (
                 <TabsTrigger key={s} value={s}>
                   {REQUEST_STATUS_LABELS[s]}
+                  {s === 'PENDING' && <CountBadge count={pendingCount} className="ml-1.5" />}
                 </TabsTrigger>
               ))}
             </TabsList>

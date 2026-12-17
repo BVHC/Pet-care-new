@@ -106,7 +106,7 @@ describe('tab Tài liệu tri thức', () => {
   it('nút theo trạng thái: nháp xuất bản / lưu trữ; đã xuất bản lưu trữ; lỗi chỉ mục có Nạp lại; lưu trữ xuất bản lại; phác đồ chỉ xem', async () => {
     renderPage();
     expect(buttonNames(await docRow(T.draft))).toEqual([`Sửa ${T.draft}`, `Xuất bản ${T.draft}`, `Lưu trữ ${T.draft}`]);
-    expect(buttonNames(await docRow(T.published))).toEqual([`Sửa ${T.published}`, `Lưu trữ ${T.published}`]);
+    expect(buttonNames(await docRow(T.published))).toEqual([`Sửa ${T.published}`, `Lưu trữ ${T.published}`, `Nạp lại chỉ mục ${T.published}`]);
     expect(buttonNames(await docRow(T.failed))).toEqual([`Sửa ${T.failed}`, `Lưu trữ ${T.failed}`, `Nạp lại chỉ mục ${T.failed}`]);
     expect(buttonNames(await docRow(T.archived))).toEqual([`Xem ${T.archived}`, `Xuất bản ${T.archived}`]);
     const catalog = (await screen.findAllByText(/^Lịch tiêm .* cho /))[0].closest('tr')!;
@@ -280,11 +280,11 @@ describe('tab Tài liệu tri thức', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/ARCHIVED/);
   });
 
-  it('nạp lại chỉ mục khi FAILED: nút biến mất sau khi mock nạp xong', async () => {
+  it('nạp lại chỉ mục khi FAILED: trạng thái chuyển sang Đã nạp sau khi mock nạp xong', async () => {
     const user = renderPage();
     await user.click(within(await docRow(T.failed)).getByRole('button', { name: /^Nạp lại chỉ mục/ }));
     expect(await screen.findByRole('status')).toHaveTextContent('Đã yêu cầu nạp lại chỉ mục');
-    await waitFor(() => expect(within(screen.getByText(T.failed).closest('tr')!).queryByRole('button', { name: /^Nạp lại chỉ mục/ })).not.toBeInTheDocument());
+    await waitFor(() => expect(within(screen.getByText(T.failed).closest('tr')!).getByText('Đã nạp')).toBeInTheDocument());
   });
 
   it('tài liệu phác đồ tiêm: mở xem được, mọi ô khóa, không có nút lưu', async () => {

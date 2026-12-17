@@ -32,8 +32,8 @@ export const useMyOnlineOrder = (onlineOrderId: number | null) =>
   useQuery({ queryKey: ['shop', 'my-order', onlineOrderId], queryFn: () => shopApi.getMyOrder(onlineOrderId!), enabled: onlineOrderId != null, ...commerceQueryOptions });
 
 /** Đơn của chi nhánh cho lễ tân / quản lý (`status` vắng = việc cần làm). */
-export const useOnlineOrders = (query: OnlineOrderQuery = {}) =>
-  useQuery({ queryKey: ['shop', 'orders', query], queryFn: () => shopApi.listOrders(query), placeholderData: keepPreviousData, ...commerceQueryOptions });
+export const useOnlineOrders = (query: OnlineOrderQuery = {}, enabled = true) =>
+  useQuery({ queryKey: ['shop', 'orders', query], queryFn: () => shopApi.listOrders(query), placeholderData: keepPreviousData, enabled, ...commerceQueryOptions });
 
 export const useOnlineOrder = (onlineOrderId: number | null) =>
   useQuery({ queryKey: ['shop', 'order', onlineOrderId], queryFn: () => shopApi.getOrder(onlineOrderId!), enabled: onlineOrderId != null, ...commerceQueryOptions });

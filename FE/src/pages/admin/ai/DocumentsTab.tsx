@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { Archive, Eye, FileUp, Pencil, Plus, RefreshCw, Search, Send } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { Card, CardContent } from '../../../components/ui/card';
@@ -66,8 +67,11 @@ export function DocumentsTab() {
     try {
       await action();
       setNotice({ kind: 'success', text: success });
+      toast.success(success);
     } catch (e) {
-      setNotice({ kind: 'error', text: plainMessage(toApiError(e)) });
+      const text = plainMessage(toApiError(e));
+      setNotice({ kind: 'error', text });
+      toast.error(text);
     }
   };
 
@@ -180,7 +184,7 @@ export function DocumentsTab() {
                               Lưu trữ
                             </Button>
                           )}
-                          {manual && d.status === 'PUBLISHED' && d.indexStatus === 'FAILED' && (
+                          {manual && d.status === 'PUBLISHED' && (
                             <Button size="sm" variant="outline" disabled={busy} aria-label={`Nạp lại chỉ mục ${d.title}`} onClick={() => run(() => reindex.mutateAsync(d), `Đã yêu cầu nạp lại chỉ mục “${d.title}”.`)}>
                               <RefreshCw className="h-3.5 w-3.5" />
                               Nạp lại

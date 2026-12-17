@@ -11,11 +11,12 @@ const retry = { retry: (count: number, error: unknown) => shouldRetry(count, toA
 
 const CARE_TASKS_KEY = ['care-tasks'] as const;
 
-export const useCareTasks = (query: CareTaskQuery) =>
+export const useCareTasks = (query: CareTaskQuery, enabled = true) =>
   useQuery({
     queryKey: [...CARE_TASKS_KEY, 'list', query],
     queryFn: () => careApi.listTasks(query),
     placeholderData: keepPreviousData,
+    enabled,
     ...retry,
   });
 

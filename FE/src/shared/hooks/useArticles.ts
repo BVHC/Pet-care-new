@@ -17,11 +17,12 @@ const retry = { retry: (count: number, error: unknown) => shouldRetry(count, toA
 export const useArticleCategories = () =>
   useQuery({ queryKey: [...ARTICLES_KEY, 'categories'], queryFn: contentApi.listArticleCategories, ...retry });
 
-export const useArticleList = (query: ArticleListQuery) =>
+export const useArticleList = (query: ArticleListQuery, enabled = true) =>
   useQuery({
     queryKey: [...ARTICLES_KEY, 'list', query],
     queryFn: () => contentApi.listArticles(query),
     placeholderData: keepPreviousData,
+    enabled,
     ...retry,
   });
 

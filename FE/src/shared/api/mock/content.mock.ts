@@ -341,7 +341,7 @@ const listArticles: MockHandler = ({ query, account }) => {
   if (bad) return bad;
   const denial = guard(account);
   if (denial) return denial;
-  if (status === 'PENDING_REVIEW' || status === 'REJECTED') reviewQueueHook?.();
+  if ((status === 'PENDING_REVIEW' || status === 'REJECTED') && Number(query.size) !== 1) reviewQueueHook?.();
   const q = query.q ? norm(query.q).toLowerCase() : '';
   const found = load()
     .articles.filter(

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { CountBadge } from '../../components/ui/count-badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
+import { useArticleList } from '../../shared/hooks/useArticles';
 import { ArticleCategoriesTab } from './articles/ArticleCategoriesTab';
 import { ArticlesTab } from './articles/ArticlesTab';
 import { ReviewTab } from './articles/ReviewTab';
@@ -15,6 +17,7 @@ const TABS: { key: string; label: string; render: () => ReactNode }[] = [
 export function AdminArticlesPage() {
   const { tab } = useParams();
   const navigate = useNavigate();
+  const pendingReviews = useArticleList({ status: 'PENDING_REVIEW', size: 1 }).data?.totalElements;
   if (!TABS.some((t) => t.key === tab)) return <Navigate to="/admin/articles/articles" replace />;
 
   return (
@@ -30,6 +33,7 @@ export function AdminArticlesPage() {
           {TABS.map((t) => (
             <TabsTrigger key={t.key} value={t.key}>
               {t.label}
+              {t.key === 'review' && <CountBadge count={pendingReviews} className="ml-1.5" />}
             </TabsTrigger>
           ))}
         </TabsList>

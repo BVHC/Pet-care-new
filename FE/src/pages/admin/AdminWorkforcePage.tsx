@@ -4,7 +4,9 @@
  */
 import { Lock } from 'lucide-react';
 import { StatePanel } from '@/components/staff/ui';
+import { CountBadge } from '@/components/ui/count-badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useShiftRequests } from '@/shared/hooks/useWorkforce';
 import { useAccount } from '@/shared/stores/session.store';
 import { AssignmentsTab } from './workforce/AssignmentsTab';
 import { RequestsTab } from './workforce/RequestsTab';
@@ -13,6 +15,7 @@ import { WeeklySummaryTab } from './workforce/WeeklySummaryTab';
 
 export function AdminWorkforcePage() {
   const role = useAccount()?.role;
+  const pendingRequests = useShiftRequests({ status: 'PENDING', size: 1 }, role === 'BRANCH_MANAGER').data?.totalElements;
   if (role !== 'BRANCH_MANAGER') {
     return <StatePanel icon={Lock} title="Chức năng dành cho quản lý chi nhánh" body="Ca làm việc, phân ca và duyệt yêu cầu nghỉ / đổi ca do quản lý của từng chi nhánh phụ trách." />;
   }
@@ -26,7 +29,10 @@ export function AdminWorkforcePage() {
         <TabsList aria-label="Nhân sự">
           <TabsTrigger value="shifts">Ca làm việc</TabsTrigger>
           <TabsTrigger value="assignments">Phân ca</TabsTrigger>
-          <TabsTrigger value="requests">Yêu cầu nghỉ / đổi ca</TabsTrigger>
+          <TabsTrigger value="requests">
+            Yêu cầu nghỉ / đổi ca
+            <CountBadge count={pendingRequests} className="ml-1.5" />
+          </TabsTrigger>
           <TabsTrigger value="weekly">Thống kê tuần</TabsTrigger>
         </TabsList>
         <TabsContent value="shifts" className="mt-4">

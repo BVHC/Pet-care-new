@@ -11,10 +11,16 @@ import {
   WORKSPACE_LABELS, WORKSPACE_PATHS, getAccessibleWorkspaces, homePathFor, type Workspace,
 } from '../../shared/constants/workspaces';
 import { notificationCenterPath, useUnreadCount } from '../../shared/hooks/useNotifications';
+import { useArticleList } from '../../shared/hooks/useArticles';
 import { useBranch } from '../../shared/hooks/useBranch';
+import { useCareTasks } from '../../shared/hooks/useCareTasks';
 import { usePendingSalesOrders } from '../../shared/hooks/usePendingSalesOrders';
+import { useShifts } from '../../shared/hooks/useSales';
+import { useOnlineOrders } from '../../shared/hooks/useShop';
 import { useStaffBranchId } from '../../shared/hooks/useStaffBranch';
 import { useArrivals, useVisitQueue } from '../../shared/hooks/useVisits';
+import { useShiftRequests } from '../../shared/hooks/useWorkforce';
+import { CountBadge } from '../ui/count-badge';
 import { useSession } from '../../shared/stores/session.store';
 import { ROLE_LABELS, type Role, type SessionUser } from '../../shared/types/auth';
 import { visitPermissions } from '../../shared/types/visit';
@@ -48,12 +54,13 @@ export interface StaffSidebarProps {
 export function StaffSidebar({ user, collapsed, onToggleCollapsed, dark, onToggleTheme, onHelp, onNavigate }: StaffSidebarProps) {
   const workspaces = getAccessibleWorkspaces(user.role);
   const sections = menuFor(user.role);
+  const badges = useMenuBadges(user.role);
   const hasDesk = workspaces.some((ws) => ws !== 'admin');
   const toggleLabel = collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên';
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     cn(
-      'flex h-10 items-center gap-3 rounded-lg text-sm',
+      'relative flex h-10 items-center gap-3 rounded-lg text-sm',
       collapsed ? 'justify-center' : 'px-2.5',
       isActive
         ? 'bg-(--ws-raised) font-semibold text-(--ws-ink) shadow-[inset_0_0_0_1px_var(--ws-line)]'
@@ -133,20 +140,25 @@ export function StaffSidebar({ user, collapsed, onToggleCollapsed, dark, onToggl
               <div key={section.section} role="group" aria-label={section.section}>
                 {collapsed ? <hr className="mx-2 my-2 border-(--ws-line)" /> : <p className={GROUP_LABEL}>{section.section}</p>}
                 <ul className="flex flex-col gap-0.5">
-                  {section.items.map((item) => (
-                    <li key={item.path}>
-                      <NavLink
-                        to={item.path}
-                        onClick={onNavigate}
-                        aria-label={collapsed ? item.label : undefined}
-                        title={collapsed ? item.label : undefined}
-                        className={linkClass}
-                      >
-                        <item.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
-                        {!collapsed && <span className="truncate">{item.label}</span>}
-                      </NavLink>
-                    </li>
-                  ))}
+                  {section.items.map((item) => {
+                    const count = badges[item.path];
+                    const badgeTitle = collapsed ? (count && count > 0 ? `${item.label} (${count})` : item.label) : undefined;
+                    return (
+                      <li key={item.path}>
+                        <NavLink
+                          to={item.path}
+                          onClick={onNavigate}
+                          aria-label={collapsed ? item.label : undefined}
+                          title={badgeTitle}
+                          className={linkClass}
+                        >
+                          <item.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
+                          {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+                          <CountBadge count={count} className={collapsed ? 'absolute right-1 top-1 h-4 min-w-4 px-1 text-[10px]' : undefined} />
+                        </NavLink>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             ))}
@@ -166,6 +178,22 @@ export function StaffSidebar({ user, collapsed, onToggleCollapsed, dark, onToggl
       />
     </div>
   );
+}
+
+/** Số lượng việc chờ xử lý trên menu theo đúng quyền của role. */
+function useMenuBadges(role: Role): Partial<Record<string, number>> {
+  const workforce = useShiftRequests({ status: 'PENDING', size: 1 }, role === 'BRANCH_MANAGER').data?.totalElements;
+  const articles = useArticleList({ status: 'PENDING_REVIEW', size: 1 }, role === 'SUPER_MANAGER').data?.totalElements;
+  const orders = useOnlineOrders({ size: 1 }, role === 'RECEPTIONIST' || role === 'BRANCH_MANAGER').data?.totalElements;
+  const careTasks = useCareTasks({ status: 'OPEN', size: 1 }, role === 'RECEPTIONIST').data?.totalElements;
+  const payments = useShifts({ status: 'CLOSED', size: 1 }, role === 'BRANCH_MANAGER').data?.totalElements;
+  return {
+    '/admin/workforce': workforce,
+    '/admin/articles': articles,
+    '/admin/orders': orders,
+    '/admin/care-tasks': careTasks,
+    '/admin/payments': payments,
+  };
 }
 
 /** UC88: chuông kèm số chưa đọc, mở trang Thông báo; ẩn khi role không mở được trang đó (notificationCenterPath). */

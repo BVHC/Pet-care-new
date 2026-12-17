@@ -9,7 +9,13 @@ import type { AiDocumentQuery, ItemProfileQuery, RecommendationQuery } from '../
 const opts = { retry: shouldRetry, retryDelay, refetchOnWindowFocus: false } as const;
 
 export const useAiDocuments = (query: AiDocumentQuery = {}) =>
-  useQuery({ queryKey: ['ai', 'documents', query], queryFn: () => aiApi.listDocuments(query), placeholderData: keepPreviousData, ...opts });
+  useQuery({
+    queryKey: ['ai', 'documents', query],
+    queryFn: () => aiApi.listDocuments(query),
+    placeholderData: keepPreviousData,
+    refetchInterval: (q) => (q.state.data?.content.some((d) => d.status === 'PUBLISHED' && d.indexStatus === 'PENDING') ? 3000 : false),
+    ...opts,
+  });
 
 export const useAiDocument = (documentId: number | null) =>
   useQuery({ queryKey: ['ai', 'document', documentId], queryFn: () => aiApi.getDocument(documentId!), enabled: documentId != null, ...opts });
