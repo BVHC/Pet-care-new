@@ -31,4 +31,4 @@ Chuỗi gây ra:
 - Bảo đảm của ADR-0173 D7 ("không trả bản cũ sau một lần sửa đã commit") vẫn giữ, với điều kiện có sẵn: mỗi bản cache khai đủ các nhóm nó phụ thuộc (D093 #4).
 - Ví dụ: bump `stock` lỗi chỉ làm `public-product(s)` đọc DB; bump `acct:42` lỗi chỉ làm phiên của tài khoản 42 đọc DB.
 - Trạng thái vẫn nằm trong bộ nhớ của một instance, như trước.
-- Chưa làm (ngoài phạm vi): breaker bớt nhạy (SET lỗi không mở breaker, cần N lần lỗi liên tiếp), gửi lại bump bị lỡ khi Redis hồi, bump `stock` chỉ khi đổi trạng thái còn / hết hàng (D093 #1).
+- Chưa làm (ngoài phạm vi): breaker bớt nhạy (SET lỗi không mở breaker, cần N lần lỗi liên tiếp), gửi lại bump bị lỡ khi Redis hồi, bump `stock` chỉ khi đổi trạng thái còn / hết hàng (D093 #1). Hai việc đầu đã làm ở ADR-0179.

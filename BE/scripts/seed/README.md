@@ -8,7 +8,8 @@ Dựng dữ liệu nền cho DB `petcare` của `docker compose`. Seed gồm: nh
 |---|---|
 | `input.md` | Phiếu bạn điền: danh mục, loại vaccine, phác đồ, sản phẩm, tồn kho, nhà cung cấp (bảng A–F) |
 | `01-base.sql` | 16 nhân viên (đủ 7 vai trò), 2 chi nhánh ACTIVE, giờ mở cửa, quota, 8 dịch vụ, 3 loại chuồng, 18 chuồng, 8 khách (4 có tài khoản), 4 địa chỉ, 12 thú |
-| `02-catalog-stock.sql` | **Sinh từ `input.md`**: 5 danh mục, 4 loại vaccine, 6 dòng phác đồ, 7 sản phẩm, 2 nhà cung cấp, mỗi chi nhánh 1 phiếu nhập đã xác nhận, kèm lô và sổ kho |
+| `02-catalog-stock.sql` | **Sinh từ `input.md`**: 9 danh mục, 4 loại vaccine, 6 dòng phác đồ, 100 sản phẩm (77 hàng hóa, 16 thuốc trong đó 9 kê đơn, 7 vaccine; lấy từ danh mục DB demo và **giữ id gốc** của DB đó), 2 nhà cung cấp, mỗi chi nhánh 1 phiếu nhập đã xác nhận, kèm 196 lô và sổ kho |
+| `03-ai-reco-enrichment.sql` | Hồ sơ gợi ý AI (`ai_item_profiles`) cho hàng hóa và 20 đơn `PAID` mẫu cho tín hiệu mua kèm. Tham chiếu sản phẩm, khách, chi nhánh theo **id**, nên chỉ đúng sau `01` + `02` trên DB vừa dựng. Chạy lại không sao (bỏ qua bản ghi đã có) |
 | `03-articles.sql` | 6 chuyên mục, 14 bài viết (9 `PUBLISHED`, 1 `HIDDEN`, 2 `DRAFT`, 1 `PENDING_REVIEW`, 1 `REJECTED`; 9 bài của 4 bác sĩ, 5 bài của ban biên tập), 8 bình luận của khách (1 bị ẩn). Chỉ cần `01-base.sql` |
 
 Đây **không phải migration Flyway**: đừng chép vào `db/migration`, vì như vậy script sẽ chạy cả trong DB của các test `*IT`.
@@ -28,6 +29,7 @@ docker compose up -d postgres backend ngrok        # chờ petcare-api healthy
 docker exec -i petcare-postgres psql -U postgres -d petcare -v ON_ERROR_STOP=1 --single-transaction < BE/scripts/seed/01-base.sql
 docker exec -i petcare-postgres psql -U postgres -d petcare -v ON_ERROR_STOP=1 --single-transaction < BE/scripts/seed/02-catalog-stock.sql
 docker exec -i petcare-postgres psql -U postgres -d petcare -v ON_ERROR_STOP=1 --single-transaction < BE/scripts/seed/03-articles.sql
+docker exec -i petcare-postgres psql -U postgres -d petcare -v ON_ERROR_STOP=1 < BE/scripts/seed/03-ai-reco-enrichment.sql   # tự BEGIN / COMMIT
 ```
 
 `03-articles.sql` cũng chạy được trên DB đã dùng một thời gian. Script chỉ từ chối khi đã có chuyên mục hoặc bài viết trùng tên / slug của chính nó.
@@ -70,7 +72,8 @@ Dùng Git Bash. Trong PowerShell 5, toán tử `<` không chuyển tiếp đư�
    - thuốc kê đơn và vaccine bắt buộc quản lý hạn dùng;
    - `VACCINE` bắt buộc có loại vaccine;
    - hạn dùng của lô phải sau ngày nhập, và ngày nhập là ngày chạy script.
-4. **Sản phẩm không có tồn thì không bán được.** Hiện chưa có tồn ở bất kỳ chi nhánh nào: `PK-VC-DA-M`, `VS-SUATAM-500`, `TH-NEXGARD-M`. Còn thiếu ở một trong hai chi nhánh: `TH-AMOX-250`, `VC-DHPPI` (chỉ Cầu Giấy) và `VC-RAB-DOG` (chỉ Hai Bà Trưng). Nhập thêm qua màn nhập kho, hoặc thêm dòng vào bảng E rồi seed lại từ đầu.
+4. **Sản phẩm không có tồn thì không bán được.** Hết hàng cả chuỗi: `OM-HANG-MEO`. Chỉ thiếu ở một chi nhánh: `LONG-VC-L`, `TOY-CAT-TUNNEL`, `CEPH-250` (không có ở Hai Bà Trưng), `BALO-PHI-HANH`, `VAC-PUREVAX-FEL4` (không có ở Cầu Giấy). Tồn dưới mức tối thiểu (demo ST08): `RC-PERSIAN-2KG`, `WK-PATE-85` (Cầu Giấy), `FS-JOINT-60`, `LITTER-TOFU-6L` (Hai Bà Trưng). Có nhiều lô để thử FEFO: `VC-DHPPI` (Hai Bà Trưng), `VAC-RABIES-CAT`, `FS-LACTO-30` (Cầu Giấy). Nhập thêm qua màn nhập kho, hoặc thêm dòng vào bảng E rồi seed lại từ đầu.
+   - **Id sản phẩm ghi cứng** (khớp DB demo, có chỗ trống như 11, 14…); script đặt lại sequence `products.id` = id lớn nhất (134) để sản phẩm tạo qua giao diện không trùng.
 5. **Hạn dùng tính theo ngày thật:** lô `RAB2612` hết hạn ngày 20/12/2026, cố ý để demo cảnh báo sắp hết hạn. Seed lại sau ngày đó thì phải sửa hạn trong `input.md`.
 6. **AI:** khi BE đã có `GEMINI_API_KEY`, job ST22 tự đưa dịch vụ và sản phẩm mới vào chỉ mục tri thức, và mỗi lần như vậy tốn lượt gọi embedding. Không cần AI thì đặt `AI_INDEXING_ENABLED=false`.
 7. **Bài viết:**

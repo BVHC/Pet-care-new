@@ -40,7 +40,8 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
       # Lettuce mặc định chờ kết nối 10 s: Redis không với tới được thì bộ giới hạn tần suất (docs/adr/0100) sẽ
-      # treo request đăng nhập lâu. Cả hai timeout cùng 300 ms; sau lần lỗi đầu circuit-breaker bỏ qua Redis.
+      # treo request đăng nhập lâu. Cả hai timeout cùng 300 ms. Mất kết nối thì lệnh bị từ chối ngay, không xếp hàng
+      # chờ tới timeout (platform/config/RedisClientConfig, docs/adr/0179).
       connect-timeout: 300ms
       timeout: 300ms
 
@@ -86,6 +87,9 @@ app:
     enabled: ${CACHE_ENABLED:false}
     ttl: ${CACHE_TTL:3m}
     breaker-seconds: ${CACHE_BREAKER_SECONDS:30}
+    # Lệnh Redis quá timeout không mở breaker; chỉ mở khi liên tục quá timeout bấy nhiêu giây không lệnh nào thành công
+    # (Redis treo). Lỗi kết nối mở breaker ngay (docs/adr/0179).
+    stall-seconds: ${CACHE_STALL_SECONDS:3}
     hmac-secret: ${CACHE_HMAC_SECRET:}
   # Giới hạn tần suất theo IP cho endpoint public của identity (docs/adr/0100, nợ D011): vượt ngưỡng → 429 + Retry-After
   # trước BCrypt và DB. Ngoài đặc tả nên không phải [CFG]; đổi bằng biến môi trường RATE_LIMIT_*. Redis lỗi thì cho
