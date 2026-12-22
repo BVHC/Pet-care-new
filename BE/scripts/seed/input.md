@@ -235,7 +235,7 @@ Lưu ý khi điền:
 | Cầu Giấy | TH-AMOX-250 | 200 | 2500 | AMX2612 | 2027-12-31 | 50 |
 | Cầu Giấy | VC-DHPPI | 30 | 150000 | DHP2611 | 2027-06-30 | 10 |
 | Hai Bà Trưng | TA-RC-MINI-2KG | 15 | 330000 |  |  | 5 |
-| Hai Bà Trưng | VC-RAB-DOG | 25 | 70000 | RAB2612 | 2026-12-20 | 10 |
+| Hai Bà Trưng | VC-RAB-DOG | 25 | 70000 | RAB2612 | 2027-01-05 | 10 |
 | Cầu Giấy | WK-PATE-85 | 6 | 11000 |  |  | 20 |
 | Cầu Giấy | VONG-CO-S | 30 | 42000 |  |  | 7 |
 | Cầu Giấy | VITA-PET | 30 | 78000 | VITA2712 | 2027-12-31 | 7 |

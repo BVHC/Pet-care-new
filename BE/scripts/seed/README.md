@@ -74,7 +74,7 @@ Dùng Git Bash. Trong PowerShell 5, toán tử `<` không chuyển tiếp đư�
    - hạn dùng của lô phải sau ngày nhập, và ngày nhập là ngày chạy script.
 4. **Sản phẩm không có tồn thì không bán được.** Hết hàng cả chuỗi: `OM-HANG-MEO`. Chỉ thiếu ở một chi nhánh: `LONG-VC-L`, `TOY-CAT-TUNNEL`, `CEPH-250` (không có ở Hai Bà Trưng), `BALO-PHI-HANH`, `VAC-PUREVAX-FEL4` (không có ở Cầu Giấy). Tồn dưới mức tối thiểu (demo ST08): `RC-PERSIAN-2KG`, `WK-PATE-85` (Cầu Giấy), `FS-JOINT-60`, `LITTER-TOFU-6L` (Hai Bà Trưng). Có nhiều lô để thử FEFO: `VC-DHPPI` (Hai Bà Trưng), `VAC-RABIES-CAT`, `FS-LACTO-30` (Cầu Giấy). Nhập thêm qua màn nhập kho, hoặc thêm dòng vào bảng E rồi seed lại từ đầu.
    - **Id sản phẩm ghi cứng** (khớp DB demo, có chỗ trống như 11, 14…); script đặt lại sequence `products.id` = id lớn nhất (134) để sản phẩm tạo qua giao diện không trùng.
-5. **Hạn dùng tính theo ngày thật:** lô `RAB2612` hết hạn ngày 20/12/2026, cố ý để demo cảnh báo sắp hết hạn. Seed lại sau ngày đó thì phải sửa hạn trong `input.md`.
+5. **Hạn dùng tính theo ngày thật:** lô `RAB2612` hết hạn ngày 05/01/2027, cố ý để demo cảnh báo sắp hết hạn. Seed lại sau ngày đó thì phải sửa hạn trong `input.md`.
 6. **AI:** khi BE đã có `GEMINI_API_KEY`, job ST22 tự đưa dịch vụ và sản phẩm mới vào chỉ mục tri thức, và mỗi lần như vậy tốn lượt gọi embedding. Không cần AI thì đặt `AI_INDEXING_ENABLED=false`.
 7. **Bài viết:**
    - Ảnh bìa là đường dẫn tương đối `/imgs/...` trong `FE/public`, giống tin mặc định của trang chủ. API chỉ nhận ảnh bìa `https` khi người dùng gửi ảnh mới; màn sửa bài chỉ gửi ảnh bìa khi có thay đổi.

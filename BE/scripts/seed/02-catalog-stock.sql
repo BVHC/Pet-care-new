@@ -308,7 +308,7 @@ INSERT INTO seed_stock VALUES
     (  2, 'PetCare Cầu Giấy'      , 'TH-AMOX-250'               ,  200,    2500, 'AMX2612'   , DATE '2027-12-31', 50),
     (  3, 'PetCare Cầu Giấy'      , 'VC-DHPPI'                  ,   30,  150000, 'DHP2611'   , DATE '2027-06-30', 10),
     (  4, 'PetCare Hai Bà Trưng'  , 'TA-RC-MINI-2KG'            ,   15,  330000, NULL        , NULL             , 5),
-    (  5, 'PetCare Hai Bà Trưng'  , 'VC-RAB-DOG'                ,   25,   70000, 'RAB2612'   , DATE '2026-12-20', 10),
+    (  5, 'PetCare Hai Bà Trưng'  , 'VC-RAB-DOG'                ,   25,   70000, 'RAB2612'   , DATE '2027-01-05', 10),
     (  6, 'PetCare Cầu Giấy'      , 'WK-PATE-85'                ,    6,   11000, NULL        , NULL             , 20),
     (  7, 'PetCare Cầu Giấy'      , 'VONG-CO-S'                 ,   30,   42000, NULL        , NULL             , 7),
     (  8, 'PetCare Cầu Giấy'      , 'VITA-PET'                  ,   30,   78000, 'VITA2712'  , DATE '2027-12-31', 7),
