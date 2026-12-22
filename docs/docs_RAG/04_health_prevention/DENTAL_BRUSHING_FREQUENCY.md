@@ -9,8 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://www.aaha.org/for-veterinary-professionals/aaha-guidelines/
-  - https://www.merckvetmanual.com/
+  - https://vcahospitals.com/know-your-pet/brushing-your-dogs-teeth
+  - https://vcahospitals.com/know-your-pet/brushing-your-cats-teeth
 keywords: [đánh răng cho chó, đánh răng cho mèo, bao lâu đánh răng một lần, vệ sinh răng miệng]
 ---
 

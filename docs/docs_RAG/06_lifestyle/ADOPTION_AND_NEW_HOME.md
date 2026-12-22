@@ -9,8 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://avma.org/resources-tools/pet-owners/petcare
-  - https://wsava.org/wp-content/uploads/2025/06/Principles-of-Wellness-FINAL.pdf
+  - https://vcahospitals.com/resources/new-pet/bringing-home-a-new-pet-checklist
+  - https://www.aaha.org/resources/new-dog-checklist-your-step-by-step-guide-to-a-successful-start/
 keywords: [nhận nuôi, đón chó mèo mới, thú cưng mới]
 ---
 

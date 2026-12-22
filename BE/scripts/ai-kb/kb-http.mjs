@@ -25,10 +25,14 @@ export function makeClient(api) {
   const fail = (what, r) => { throw new Error(`${what}: HTTP ${r.status} ${r.json?.errorCode ?? ''} ${String(r.json?.message ?? '').slice(0, 300)}`); };
 
   async function login(repoRoot) {
-    const readme = readFileSync(join(repoRoot, 'FE', 'scripts', 'seed-dev', 'README.md'), 'utf8');
-    const email = /`([^`]+@petcare\.local)`\s*\|\s*SUPER_MANAGER/.exec(readme)?.[1];
-    const password = /Mật khẩu chung[^`]*`([^`]+)`/.exec(readme)?.[1];
-    if (!email || !password) throw new Error('Không đọc được tài khoản SUPER_MANAGER demo từ FE/scripts/seed-dev/README.md');
+    let email = process.env.AI_ADMIN_EMAIL;
+    let password = process.env.AI_ADMIN_PASSWORD;
+    if (!email || !password) {
+      const readme = readFileSync(join(repoRoot, 'FE', 'scripts', 'seed-dev', 'README.md'), 'utf8');
+      email = /`([^`]+@petcare\.local)`\s*\|\s*SUPER_MANAGER/.exec(readme)?.[1];
+      password = /Mật khẩu chung[^`]*`([^`]+)`/.exec(readme)?.[1];
+    }
+    if (!email || !password) throw new Error('Không đọc được tài khoản SUPER_MANAGER demo từ FE/scripts/seed-dev/README.md (hoặc AI_ADMIN_EMAIL / AI_ADMIN_PASSWORD)');
     const r = await call('POST', '/api/auth/login', { email, password });
     if (r.status !== 200 || !r.json?.data?.accessToken) fail(`Đăng nhập ${email}`, r);
     console.log(`Đã đăng nhập SUPER_MANAGER ${email}`);

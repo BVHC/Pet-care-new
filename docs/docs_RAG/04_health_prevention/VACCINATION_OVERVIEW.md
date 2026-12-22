@@ -9,8 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://avma.org/resources-tools/pet-owners/petcare/vaccinations
-  - https://www.aaha.org/for-veterinary-professionals/aaha-guidelines/
+  - https://www.avma.org/resources-tools/pet-owners/petcare/vaccinating-your-pet
+  - https://wsava.org/global-guidelines/vaccination-guidelines/
 keywords: [vaccine, tiêm phòng, lịch tiêm, vắc xin chó mèo]
 ---
 

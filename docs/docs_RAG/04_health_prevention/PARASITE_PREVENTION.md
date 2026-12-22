@@ -9,9 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://www.aaha.org/for-veterinary-professionals/aaha-guidelines/
-  - https://www.merckvetmanual.com/management-and-nutrition
-  - https://avma.org/resources-tools/pet-owners/petcare
+  - https://capcvet.org/guidelines/general-guidelines/
+  - https://capcvet.org/guidelines/fleas/
 keywords: [ve rận, bọ chét, giun, ký sinh trùng, tẩy giun]
 ---
 

@@ -1,0 +1,145 @@
+{
+ "label": "after-203-sourced",
+ "dim": 768,
+ "chunks": 542,
+ "k": 5,
+ "models": {
+  "text-embedding-3-large": {
+   "n": 20,
+   "hit1": 15,
+   "hit3": 18,
+   "hit5": 19,
+   "mrr": 0.818,
+   "ragTopSim": {
+    "min": 0.6719,
+    "max": 0.8306
+   },
+   "oosTopSim": {
+    "min": 0.2374,
+    "max": 0.4555
+   },
+   "sweep": [
+    {
+     "tau": 0.3,
+     "ragPass": 20,
+     "oosLeak": 7
+    },
+    {
+     "tau": 0.35,
+     "ragPass": 20,
+     "oosLeak": 6
+    },
+    {
+     "tau": 0.4,
+     "ragPass": 20,
+     "oosLeak": 1
+    },
+    {
+     "tau": 0.45,
+     "ragPass": 20,
+     "oosLeak": 1
+    },
+    {
+     "tau": 0.5,
+     "ragPass": 20,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.55,
+     "ragPass": 20,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.6,
+     "ragPass": 20,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.65,
+     "ragPass": 20,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.7,
+     "ragPass": 18,
+     "oosLeak": 0
+    }
+   ],
+   "misses": [
+    {
+     "id": "R10",
+     "rank": 0,
+     "topSim": 0.7573,
+     "want": [
+      "Phòng ngừa ngộ độc và xử lý khi nghi ngộ độc",
+      "Nguyên tắc chăm sóc chó mèo cơ bản"
+     ],
+     "got": [
+      "Danh sách thực phẩm của người gây độc phổ biến cho chó mèo",
+      "Danh sách thực phẩm của người gây độc phổ biến cho chó mèo",
+      "Danh sách thực phẩm của người gây độc phổ biến cho chó mèo",
+      "Rủi ro khi cho thú cưng ăn xương nấu chín và thức ăn thừa của người",
+      "Nguy cơ ngộ độc bả chuột, thuốc diệt côn trùng và ốc sên"
+     ]
+    },
+    {
+     "id": "R15",
+     "rank": 5,
+     "topSim": 0.7511,
+     "want": [
+      "Dấu hiệu nguy hiểm cần liên hệ thú y khẩn cấp"
+     ],
+     "got": [
+      "Thú cưng giảm tương tác, trốn góc tối hoặc thay đổi tính khí đột ngột",
+      "Những thông tin chủ nuôi nên ghi sẵn trước khi gặp bác sĩ thú y",
+      "Chó mèo chảy nhiều nước dãi bất thường hoặc khó nhai nuốt",
+      "Dấu hiệu bất thường ở Hamster cần liên hệ thú y chuyên loài nhỏ",
+      "Dấu hiệu nguy hiểm cần liên hệ thú y khẩn cấp"
+     ]
+    }
+   ],
+   "oosSims": [
+    {
+     "id": "O01",
+     "topSim": 0.2407
+    },
+    {
+     "id": "O02",
+     "topSim": 0.3711
+    },
+    {
+     "id": "O03",
+     "topSim": 0.2911
+    },
+    {
+     "id": "O04",
+     "topSim": 0.2374
+    },
+    {
+     "id": "O05",
+     "topSim": 0.3945
+    },
+    {
+     "id": "O06",
+     "topSim": 0.3977
+    },
+    {
+     "id": "O07",
+     "topSim": 0.3783
+    },
+    {
+     "id": "O08",
+     "topSim": 0.4555
+    },
+    {
+     "id": "O09",
+     "topSim": 0.3702
+    },
+    {
+     "id": "O10",
+     "topSim": 0.3457
+    }
+   ]
+  }
+ }
+}

@@ -291,6 +291,7 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
               ref={popoverRef}
               role="dialog"
               aria-label={isDateTime ? 'Chọn ngày và giờ' : 'Chọn ngày'}
+              onPointerDown={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => e.stopPropagation()}
               style={{
@@ -299,8 +300,9 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
                 left: pos.left,
                 width: popupW,
                 transform: pos.above ? 'translateY(-100%)' : undefined,
+                pointerEvents: 'auto',
               }}
-              className="z-[100] rounded-xl border border-(--border-color) bg-(--bg-primary) p-3 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16),0_4px_12px_-4px_rgba(15,23,42,0.08)] dark:shadow-[0_16px_36px_-8px_rgba(0,0,0,0.55)]"
+              className="pointer-events-auto z-[100] rounded-xl border border-(--border-color) bg-(--bg-primary) p-3 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16),0_4px_12px_-4px_rgba(15,23,42,0.08)] dark:shadow-[0_16px_36px_-8px_rgba(0,0,0,0.55)]"
             >
               <div className="mb-2 flex items-center justify-between gap-1">
                 <button

@@ -404,3 +404,28 @@ describe('vai trò', () => {
     expect(screen.queryByRole('button', { name: /^Xuất bản|^Lưu trữ|^Sửa/ })).not.toBeInTheDocument();
   });
 });
+
+describe('liên kết nguồn trong DocumentForm', () => {
+  it('hiển thị link bấm mở tab mới cho URL trong Ghi chú nguồn và ẩn khi không có URL', async () => {
+    const user = renderPage();
+    await docRow(T.published);
+    await user.click(within(await docRow(T.published)).getByRole('button', { name: `Sửa ${T.published}` }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa tài liệu' });
+    const sourceInput = within(dialog).getByLabelText('Ghi chú nguồn (lớp 1)');
+    fireEvent.change(sourceInput, { target: { value: 'Tài liệu nội bộ chưa gắn URL' } });
+    expect(within(dialog).queryByLabelText('Liên kết nguồn tham khảo')).not.toBeInTheDocument();
+
+    const url1 = 'https://vcahospitals.com/know-your-pet/turtles-aquatic-diseases';
+    const url2 = 'https://www.merckvetmanual.com/exotic';
+    fireEvent.change(sourceInput, { target: { value: `[docs_RAG PET-SML-110 v1 HIGH] ${url1} ; ${url2}` } });
+    const linksBox = within(dialog).getByLabelText('Liên kết nguồn tham khảo');
+    const links = within(linksBox).getAllByRole('link');
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute('href', url1);
+    expect(links[0]).toHaveAttribute('target', '_blank');
+    expect(links[0]).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(links[1]).toHaveAttribute('href', url2);
+    expect(links[1]).toHaveAttribute('target', '_blank');
+    expect(links[1]).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+});

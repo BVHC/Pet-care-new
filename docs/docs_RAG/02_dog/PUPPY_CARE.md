@@ -10,8 +10,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://www.merckvetmanual.com/management-and-nutrition
-  - https://www.aaha.org/for-veterinary-professionals/aaha-guidelines/
+  - https://www.merckvetmanual.com/dog-owners/routine-care-of-dogs/puppy-care
+  - https://www.aaha.org/wp-content/uploads/globalassets/02-guidelines/canine-life-stage-2019/2019-aaha-canine-life-stage-guidelines-final.pdf
 keywords: [chó con, puppy, chó mới đón về]
 ---
 

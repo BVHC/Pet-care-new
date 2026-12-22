@@ -9,7 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://avma.org/resources-tools/pet-owners/petcare
+  - https://www.avma.org/resources-tools/pet-owners/emergencycare/first-aid-tips-pet-owners
+  - https://vcahospitals.com/know-your-pet/common-emergencies-in-dogs
 keywords: [sơ cứu chó mèo, tai nạn, vết thương, cấp cứu]
 ---
 

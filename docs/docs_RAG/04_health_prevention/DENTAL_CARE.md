@@ -9,8 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://www.aaha.org/for-veterinary-professionals/aaha-guidelines/
-  - https://www.aaha.org/resources/preventive-healthcare-for-pets/
+  - https://www.avma.org/resources/pet-owners/petcare/pet-dental-care
+  - https://www.aaha.org/resources/2019-aaha-dental-care-guidelines-for-dogs-and-cats/
 keywords: [đánh răng, cao răng, hôi miệng, răng miệng chó mèo]
 ---
 

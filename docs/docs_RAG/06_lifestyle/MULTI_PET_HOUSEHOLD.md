@@ -9,8 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://wsava.org/wp-content/uploads/2025/06/Principles-of-Wellness-FINAL.pdf
-  - https://avma.org/resources-tools/pet-owners/petcare
+  - https://www.aaha.org/resources/2021-aaha-aafp-feline-life-stage-guidelines/general-litter-box-considerations/
+  - https://icatcare.org/articles/multi-cat-households
 keywords: [nuôi nhiều chó mèo, giới thiệu thú cưng, xung đột thú cưng]
 ---
 
@@ -22,7 +22,7 @@ Không đặt các con vật mới gặp trực tiếp với nhau ngay. Bắt đ
 
 ## Tài nguyên riêng
 
-Bố trí đủ khu vực ăn, uống, nghỉ, vệ sinh và nơi ẩn nấp. Tránh buộc các thú cưng phải tranh giành cùng một tài nguyên.
+Bố trí đủ khu vực ăn, uống, nghỉ, vệ sinh và nơi ẩn nấp. Tránh buộc các thú cưng phải tranh giành cùng một tài nguyên. Với nhà nuôi nhiều mèo, nên đặt ít nhất một khay cát cho mỗi mèo cộng thêm một khay dự phòng, phân bố ở các khu vực khác nhau và có lối thoát thông thoáng để tránh một con chặn đường.
 
 ## Giám sát
 

@@ -9,8 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://www.aaha.org/for-veterinary-professionals/aaha-guidelines/
-  - https://avma.org/resources-tools/pet-owners/petcare
+  - https://www.aaha.org/resources/2015-aaha-canine-and-feline-behavior-management-guidelines/behavior-management-home-2/
+  - https://www.merckvetmanual.com/behavior/behavior-of-dogs/behavior-problems-of-dogs
 keywords: [hành vi chó, sủa, cắn, lo âu, huấn luyện]
 ---
 

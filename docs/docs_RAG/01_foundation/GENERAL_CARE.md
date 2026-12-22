@@ -9,8 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://wsava.org/wp-content/uploads/2025/06/Principles-of-Wellness-FINAL.pdf
-  - https://avma.org/resources-tools/pet-owners/petcare
+  - https://www.msdvetmanual.com/management-and-nutrition/preventative-health-care-and-husbandry-in-small-animals/preventative-health-care-for-small-animals
+  - https://www.aaha.org/wp-content/uploads/globalassets/02-guidelines/preventive-healthcare/caninepreventiveguidelines_ppph.pdf
 keywords: [chăm sóc thú cưng, chăm sóc chó mèo, chăm sóc hằng ngày]
 ---
 

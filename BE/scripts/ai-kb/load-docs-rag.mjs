@@ -22,15 +22,17 @@ const SOURCE_NOTE_MAX = 500;
 // Từ V59 (ADR-0147): SAFETY = cấp cứu, sơ cứu, ngộ độc, an toàn trẻ em; LIFESTYLE = nhận nuôi, đi lại, nhiều thú, thú già.
 export const TOPIC_MAP = {
   basic_care: 'CARE', dog_care: 'CARE', cat_care: 'CARE', puppy_care: 'CARE', kitten_care: 'CARE', cat_environment: 'CARE',
-  adoption: 'LIFESTYLE', travel: 'LIFESTYLE', multi_pet_household: 'LIFESTYLE', senior_care: 'LIFESTYLE',
-  emergency_triage: 'SAFETY', first_aid: 'SAFETY', poisoning_safety: 'SAFETY', family_safety: 'SAFETY',
+  small_pet_care: 'CARE', breed_care: 'CARE', post_op_care: 'CARE', reproduction_care: 'CARE',
+  adoption: 'LIFESTYLE', travel: 'LIFESTYLE', multi_pet_household: 'LIFESTYLE', senior_care: 'LIFESTYLE', seasonal_care: 'LIFESTYLE',
+  emergency_triage: 'SAFETY', first_aid: 'SAFETY', poisoning_safety: 'SAFETY', family_safety: 'SAFETY', symptom_guidance: 'SAFETY',
   nutrition: 'NUTRITION', weight_management: 'NUTRITION',
-  dog_behavior: 'BEHAVIOR',
+  dog_behavior: 'BEHAVIOR', cat_behavior: 'BEHAVIOR',
   grooming_skin: 'HYGIENE', dental_care: 'HYGIENE',
   vaccination: 'VACCINATION', parasite_prevention: 'VACCINATION',
+  clinic_procedures: 'CLINIC_INFO',
 };
 const RISK_LEVELS = new Set(['LOW', 'MODERATE', 'HIGH']);   // enum RiskLevel của BE (V59); giá trị khác (kể cả 'UNSET') thì không gửi
-const SPECIES_MAP = { dog: 'DOG', cat: 'CAT', 'dog,cat': 'ALL', 'cat,dog': 'ALL' };
+const SPECIES_MAP = { dog: 'DOG', cat: 'CAT', other: 'OTHER', 'dog,cat': 'ALL', 'cat,dog': 'ALL' };
 
 // ---- YAML frontmatter tối thiểu (đủ cho FRONTMATTER_SCHEMA.md: vô hướng, [a, b], {k: v}, khối "- x" và khối "k: v") ----
 function scalar(s) {
@@ -172,7 +174,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const DRY = args['dry-run'] === 'true';
 
-  const files = readdirSync(ragDir).filter((d) => /^0[1-6]_/.test(d) && statSync(join(ragDir, d)).isDirectory())
+  const files = readdirSync(ragDir).filter((d) => /^0[1-9]_/.test(d) && statSync(join(ragDir, d)).isDirectory())
     .flatMap((d) => readdirSync(join(ragDir, d)).filter((f) => f.endsWith('.md')).sort().map((f) => join(d, f)));
   const docs = files.map((f) => parseRagDoc(readFileSync(join(ragDir, f), 'utf8'), f));
 

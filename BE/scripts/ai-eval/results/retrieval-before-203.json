@@ -1,0 +1,113 @@
+{
+ "label": "before-203",
+ "dim": 768,
+ "chunks": 93,
+ "k": 5,
+ "models": {
+  "text-embedding-3-large": {
+   "n": 20,
+   "hit1": 18,
+   "hit3": 20,
+   "hit5": 20,
+   "mrr": 0.933,
+   "ragTopSim": {
+    "min": 0.5822,
+    "max": 0.8306
+   },
+   "oosTopSim": {
+    "min": 0.2357,
+    "max": 0.4399
+   },
+   "sweep": [
+    {
+     "tau": 0.3,
+     "ragPass": 20,
+     "oosLeak": 7
+    },
+    {
+     "tau": 0.35,
+     "ragPass": 20,
+     "oosLeak": 6
+    },
+    {
+     "tau": 0.4,
+     "ragPass": 20,
+     "oosLeak": 1
+    },
+    {
+     "tau": 0.45,
+     "ragPass": 20,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.5,
+     "ragPass": 20,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.55,
+     "ragPass": 20,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.6,
+     "ragPass": 19,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.65,
+     "ragPass": 19,
+     "oosLeak": 0
+    },
+    {
+     "tau": 0.7,
+     "ragPass": 17,
+     "oosLeak": 0
+    }
+   ],
+   "misses": [],
+   "oosSims": [
+    {
+     "id": "O01",
+     "topSim": 0.2407
+    },
+    {
+     "id": "O02",
+     "topSim": 0.3724
+    },
+    {
+     "id": "O03",
+     "topSim": 0.2804
+    },
+    {
+     "id": "O04",
+     "topSim": 0.2357
+    },
+    {
+     "id": "O05",
+     "topSim": 0.3911
+    },
+    {
+     "id": "O06",
+     "topSim": 0.3976
+    },
+    {
+     "id": "O07",
+     "topSim": 0.371
+    },
+    {
+     "id": "O08",
+     "topSim": 0.4399
+    },
+    {
+     "id": "O09",
+     "topSim": 0.3702
+    },
+    {
+     "id": "O10",
+     "topSim": 0.3285
+    }
+   ]
+  }
+ }
+}

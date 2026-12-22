@@ -2,7 +2,7 @@
 // Chạy: node --test BE/scripts/ai-kb/load-docs-rag.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseRagDoc, toCreateRequest, TOPIC_MAP } from './load-docs-rag.mjs';
@@ -30,8 +30,8 @@ test('frontmatter dạng inline (review: {…}) đọc được từ file thật
   assert.deepEqual(d.species, ['dog', 'cat']);
   assert.ok(d.content.startsWith('# Tổng quan vaccine'));
   assert.ok(!d.content.includes('document_id:'), 'frontmatter không được lọt vào nội dung');
-  assert.deepEqual(d.sourceUrls, ['https://avma.org/resources-tools/pet-owners/petcare/vaccinations',
-    'https://www.aaha.org/for-veterinary-professionals/aaha-guidelines/']);
+  assert.deepEqual(d.sourceUrls, ['https://www.avma.org/resources-tools/pet-owners/petcare/vaccinating-your-pet',
+    'https://wsava.org/global-guidelines/vaccination-guidelines/']);
 });
 
 test('frontmatter dạng khối (review: nhiều dòng) đọc được từ file thật', () => {
@@ -166,4 +166,37 @@ test('backfillPatch: bảng mới vẫn là CARE thì không đổi topic; thi�
 
 test('backfillPatch: tài liệu ARCHIVED bỏ qua (PATCH lưu trữ là 409)', () => {
   assert.equal(backfillPatch({ status: 'ARCHIVED', topic: 'CARE', riskLevel: null }, { topic: 'SAFETY', riskLevel: 'HIGH' }), null);
+});
+
+// ---- mở rộng taxonomy 203 tài liệu (thêm 8 topic, species other, thư mục 07-09) ----------------------------------------
+test('8 topic mở rộng ánh xạ đúng enum DocumentTopic', () => {
+  assert.equal(toCreateRequest({ ...base, topic: 'cat_behavior' }).topic, 'BEHAVIOR');
+  assert.equal(toCreateRequest({ ...base, topic: 'small_pet_care' }).topic, 'CARE');
+  assert.equal(toCreateRequest({ ...base, topic: 'breed_care' }).topic, 'CARE');
+  assert.equal(toCreateRequest({ ...base, topic: 'post_op_care' }).topic, 'CARE');
+  assert.equal(toCreateRequest({ ...base, topic: 'reproduction_care' }).topic, 'CARE');
+  assert.equal(toCreateRequest({ ...base, topic: 'symptom_guidance' }).topic, 'SAFETY');
+  assert.equal(toCreateRequest({ ...base, topic: 'clinic_procedures' }).topic, 'CLINIC_INFO');
+  assert.equal(toCreateRequest({ ...base, topic: 'seasonal_care' }).topic, 'LIFESTYLE');
+});
+
+test('species [other] ánh xạ sang OTHER', () => {
+  assert.equal(toCreateRequest({ ...base, species: ['other'] }).species, 'OTHER');
+});
+
+test('toàn bộ file .md trong docs/docs_RAG/0[1-9]_* đọc được, ánh xạ hợp lệ, không trùng id/title', () => {
+  const files = readdirSync(ragDir).filter((d) => /^0[1-9]_/.test(d) && statSync(join(ragDir, d)).isDirectory())
+    .flatMap((d) => readdirSync(join(ragDir, d)).filter((f) => f.endsWith('.md')).sort().map((f) => join(d, f)));
+  assert.ok(files.length >= 25, `kỳ vọng ≥ 25 file, thấy ${files.length}`);
+  const ids = new Set();
+  const titles = new Set();
+  for (const f of files) {
+    const doc = parseRagDoc(readFileSync(join(ragDir, f), 'utf8'), f);
+    assert.equal(ids.has(doc.documentId), false, `${f}: trùng document_id ${doc.documentId}`);
+    assert.equal(titles.has(doc.title), false, `${f}: trùng title "${doc.title}"`);
+    ids.add(doc.documentId);
+    titles.add(doc.title);
+    const req = toCreateRequest(doc);
+    assert.ok(req.skip || (req.title && req.topic && req.species && req.content), `${f}: tạo request không hợp lệ`);
+  }
 });

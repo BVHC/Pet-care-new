@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ExternalLink } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { FormModal, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle } from '../../../components/ui/modal-templates';
@@ -42,6 +43,30 @@ const draftOf = (d: AiDocument | null): Draft => ({
   reviewedOn: d?.reviewedOn ?? '',
   riskLevel: d?.riskLevel ?? '',
 });
+
+const URL_PATTERN = /https?:\/\/[^\s;,\])>]+/g;
+
+function extractSourceUrls(text: string): string[] {
+  const seen = new Set<string>();
+  for (const raw of text.match(URL_PATTERN) ?? []) {
+    const cleaned = raw.replace(/[.,;:!?)]+$/, '');
+    try {
+      const parsed = new URL(cleaned);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        seen.add(cleaned);
+      }
+    } catch {
+      // ignore invalid URL fragments
+    }
+  }
+  return [...seen];
+}
+
+function formatSourceUrlLabel(url: string): string {
+  const parsed = new URL(url);
+  const label = `${parsed.hostname.replace(/^www\./, '')}${parsed.pathname}`.replace(/\/$/, '');
+  return label.length > 64 ? `${label.slice(0, 61)}…` : label;
+}
 
 /** BR-AI-14: tài liệu đã xuất bản phải giữ đủ nguồn (lớp 1) và người, ngày rà soát (lớp 2). */
 function validate(d: Draft, published: boolean): Errors {
@@ -147,6 +172,7 @@ function Form({ doc, onClose, onSaved }: { doc: AiDocument | null; onClose: () =
   const remote = failure ? fieldErrorsOf(failure) : {};
   const shown: Errors = { ...errors, ...remote };
   const generic = failure && Object.keys(remote).length === 0 ? plainMessage(failure) : '';
+  const sourceUrls = extractSourceUrls(draft.sourceNote);
 
   const body = (
     <>
@@ -208,6 +234,23 @@ function Form({ doc, onClose, onSaved }: { doc: AiDocument | null; onClose: () =
       <Field label="Ghi chú nguồn (lớp 1)" error={shown.sourceNote} hint={`Tổ chức, tên tài liệu / mục tham khảo. ${draft.sourceNote.length}/${AI_LIMITS.sourceNote}`}>
         {(id) => <textarea id={id} className="input" rows={2} maxLength={AI_LIMITS.sourceNote} disabled={readOnly} value={draft.sourceNote} onChange={(e) => set({ sourceNote: e.target.value })} />}
       </Field>
+      {sourceUrls.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" aria-label="Liên kết nguồn tham khảo">
+          {sourceUrls.map((url) => (
+            <a
+              key={url}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={url}
+              className="inline-flex max-w-full items-center gap-1 rounded-md border border-(--color-border-default) bg-(--bg-tertiary) px-2 py-0.5 text-xs font-medium text-accent hover:underline"
+            >
+              <ExternalLink className="h-3 w-3 shrink-0" />
+              <span className="truncate">{formatSourceUrlLabel(url)}</span>
+            </a>
+          ))}
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Bác sĩ thú y rà soát (lớp 2)" error={shown.reviewerName}>
           {(id) => <Input id={id} value={draft.reviewerName} maxLength={AI_LIMITS.reviewerName} disabled={readOnly} onChange={(e) => set({ reviewerName: e.target.value })} />}

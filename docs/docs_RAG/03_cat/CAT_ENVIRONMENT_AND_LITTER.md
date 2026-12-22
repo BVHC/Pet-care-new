@@ -9,8 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
+  - https://www.aaha.org/resources/2021-aaha-aafp-feline-life-stage-guidelines/general-litter-box-considerations/
   - https://wsava.org/wp-content/uploads/2025/06/Principles-of-Wellness-FINAL.pdf
-  - https://avma.org/resources-tools/pet-owners/petcare
 keywords: [khay cát, vệ sinh mèo, môi trường mèo]
 ---
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Dialog, DialogContent, DialogTitle } from './dialog';
 import { Input } from './input';
 
 afterEach(() => {
@@ -126,5 +127,30 @@ describe('DateInput (<Input type="date" />)', () => {
     await user.click(screen.getByRole('button', { name: 'Mở lịch' }));
     await user.click(screen.getByRole('button', { name: 'Bây giờ' }));
     expect(spy).toHaveBeenLastCalledWith('2026-12-07T09:15');
+  });
+
+  it('hoạt động bên trong Radix Dialog: không bị khóa pointer-events và không đóng Dialog khi chọn ngày', async () => {
+    const spy = vi.fn();
+    const onOpenChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Dialog open onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogTitle>Sửa thông tin</DialogTitle>
+          <Controlled initial="2026-12-07" onChangeSpy={spy} />
+        </DialogContent>
+      </Dialog>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Mở lịch' }));
+    const calendar = screen.getByRole('dialog', { name: 'Chọn ngày' });
+    expect(calendar).toBeInTheDocument();
+    expect(document.body.style.pointerEvents).toBe('none');
+    expect(getComputedStyle(calendar).pointerEvents).toBe('auto');
+
+    await user.selectOptions(screen.getByLabelText('Chọn tháng'), '10');
+    await user.click(screen.getByRole('button', { name: '2026-11-15' }));
+    expect(spy).toHaveBeenCalledWith('2026-11-15');
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });

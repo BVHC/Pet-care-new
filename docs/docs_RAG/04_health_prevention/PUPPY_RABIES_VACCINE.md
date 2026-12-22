@@ -10,9 +10,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://wsava.org/
-  - https://avma.org/resources-tools/pet-owners/petcare/vaccinations
-  - https://www.aaha.org/for-veterinary-professionals/aaha-guidelines/
+  - https://vcahospitals.com/know-your-pet/rabies-in-dogs
+  - https://www.cdc.gov/rabies/hcp/veterinarians/index.html
 keywords: [vaccine dại, tiêm phòng dại, chó con tiêm dại mấy tuần, lịch tiêm chó con]
 ---
 

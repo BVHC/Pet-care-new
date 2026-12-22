@@ -9,8 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://avma.org/resources-tools/pet-owners/petcare
-  - https://www.merckvetmanual.com/
+  - https://www.aaha.org/resources/help-is-this-a-pet-emergency/
+  - https://www.avma.org/resources-tools/pet-owners/emergencycare/first-aid-tips-pet-owners
 keywords: [cấp cứu thú y, khó thở, co giật, ngộ độc, chảy máu]
 ---
 
@@ -27,6 +27,7 @@ keywords: [cấp cứu thú y, khó thở, co giật, ngộ độc, chảy máu]
 - Không thể đi tiểu, rặn tiểu liên tục nhưng không có nước tiểu, đặc biệt ở mèo.
 - Đau dữ dội, yếu liệt đột ngột hoặc không thể đứng.
 - Say nóng nghiêm trọng hoặc thân nhiệt bất thường kèm suy sụp.
+- Chấn thương mắt cấp (nheo mắt đau, sưng đỏ, lồi mắt hoặc có dị vật) hay nôn ói, tiêu chảy ra máu liên tục.
 
 Danh sách này không đầy đủ. Nếu chủ nuôi cảm thấy thú cưng đang nguy hiểm, hãy liên hệ cơ sở thú y ngay.
 

@@ -9,8 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://wsava.org/wp-content/uploads/2025/06/Principles-of-Wellness-FINAL.pdf
-  - https://avma.org/resources-tools/pet-owners/petcare
+  - https://vcahospitals.com/know-your-pet/grooming-and-coat-care-for-your-dog
+  - https://vcahospitals.com/know-your-pet/grooming-and-coat-care-for-your-cat
 keywords: [grooming, chải lông, tắm, da, lông, móng]
 ---
 

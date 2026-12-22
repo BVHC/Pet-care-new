@@ -9,7 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://avma.org/resources-tools/pet-owners/petcare
+  - https://www.avma.org/resources-tools/pet-owners/dog-bite-prevention
+  - https://vcahospitals.com/know-your-pet/dog-behavior-problems-aggression-children
 keywords: [trẻ em và thú cưng, an toàn, phòng tránh cắn]
 ---
 
@@ -29,7 +30,7 @@ Không để trẻ nhỏ ở riêng với chó hoặc mèo, kể cả thú cưng
 
 ## Tôn trọng tín hiệu
 
-Thú cưng có thể tránh né, cứng người, cụp tai, gầm gừ hoặc tìm cách rút lui khi không thoải mái. Tạo khoảng cách, không phạt tín hiệu cảnh báo.
+Thú cưng có thể tránh né, quay đầu đi, lộ lòng trắng mắt, ngáp hoặc liếm môi liên tục, cứng người, cụp tai, gầm gừ hoặc tìm cách rút lui khi không thoải mái. Tạo khoảng cách ngay lập tức, không phạt tín hiệu cảnh báo.
 
 ## Khi bị cắn/cào
 

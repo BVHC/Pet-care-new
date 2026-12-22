@@ -9,7 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://avma.org/resources-tools/pet-owners/petcare
+  - https://www.avma.org/resources-tools/pet-owners/petcare/animal-travel-certificates-regulations-requirements/traveling-your-dog-cat
+  - https://www.cdc.gov/healthy-pets/travel/index.html
 keywords: [du lịch cùng thú cưng, vận chuyển chó mèo, lồng vận chuyển]
 ---
 

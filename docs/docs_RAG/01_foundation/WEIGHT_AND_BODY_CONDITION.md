@@ -9,8 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://www.aaha.org/resources/preventive-healthcare-for-pets/
-  - https://wsava.org/wp-content/uploads/2025/06/Principles-of-Wellness-FINAL.pdf
+  - https://wsava.org/wp-content/uploads/2020/01/Muscle-Condition-Score-Chart-for-Cats.pdf
+  - https://www.aaha.org/wp-content/uploads/globalassets/02-guidelines/2021-nutrition-and-weight-management/resourcepdfs/nutritiongl_mcs.pdf
 keywords: [cân nặng, béo phì, thể trạng, body condition]
 ---
 
@@ -18,7 +18,7 @@ keywords: [cân nặng, béo phì, thể trạng, body condition]
 
 ## Vì sao cần theo dõi?
 
-Thừa cân hoặc thiếu cân có thể ảnh hưởng đến khả năng vận động và sức khỏe tổng thể. Cân nặng cần được đánh giá cùng thể trạng, khối cơ, tuổi và đặc điểm giống; không nên đánh giá chỉ bằng mắt hoặc so sánh với thú cưng khác.
+Thừa cân hoặc thiếu cân có thể ảnh hưởng đến khả năng vận động và sức khỏe tổng thể. Cân nặng cần được đánh giá cùng thể trạng, khối cơ, tuổi và đặc điểm giống; không nên đánh giá chỉ bằng mắt hoặc so sánh với thú cưng khác, vì ngay cả thú cưng thừa cân vẫn có thể bị mất khối cơ âm thầm.
 
 ## Cách theo dõi tại nhà
 

@@ -10,8 +10,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://wsava.org/
-  - https://www.merckvetmanual.com/management-and-nutrition
+  - https://vcahospitals.com/know-your-pet/feeding-growing-kittens
+  - https://www.merckvetmanual.com/management-and-nutrition/nutrition-small-animals/feeding-practices-in-small-animals
 keywords: [mèo con ăn mấy bữa, số bữa ăn mèo con, cho mèo con ăn]
 ---
 

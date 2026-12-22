@@ -9,8 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://avma.org/resources-tools/pet-owners/petcare
-  - https://www.aspca.org/pet-care/animal-poison-control
+  - https://www.aspca.org/news/what-do-if-your-pet-poisoned
+  - https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-topics/first-aid-poisonous-substances
 keywords: [ngộ độc, ăn nhầm, hóa chất, thuốc người, chất độc]
 ---
 
@@ -25,7 +25,7 @@ Một số thực phẩm và chất thường được cảnh báo gồm chocola
 ## Nếu nghi thú cưng đã tiếp xúc
 
 1. Ngăn tiếp xúc thêm nếu làm được an toàn.
-2. Liên hệ cơ sở thú y ngay, kể cả khi chưa thấy triệu chứng.
+2. Liên hệ cơ sở thú y ngay, kể cả khi chưa thấy triệu chứng (nếu thú cưng đang co giật, khó thở hoặc bất tỉnh, đưa thẳng đi cấp cứu ngay lập tức không chần chừ tìm bao bì).
 3. Cung cấp tên chất/sản phẩm, thành phần trên nhãn, thời điểm và lượng ước tính.
 4. Mang bao bì hoặc ảnh nhãn khi đi khám.
 

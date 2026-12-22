@@ -9,8 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://www.aaha.org/for-veterinary-professionals/aaha-guidelines/
-  - https://www.merckvetmanual.com/
+  - https://vcahospitals.com/know-your-pet/cat-behavior-problems---scratching-behavior
+  - https://www.avma.org/sites/default/files/2026-08/avma-lit-review-declawing-domestic-cats-0626.pdf
 keywords: [mèo cào đồ đạc, mèo cào sofa, trụ cào, bảng cào, mèo phá đồ]
 ---
 

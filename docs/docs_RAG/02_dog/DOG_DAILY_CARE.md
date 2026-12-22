@@ -10,7 +10,7 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://avma.org/resources-tools/pet-owners/petcare
+  - https://www.aaha.org/wp-content/uploads/globalassets/02-guidelines/canine-life-stage-2019/2019-aaha-canine-life-stage-guidelines-final.pdf
   - https://wsava.org/wp-content/uploads/2025/06/Principles-of-Wellness-FINAL.pdf
 keywords: [chăm sóc chó, dắt chó đi dạo, chăm sóc chó tại nhà]
 ---

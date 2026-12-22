@@ -9,8 +9,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://wsava.org/wp-content/uploads/2025/06/Principles-of-Wellness-FINAL.pdf
-  - https://www.merckvetmanual.com/management-and-nutrition
+  - https://www.merckvetmanual.com/management-and-nutrition/nutrition-small-animals/feeding-practices-in-small-animals
+  - https://vcahospitals.com/know-your-pet/nutrition-feeding-guidelines-for-cats
 keywords: [thức ăn, dinh dưỡng, nước uống, khẩu phần, thức ăn chó mèo]
 ---
 
@@ -35,7 +35,7 @@ Khi đổi loại thức ăn, nên thực hiện theo hướng dẫn của nhà 
 
 ## Đồ ăn thưởng
 
-Đồ ăn thưởng nên chiếm phần nhỏ trong khẩu phần tổng thể. Chọn sản phẩm phù hợp với loài, kích thước và khả năng nhai. Không dùng đồ ăn thưởng để thay thế bữa ăn cân bằng.
+Đồ ăn thưởng nên chiếm phần nhỏ trong khẩu phần tổng thể (thường không quá 10% tổng năng lượng hằng ngày). Chọn sản phẩm phù hợp với loài, kích thước và khả năng nhai. Không dùng đồ ăn thưởng để thay thế bữa ăn cân bằng.
 
 ## Thực phẩm cần tránh
 

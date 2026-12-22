@@ -10,8 +10,8 @@ status: DRAFT
 version: 1
 review: {approved: false, reviewer_role: veterinarian, reviewed_at: null}
 source_urls:
-  - https://www.merckvetmanual.com/management-and-nutrition
-  - https://www.aaha.org/for-veterinary-professionals/aaha-guidelines/
+  - https://www.aaha.org/resources/kitten-health-care-guide/
+  - https://vcahospitals.com/know-your-pet/wellness-examination-in-cats
 keywords: [mèo con, kitten, mèo mới đón về]
 ---
 

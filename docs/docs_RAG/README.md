@@ -15,7 +15,10 @@ Không đưa vào tập truy xuất production cho đến khi người có chuy�
 - `03_cat/`: nội dung riêng cho mèo.
 - `04_health_prevention/`: chăm sóc dự phòng, vaccine, ký sinh trùng, răng miệng.
 - `05_safety_emergency/`: dấu hiệu cần khám khẩn, sơ cứu an toàn.
-- `06_lifestyle/`: hành vi, grooming, đi lại, nhận nuôi.
+- `06_lifestyle/`: hành vi, grooming, đi lại, nhận nuôi, theo mùa.
+- `07_symptoms_guidance/`: nhận diện triệu chứng thường gặp và mức độ cần đi khám.
+- `08_clinic_procedures/`: quy trình trước/sau khám, thủ thuật, phẫu thuật, nội trú và lưu trú.
+- `09_small_pets/`: chăm sóc cơ bản và dấu hiệu cảnh báo ở thú nhỏ (thỏ, hamster, chuột lang, rùa, chim).
 
 ## Quy tắc ingestion
 
@@ -34,18 +37,19 @@ Script đọc đúng bảng này; giá trị không có trong bảng thì dừng
 
 | `topic` frontmatter | `DocumentTopic` (V34, V59) |
 |---|---|
-| basic_care, dog_care, cat_care, puppy_care, kitten_care, cat_environment | `CARE` |
-| emergency_triage, first_aid, poisoning_safety, family_safety | `SAFETY` |
-| adoption, travel, multi_pet_household, senior_care | `LIFESTYLE` |
+| basic_care, dog_care, cat_care, puppy_care, kitten_care, cat_environment, small_pet_care, breed_care, post_op_care, reproduction_care | `CARE` |
+| emergency_triage, first_aid, poisoning_safety, family_safety, symptom_guidance | `SAFETY` |
+| adoption, travel, multi_pet_household, senior_care, seasonal_care | `LIFESTYLE` |
 | nutrition, weight_management | `NUTRITION` |
-| dog_behavior | `BEHAVIOR` |
+| dog_behavior, cat_behavior | `BEHAVIOR` |
 | grooming_skin, dental_care | `HYGIENE` |
 | vaccination, parasite_prevention | `VACCINATION` |
+| clinic_procedures | `CLINIC_INFO` |
 
 `SAFETY` và `LIFESTYLE` có từ V59 (ADR-0147). Tài liệu đã nạp trước V59 vẫn mang `CARE` cho hai nhóm này; script chỉ áp bảng mới cho lần nạp sau, không đổi topic tài liệu đã có (người quản lý sửa qua UC93 #8 nếu muốn).
 - `risk_level` (`LOW`, `MODERATE`, `HIGH`) được gửi thành `riskLevel` ở UC93 #6; giá trị khác thì không gửi. Chưa dùng để lọc truy hồi.
 
-- `species`: `[dog]` → `DOG`, `[cat]` → `CAT`, `[dog, cat]` → `ALL`.
+- `species`: `[dog]` → `DOG`, `[cat]` → `CAT`, `[other]` → `OTHER`, `[dog, cat]` → `ALL`.
 - Trạng thái: `DRAFT` / `PENDING_REVIEW` của file → `DRAFT` trong DB (không có người rà soát). `VERIFIED` kèm `review.approved: true` → `PUBLISHED` với `reviewer_name = review.reviewer_name`, `reviewed_on = review.reviewed_at`. `REJECTED` / `EXPIRED` → không nạp; đã nạp rồi thì lưu trữ tay qua UC93.
 - `sourceNote` = `[docs_RAG <document_id> v<version> <risk_level>] <source_urls nối bằng " ; ">`, cắt 500 ký tự.
 - `keywords`, `life_stage`, `valid_from`, `valid_until`: chưa có cột, không nạp (nợ ghi ở ADR-0134).
