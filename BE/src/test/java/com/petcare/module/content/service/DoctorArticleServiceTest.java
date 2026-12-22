@@ -15,7 +15,10 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -38,6 +41,7 @@ import com.petcare.platform.audit.AuditEntry;
 import com.petcare.platform.audit.AuditRecorder;
 import com.petcare.platform.exception.BusinessRuleViolationException;
 import com.petcare.platform.exception.InvalidStateTransitionException;
+import com.petcare.platform.exception.ResourceNotFoundException;
 import com.petcare.platform.security.BranchScope;
 import com.petcare.platform.security.SecurityPrincipal;
 
@@ -92,6 +96,7 @@ class DoctorArticleServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BV-05: VET soạn nháp riêng (chưa cần chuyên mục), slug sinh từ tiêu đề và tránh trùng, HTML đã lọc")
     void createMyDraftAllowsNullCategoryAndGeneratesUniqueSlug() {
         when(articles.existsBySlug("cham-soc-rang-mieng-cho-meo")).thenReturn(true);
         when(articles.existsBySlug("cham-soc-rang-mieng-cho-meo-2")).thenReturn(false);
@@ -106,6 +111,7 @@ class DoctorArticleServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BV-01: chuyên mục không tồn tại → 400")
     void createMyWithUnknownCategoryThrowsBrBv01() {
         when(categories.lockForShare(99L)).thenReturn(Optional.empty());
 
@@ -116,6 +122,7 @@ class DoctorArticleServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BV-06: sửa bài REJECTED → về DRAFT, xóa ghi chú duyệt")
     void updateRejectedArticleMovesBackToDraftAndClearsReviewNote() {
         Article article = doctorArticle(ArticleStatus.REJECTED, 1L);
 
@@ -128,6 +135,7 @@ class DoctorArticleServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BV-06: bài đang chờ duyệt không sửa được → 409")
     void updatePendingReviewArticleThrows409() {
         doctorArticle(ArticleStatus.PENDING_REVIEW, 1L);
 
@@ -137,6 +145,7 @@ class DoctorArticleServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BV-01 + BR-BV-06: gửi duyệt khi thiếu chuyên mục → 400, không thông báo")
     void submitWithoutCategoryThrowsBrBv01() {
         doctorArticle(ArticleStatus.DRAFT, null);
 
@@ -147,6 +156,7 @@ class DoctorArticleServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BV-06: DRAFT → PENDING_REVIEW, ghi submittedAt, thông báo SUPER_MANAGER đang hoạt động")
     void submitNotifiesActiveSuperManagers() {
         doctorArticle(ArticleStatus.DRAFT, 1L);
         when(staff.findActiveSuperManagerIds()).thenReturn(List.of(MANAGER_ID));
@@ -163,6 +173,7 @@ class DoctorArticleServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BV-06: rút bài chờ duyệt về DRAFT")
     void withdrawPendingMovesToDraft() {
         doctorArticle(ArticleStatus.PENDING_REVIEW, 1L);
 
@@ -173,6 +184,7 @@ class DoctorArticleServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BV-06 + BR-BV-02: duyệt → PUBLISHED, ghi thời điểm xuất bản đầu, audit, thông báo VET")
     void approvePublishesArticleAuditsAndNotifiesVet() {
         when(principal.accountId()).thenReturn(MANAGER_ID);
         Article article = doctorArticle(ArticleStatus.PENDING_REVIEW, 1L);
@@ -192,6 +204,7 @@ class DoctorArticleServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BV-06: từ chối phải có lý do; có lý do → REJECTED, audit, thông báo VET")
     void rejectWithoutReasonThrowsBrBv06AndWithReasonNotifiesVet() {
         when(principal.accountId()).thenReturn(MANAGER_ID);
         doctorArticle(ArticleStatus.PENDING_REVIEW, 1L);
@@ -210,5 +223,70 @@ class DoctorArticleServiceTest {
         assertThat(captor.getValue().templateCode()).isEqualTo(NotificationTemplateCode.ARTICLE_REVIEW_REJECTED_APP);
         assertThat(captor.getValue().payload()).containsEntry("ghi_chu_duyet", "Cần thêm ảnh minh họa");
     }
-}
 
+    @ParameterizedTest
+    @EnumSource(value = ArticleStatus.class, names = {"PUBLISHED", "HIDDEN"})
+    @DisplayName("BR-BV-07: VET không sửa bài đã xuất bản (PUBLISHED, HIDDEN) của mình → 409, không lưu")
+    void publishedOrHiddenDoctorArticleCannotBeEdited(ArticleStatus status) {
+        Article article = doctorArticle(status, 1L);
+
+        assertThatThrownBy(() -> service.updateMy(ARTICLE_ID,
+                new UpdateMyArticleRequest("Tiêu đề mới", null, null, "<p>Nội dung mới</p>", null)))
+                .isInstanceOf(InvalidStateTransitionException.class);
+        assertThat(article.getTitle()).isEqualTo("Chăm sóc răng miệng");
+        verify(articles, org.mockito.Mockito.never()).saveAndFlush(any(Article.class));
+    }
+
+    @Test
+    @DisplayName("BR-BV-05: VET khác không xem / sửa / gửi duyệt / rút bài của tác giả → 404 (không lộ bài tồn tại)")
+    void anotherVetCannotTouchTheDraft() {
+        long otherVet = 7L;
+        when(principal.accountId()).thenReturn(otherVet);
+        when(articles.findByIdAndAuthorAccountId(ARTICLE_ID, otherVet)).thenReturn(Optional.empty());
+        when(articles.findByIdAndAuthorAccountIdForUpdate(ARTICLE_ID, otherVet)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getMy(ARTICLE_ID)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.updateMy(ARTICLE_ID,
+                new UpdateMyArticleRequest("Sửa", null, null, null, null))).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.submit(ARTICLE_ID)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.withdraw(ARTICLE_ID)).isInstanceOf(ResourceNotFoundException.class);
+        verify(articles, org.mockito.Mockito.never()).saveAndFlush(any(Article.class));
+        verifyNoInteractions(notifications);
+    }
+
+    @Test
+    @DisplayName("BR-BV-05: nháp VET gắn author_account_id = VET và tên tác giả lấy từ hồ sơ nhân viên")
+    void draftTakesTheAuthorFromTheStaffProfile() {
+        service.createMy(new CreateMyArticleRequest("Tiêu đề", null, null, "<p>Nội dung</p>", null));
+
+        ArgumentCaptor<Article> saved = ArgumentCaptor.forClass(Article.class);
+        verify(articles).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getAuthorAccountId()).isEqualTo(VET_ID);
+        assertThat(saved.getValue().getAuthorDisplayName()).isEqualTo("BS. Võ Minh Khôi");
+        assertThat(saved.getValue().getStatus()).isEqualTo(ArticleStatus.DRAFT);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ArticleStatus.class, names = "PENDING_REVIEW", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("BR-BV-06: chỉ duyệt / từ chối bài PENDING_REVIEW, trạng thái khác → 409, không audit, không thông báo")
+    void onlyPendingArticlesCanBeReviewed(ArticleStatus status) {
+        when(principal.accountId()).thenReturn(MANAGER_ID);
+        doctorArticle(status, 1L);
+
+        assertThatThrownBy(() -> service.approve(ARTICLE_ID, new ApproveArticleRequest(null)))
+                .isInstanceOf(InvalidStateTransitionException.class);
+        assertThatThrownBy(() -> service.reject(ARTICLE_ID, new ReviewNoteRequest("Lý do")))
+                .isInstanceOf(InvalidStateTransitionException.class);
+        verifyNoInteractions(audit, notifications);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ArticleStatus.class, names = "DRAFT", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("BR-BV-06: chỉ gửi duyệt từ DRAFT → 409 với trạng thái khác")
+    void onlyDraftCanBeSubmitted(ArticleStatus status) {
+        doctorArticle(status, 1L);
+
+        assertThatThrownBy(() -> service.submit(ARTICLE_ID)).isInstanceOf(InvalidStateTransitionException.class);
+        verifyNoInteractions(notifications);
+    }
+}

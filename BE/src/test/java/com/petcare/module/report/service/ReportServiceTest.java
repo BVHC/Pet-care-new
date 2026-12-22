@@ -2,7 +2,10 @@ package com.petcare.module.report.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -17,6 +20,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
@@ -83,6 +87,7 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BC-01: phạm vi chi nhánh xét trước kỳ (403 trước 400), không gọi API số liệu")
     void scopeIsResolvedBeforeThePeriodIsValidated() {
         when(scope.resolve(2L)).thenThrow(new AccessDeniedScopeException("branch:2", "branch:1"));
 
@@ -92,6 +97,7 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BC-01: kỳ không hợp lệ → 400, không gọi API số liệu nào")
     void invalidPeriodCallsNoApi() {
         assertThatThrownBy(() -> service.revenue(null, TO, FROM)).isInstanceOf(BusinessRuleViolationException.class);
 
@@ -101,6 +107,7 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BC-01: BRANCH_MANAGER bị ép về chi nhánh mình khi gọi API doanh thu")
     void resolvedBranchIsPassedToTheApi() {
         when(scope.resolve(null)).thenReturn(5L);
 
@@ -110,6 +117,7 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BC-02: doanh thu tổng = tổng các dòng (chi nhánh × nguồn), gắn tên chi nhánh")
     void revenueTotalAndBranchNames() {
         when(sales.revenue(null, FROM, TO)).thenReturn(List.of(
                 new SalesReportApi.RevenueRow(1L, OrderSource.VISIT, 2, 100L), new SalesReportApi.RevenueRow(2L, OrderSource.RETAIL, 1, 50L)));
@@ -123,6 +131,7 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BC-02: thất thu là mục riêng: số Order, tổng giá trị, lý do hủy")
     void lostRevenueCountAndTotal() {
         Instant at = Instant.parse("2026-10-10T03:00:00Z");
         when(sales.lostRevenue(null, FROM, TO)).thenReturn(List.of(
@@ -137,6 +146,7 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BC-03 (2): lượt dịch vụ hoàn tất theo nhóm và dịch vụ, gắn tên từ danh mục")
     void completedServicesAreNamedFromTheCatalog() {
         when(sales.completedServiceCounts(null, FROM, TO)).thenReturn(List.of(
                 new SalesReportApi.ServiceCountRow(1L, ServiceGroup.MEDICAL, 9L, 3)));
@@ -148,6 +158,7 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BC-03 (3): tỷ lệ NO_SHOW / hủy muộn làm tròn HALF_UP 4 chữ số; không có lịch đến hạn → 0")
     void ratesRoundHalfUpToFourPlacesAndAreZeroWhenNothingIsDue() {
         when(appointments.noShowAndLateCancel(null, FROM, TO)).thenReturn(List.of(
                 new AppointmentReportApi.NoShowRow(1L, 3, 1, 2), new AppointmentReportApi.NoShowRow(2L, 0, 0, 0)));
@@ -162,6 +173,7 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BC-04: tỷ lệ quay lại tái chủng theo loại vaccine = đã quay lại / đến hạn; ngày hôm nay theo giờ VN")
     void revaccinationRowsNameTheVaccineTypeAndComputeTheRate() {
         when(vaccinations.revaccinationReturn(null, FROM, TO, LocalDate.now(clock))).thenReturn(List.of(
                 new VaccinationReportApi.ReturnRateRow(1L, 7L, 4, 3, 1),
@@ -189,6 +201,7 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BC-03 (5) + BR-KO-07: tồn dưới ngưỡng và lô sắp hết hạn theo [CFG], đánh dấu lô đã hết hạn")
     void stockAlertsUseTheConfiguredDaysWhenAbsentAndMarkExpiredLots() {
         LocalDate today = LocalDate.parse("2026-10-30");
         when(stock.lowStock(null)).thenReturn(List.of(new StockReportApi.LowStockRow(1L, 5L, 2, 10)));
@@ -210,6 +223,7 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BC-03 (5): số ngày truyền vào thay [CFG] stock.expiry_warning_days")
     void explicitWithinDaysOverridesTheConfiguration() {
         service.stockAlerts(null, 7);
 
@@ -217,6 +231,7 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("BR-BC-03 (6): feedback theo chi nhánh, dòng không gắn chi nhánh có tên null")
     void feedbackUnbranchedRowHasNullName() {
         when(feedback.feedbackStats(null, FROM, TO)).thenReturn(List.of(
                 new FeedbackReportApi.FeedbackStatRow(1L, 2, new BigDecimal("4.50")), new FeedbackReportApi.FeedbackStatRow(null, 1, null)));
@@ -226,5 +241,88 @@ class ReportServiceTest {
         assertThat(report.rows().get(0).branchName()).isEqualTo("CN Quận 1");
         assertThat(report.rows().get(1).branchName()).isNull();
         assertThat(report.rows().get(1).averageRating()).isNull();
+    }
+
+    @Test
+    @DisplayName("BR-BC-02: doanh thu tách theo nguồn (Visit, bán lẻ, lưu trú, online) giữ nguyên từng dòng; mỗi chi nhánh tra tên một lần")
+    void revenueKeepsOneRowPerSourceAndLooksEachBranchUpOnce() {
+        when(sales.revenue(null, FROM, TO)).thenReturn(List.of(
+                new SalesReportApi.RevenueRow(1L, OrderSource.VISIT, 2, 300_000L),
+                new SalesReportApi.RevenueRow(1L, OrderSource.RETAIL, 1, 50_000L),
+                new SalesReportApi.RevenueRow(1L, OrderSource.BOARDING, 1, 400_000L),
+                new SalesReportApi.RevenueRow(1L, OrderSource.ONLINE, 3, 90_000L)));
+
+        RevenueReport report = service.revenue(null, FROM, TO);
+
+        assertThat(report.rows()).extracting("source").containsExactly(OrderSource.VISIT, OrderSource.RETAIL,
+                OrderSource.BOARDING, OrderSource.ONLINE);
+        assertThat(report.totalAmount()).isEqualTo(840_000L);
+        verify(branches, times(1)).findBranch(1L);
+    }
+
+    @Test
+    @DisplayName("BR-BC-02: kỳ không có Order PAID → tổng 0, không tra tên chi nhánh; thất thu rỗng → 0 Order, 0 đ")
+    void emptyPeriodGivesZeroTotals() {
+        when(sales.revenue(null, FROM, TO)).thenReturn(List.of());
+        when(sales.lostRevenue(null, FROM, TO)).thenReturn(List.of());
+
+        assertThat(service.revenue(null, FROM, TO).totalAmount()).isZero();
+        LostRevenueReport lost = service.lostRevenue(null, FROM, TO);
+        assertThat(lost.count()).isZero();
+        assertThat(lost.totalAmount()).isZero();
+        verify(branches, never()).findBranch(any());
+    }
+
+    @Test
+    @DisplayName("BR-BC-03: cả 6 báo cáo theo kỳ đều xét phạm vi rồi mới xét kỳ (403 trước 400), không gọi API số liệu")
+    void everyPeriodReportChecksScopeFirst() {
+        when(scope.resolve(2L)).thenThrow(new AccessDeniedScopeException("branch:2", "branch:1"));
+
+        List<Runnable> calls = List.of(() -> service.revenue(2L, TO, FROM), () -> service.lostRevenue(2L, TO, FROM),
+                () -> service.completedServices(2L, TO, FROM), () -> service.noShow(2L, TO, FROM),
+                () -> service.revaccinationReturn(2L, TO, FROM), () -> service.feedback(2L, TO, FROM));
+        for (Runnable call : calls) {
+            assertThatThrownBy(call::run).isInstanceOf(AccessDeniedScopeException.class);
+        }
+        verifyNoInteractions(sales, appointments, vaccinations, feedback, configs);
+    }
+
+    @Test
+    @DisplayName("BR-BC-03 (5): cảnh báo tồn không theo kỳ nhưng vẫn theo phạm vi chi nhánh; không có dòng → không tra danh mục")
+    void stockAlertsAreScopedAndSkipTheCatalogWhenEmpty() {
+        when(scope.resolve(null)).thenReturn(1L);
+        when(stock.lowStock(1L)).thenReturn(List.of());
+        when(stock.expiringLots(1L, 30)).thenReturn(List.of());
+
+        StockAlertReport report = service.stockAlerts(null, null);
+
+        assertThat(report.lowStock()).isEmpty();
+        assertThat(report.expiringLots()).isEmpty();
+        verifyNoInteractions(catalog);
+    }
+
+    @Test
+    @DisplayName("BR-BC-04: tỷ lệ làm tròn HALF_UP 4 chữ số (2/3 = 0.6667, 1/8 = 0.1250); đến hạn 1 quay lại 1 = 1.0000")
+    void revaccinationRateRounding() {
+        when(vaccinations.revaccinationReturn(null, FROM, TO, LocalDate.parse("2026-10-30"))).thenReturn(List.of(
+                new VaccinationReportApi.ReturnRateRow(1L, 7L, 3, 2, 0),
+                new VaccinationReportApi.ReturnRateRow(1L, 8L, 8, 1, 2),
+                new VaccinationReportApi.ReturnRateRow(2L, 7L, 1, 1, 0)));
+        when(catalog.findVaccineTypeNames(List.of(7L, 8L))).thenReturn(java.util.Map.of(7L, "Dại", 8L, "5 bệnh"));
+
+        RevaccinationReport report = service.revaccinationReturn(null, FROM, TO);
+
+        assertThat(report.rows()).extracting(r -> r.rate().toPlainString()).containsExactly("0.6667", "0.1250",
+                "1.0000");
+        verify(catalog).findVaccineTypeNames(List.of(7L, 8L));
+    }
+
+    @Test
+    @DisplayName("BR-BC-04: không có mũi đến hạn trong kỳ → không tra tên loại vaccine")
+    void revaccinationWithoutRowsSkipsTheCatalog() {
+        when(vaccinations.revaccinationReturn(null, FROM, TO, LocalDate.parse("2026-10-30"))).thenReturn(List.of());
+
+        assertThat(service.revaccinationReturn(null, FROM, TO).rows()).isEmpty();
+        verifyNoInteractions(catalog);
     }
 }

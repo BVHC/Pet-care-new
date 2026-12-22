@@ -1,0 +1,3 @@
+# tokens.json chứa access token, pref-ids.json sinh từ seed: không commit
+data/
+__pycache__/

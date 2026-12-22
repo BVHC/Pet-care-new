@@ -1,0 +1,21 @@
+# Chồng thêm lên docker-compose.yml + BE/scripts/perf/docker-compose.perf.yml khi đo theo pref_test (run-module.ps1 tự gọi).
+# Mọi giá trị ghi cứng để KHÔNG lấy theo .env: .env của máy dev có thể đang trỏ SMTP Gmail, SePay và Stripe thật.
+services:
+  backend:
+    environment:
+      # Đặt lịch / đặt đơn sinh email cho kh####@perf.local: chỉ gửi vào Mailpit
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_USERNAME: ""
+      MAIL_PASSWORD: ""
+      MAIL_SMTP_AUTH: "false"
+      MAIL_SMTP_STARTTLS: "false"
+      # VietQR / SePay giả; k6/payment.js dùng đúng hai giá trị ACCOUNT_NO và API_KEY này
+      VIETQR_BANK_BIN: "970400"
+      VIETQR_BANK_NAME: "Ngan hang do tai"
+      VIETQR_ACCOUNT_NO: "0000000000"
+      VIETQR_ACCOUNT_NAME: "PET CARE PERF"
+      SEPAY_WEBHOOK_API_KEY: "pref-fake-sepay-key"
+      STRIPE_SECRET_KEY: ""
+      STRIPE_WEBHOOK_SECRET: ""
+      STRIPE_PUBLISHABLE_KEY: ""
