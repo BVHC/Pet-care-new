@@ -33,7 +33,7 @@ export const CANCEL_SOURCE_LABELS: Record<CancelSource, string> = {
  */
 export const APPOINTMENT_CFG = {
   /** BR-LH-04: khách đặt trước giờ hẹn tối thiểu. */
-  minLeadHours: 24,
+  minLeadHours: 0,
   /** BR-LH-04: khách đặt xa nhất (tính theo ngày, ADR-0046). */
   maxAdvanceDays: 30,
   /** BR-LH-06: khách đổi trước giờ hẹn tối thiểu. */

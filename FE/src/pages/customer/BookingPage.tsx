@@ -264,7 +264,7 @@ function BookingForm({ onBooked }: { onBooked: (appointment: Appointment) => voi
             onChange={setSlotStart}
             minDate={customerMinDate()}
             maxDate={customerMaxDate()}
-            hint={`Đặt trước ít nhất ${APPOINTMENT_CFG.minLeadHours} giờ, xa nhất ${APPOINTMENT_CFG.maxAdvanceDays} ngày tới.`}
+            // hint={`Đặt trước ít nhất ${APPOINTMENT_CFG.minLeadHours} giờ, xa nhất ${APPOINTMENT_CFG.maxAdvanceDays} ngày tới.`}
           />
         </Step>
 

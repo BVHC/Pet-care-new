@@ -89,7 +89,7 @@ function BranchStep({ branches, value, onChange }: { branches: FulfillmentBranch
 type PaymentMethod = { id: 'VNPAY' | 'STRIPE' | 'VIETQR' | 'COD' | 'MOMO' | 'ZALOPAY'; Icon: LucideIcon; logo?: string; title: string; note: string; soon: boolean }
 const PAYMENT_METHODS: PaymentMethod[] = [
   { id: 'VNPAY', Icon: CreditCard, logo: '/imgs/payment/vnpay.svg', title: 'Thanh toán online qua VNPay', note: 'Chọn hình thức ngay tại cổng thanh toán.', soon: false },
-  { id: 'STRIPE', Icon: CreditCard, title: 'Thanh toán thẻ quốc tế (Stripe)', note: 'Visa, Mastercard qua cổng Stripe Checkout.', soon: false },
+  // { id: 'STRIPE', Icon: CreditCard, title: 'Thanh toán thẻ quốc tế (Stripe)', note: 'Visa, Mastercard qua cổng Stripe Checkout.', soon: false },
   { id: 'VIETQR', Icon: QrCode, title: 'Chuyển khoản ngân hàng (VietQR)', note: 'Quét mã QR bằng app ngân hàng, tự động xác nhận.', soon: false },
   { id: 'COD', Icon: Banknote, title: 'Thanh toán khi nhận hàng (COD)', note: 'Trả tiền mặt cho người giao hàng.', soon: false },
   // { id: 'MOMO', Icon: Smartphone, logo: '/imgs/payment/momo.png', title: 'Ví MoMo', note: 'Thanh toán bằng ví điện tử MoMo.', soon: true },
