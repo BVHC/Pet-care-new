@@ -57,6 +57,7 @@ m = Module(
         ("A28", "Tồn khả dụng khi kê đơn = tổng các lô chưa hết hạn tại chi nhánh của lượt, không trừ thuốc đã kê chưa thu; thiếu thật sẽ bị chặn lúc thu (BR-BH-04) (docs/adr/0077)", "BR-KO-01; tầng 1 không giữ hàng"),
         ("A29", "Gửi lại cùng request kê thêm một dòng nữa (không chống trùng); lượt chưa có bệnh án thì tạo bệnh án rỗng trong cùng transaction; thuốc không tồn tại, không phải thuốc kê đơn hoặc đã ngừng kinh doanh là 400 `BR-KB-03`, kể cả khi chọn mua ngoài (docs/adr/0077)", "Docs không có rule chặn trùng (khuôn A23); FK `prescription_items.medical_record_id`; BR-SP-01"),
         ("A30", "Xóa dòng đơn thuốc (#17): người gọi phải là VET phụ trách **hiện tại**, không cần là người đã kê. Dòng mua ngoài cũng xóa được (chỉ xóa dòng đơn, không có dòng Order). Bệnh án rỗng do #16 tạo được giữ nguyên khi xóa dòng cuối, nên thú vẫn bị khóa đổi loài. Xóa cứng, ghi audit `PRESCRIPTION_ITEM_REMOVED` (docs/adr/0078)", "BR-BH-02 'chỉ người thêm được xóa dòng khi OPEN', BR-TN-08; contract #17 'xóa dòng đơn thuốc'; erd §0 / §13 mục 21; không có rule xóa bệnh án"),
+        ("A31", "`GET /visits` nhận thêm `page` / `size` (tùy chọn). Gửi một trong hai: `data` vẫn là mảng nhưng chỉ một trang (mặc định 20, tối đa 100), thứ tự như A1, tổng số lượt ở header `X-Total-Count`. Không gửi cả hai: trả hết như trước, để quầy lễ tân thấy đủ hàng đợi. Màn hình xem theo `date` nên gửi `page` / `size` (docs/adr/0180)", "Đo 500 VU: danh sách cả ngày trả hơn 1.000 lượt mỗi lần"),
     ],
     questions=[
         ("Q1", "Dòng dịch vụ tự sinh khi tiếp nhận có thể bị VET đổi (BR-TN-01). Nếu đổi từ dịch vụ thường sang dịch vụ loại Khám thì có hủy nhắc tái khám như Visit#1 có dịch vụ Khám không?", "TBD (PO), tạm chỉ xét tại Visit#1 (06 G5)", "03 Care Task#6"),
@@ -183,9 +184,9 @@ m.op("get", "/visits", "listQueue", "Hàng đợi của chi nhánh", "Queue", "U
      query=["date=date|Ngày check-in (giờ Việt Nam). Không gửi: lượt chưa kết thúc của mọi ngày; với status COMPLETED / CANCELLED là hôm nay (A1)",
             "status=enum:WAITING,IN_PROGRESS,COMPLETED,CANCELLED",
             "serviceGroup=enum:MEDICAL,GROOMING", "assigneeId=int64",
-            "needsReassign=bool"], errors=(400, 401, 403),
+            "needsReassign=bool", "page=int32", "size=int32"], errors=(400, 401, 403),
      err_desc={400: "Tham số sai kiểu (`MALFORMED_REQUEST`); BR-TK-17"},
-     notes="A1, A13.")
+     notes="A1, A13, A31.")
 m.op("get", "/me/queue", "listMyQueue", "Hàng đợi của tôi", "Queue", "UC46", "BR-TN-05", "A07, A08",
      "VET, CARETAKER", resp="array:Visit", errors=(400, 401, 403), err_desc={400: "BR-TK-17"},
      notes="Visit WAITING / IN_PROGRESS gán cho tôi.")

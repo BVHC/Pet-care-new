@@ -7,6 +7,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -40,7 +43,7 @@ import jakarta.persistence.criteria.Predicate;
  * quản lý hoạt động (visit-v1 A14, docs/adr/0063 D3).</li>
  * <li>#2 luôn ép chi nhánh của người gọi; bộ lọc theo A1 (xem {@link VisitQueueFilter}). #3 ép người phụ trách là chính
  * mình. #4: không có → 404, nhân viên chi nhánh khác → 403.</li>
- * <li>Thứ tự BR-TN-04 sắp trong bộ nhớ ({@link QueueOrder}); tên và {@code orderId} ghép theo lô ({@link VisitResponder}).</li>
+ * <li>Thứ tự BR-TN-04 sắp trong bộ nhớ, riêng khi phân trang thì sắp trong DB ({@link QueueOrder}); tên và {@code orderId} ghép theo lô ({@link VisitResponder}).</li>
  * </ul>
  */
 @Service
@@ -58,6 +61,8 @@ public class VisitQueueService {
 
     /** Hợp đồng #3: A07, A08 (UC46). */
     static final Set<String> MY_QUEUE_ROLES = Set.of("VET", "CARETAKER");
+
+    static final int MAX_PAGE_SIZE = 100;
 
     private final BranchScope branchScope;
     private final VisitRepository visits;
@@ -81,6 +86,22 @@ public class VisitQueueService {
         List<Visit> rows = new ArrayList<>(visits.findAll(queueSpec(branchId, filter, today)));
         rows.sort(QueueOrder.BR_TN_04);
         return responder.all(rows);
+    }
+
+    /**
+     * visit-v1 #2 khi gửi {@code page} / {@code size} (docs/adr/0180): cùng bộ lọc và thứ tự BR-TN-04 với
+     * {@link #listQueue}, nhưng DB sắp và cắt trang nên chỉ nạp tên / Order của một trang. {@code size} kẹp 1–100,
+     * {@code page} kẹp để {@code page × size} không vượt {@code int} (D075).
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Page<VisitResponse> listQueuePage(VisitQueueFilter filter, int page, int size) {
+        requireRole(branchScope.current(), QUEUE_ROLES);
+        Long branchId = branchScope.resolve(null);
+        int clampedSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        PageRequest request = PageRequest.of(Math.min(Math.max(page, 0), Integer.MAX_VALUE / clampedSize), clampedSize);
+        Page<Visit> rows = visits.findAll(
+                QueueOrder.sorted(queueSpec(branchId, filter, LocalDate.now(clock))), request);
+        return new PageImpl<>(responder.all(rows.getContent()), request, rows.getTotalElements());
     }
 
     /** visit-v1 #3. */

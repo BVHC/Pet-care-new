@@ -1,0 +1,580 @@
+﻿epoch,container,cpu_percent,mem_usage
+1798116606,petcare-perf-api,0.35,567.7MiB / 1.25GiB
+1798116606,petcare-perf-postgres,0.33,185.6MiB / 1GiB
+1798116606,petcare-perf-redis,1.01,3.305MiB / 160MiB
+1798116606,petcare-perf-prometheus,0.12,25.48MiB / 512MiB
+1798116617,petcare-perf-api,65.56,577.2MiB / 1.25GiB
+1798116617,petcare-perf-postgres,3.03,210MiB / 1GiB
+1798116617,petcare-perf-redis,0.57,3.336MiB / 160MiB
+1798116617,petcare-perf-prometheus,0.06,26.03MiB / 512MiB
+1798116617,k6,21.5,891MiB
+1798116627,petcare-perf-api,47.09,578.5MiB / 1.25GiB
+1798116627,petcare-perf-postgres,5.35,216.3MiB / 1GiB
+1798116627,petcare-perf-redis,0.68,3.34MiB / 160MiB
+1798116627,petcare-perf-prometheus,0.00,28.09MiB / 512MiB
+1798116627,k6,0.8,900MiB
+1798116637,petcare-perf-api,71.65,582.3MiB / 1.25GiB
+1798116637,petcare-perf-postgres,6.99,220.1MiB / 1GiB
+1798116637,petcare-perf-redis,0.58,3.336MiB / 160MiB
+1798116637,petcare-perf-prometheus,0.04,29.16MiB / 512MiB
+1798116637,k6,2,911MiB
+1798116647,petcare-perf-api,12.95,591.5MiB / 1.25GiB
+1798116647,petcare-perf-postgres,6.36,222.4MiB / 1GiB
+1798116647,petcare-perf-redis,3.84,3.352MiB / 160MiB
+1798116647,petcare-perf-prometheus,0.08,30.54MiB / 512MiB
+1798116647,k6,0.8,921MiB
+1798116658,petcare-perf-api,56.64,598.4MiB / 1.25GiB
+1798116658,petcare-perf-postgres,7.40,224.7MiB / 1GiB
+1798116658,petcare-perf-redis,0.57,3.336MiB / 160MiB
+1798116658,petcare-perf-prometheus,0.00,32.13MiB / 512MiB
+1798116658,k6,0.9,930MiB
+1798116668,petcare-perf-api,35.22,598.5MiB / 1.25GiB
+1798116668,petcare-perf-postgres,8.93,228.3MiB / 1GiB
+1798116668,petcare-perf-redis,4.11,3.34MiB / 160MiB
+1798116668,petcare-perf-prometheus,0.00,33.69MiB / 512MiB
+1798116668,k6,0.5,940MiB
+1798116678,petcare-perf-api,83.26,598.9MiB / 1.25GiB
+1798116678,petcare-perf-postgres,24.20,229.2MiB / 1GiB
+1798116678,petcare-perf-redis,0.90,3.359MiB / 160MiB
+1798116678,petcare-perf-prometheus,0.07,33.77MiB / 512MiB
+1798116678,k6,11.4,961MiB
+1798116688,petcare-perf-api,194.88,600.1MiB / 1.25GiB
+1798116688,petcare-perf-postgres,12.71,233.6MiB / 1GiB
+1798116688,petcare-perf-redis,8.41,3.398MiB / 160MiB
+1798116688,petcare-perf-prometheus,0.68,33.93MiB / 512MiB
+1798116688,k6,3.7,962MiB
+1798116698,petcare-perf-api,186.23,602.8MiB / 1.25GiB
+1798116698,petcare-perf-postgres,47.99,241MiB / 1GiB
+1798116698,petcare-perf-redis,6.01,3.426MiB / 160MiB
+1798116698,petcare-perf-prometheus,0.73,33.94MiB / 512MiB
+1798116698,k6,6.4,962MiB
+1798116709,petcare-perf-api,225.78,610.5MiB / 1.25GiB
+1798116709,petcare-perf-postgres,60.90,244.8MiB / 1GiB
+1798116709,petcare-perf-redis,9.99,3.449MiB / 160MiB
+1798116709,petcare-perf-prometheus,1.77,34.36MiB / 512MiB
+1798116709,k6,11.3,963MiB
+1798116719,petcare-perf-api,347.85,608.7MiB / 1.25GiB
+1798116719,petcare-perf-postgres,97.96,249.1MiB / 1GiB
+1798116719,petcare-perf-redis,9.75,3.465MiB / 160MiB
+1798116719,petcare-perf-prometheus,1.37,34.37MiB / 512MiB
+1798116719,k6,10.9,966MiB
+1798116729,petcare-perf-api,315.51,616.6MiB / 1.25GiB
+1798116729,petcare-perf-postgres,108.14,269MiB / 1GiB
+1798116729,petcare-perf-redis,3.44,3.484MiB / 160MiB
+1798116729,petcare-perf-prometheus,0.95,34.38MiB / 512MiB
+1798116729,k6,19.5,1019MiB
+1798116740,petcare-perf-api,338.74,639.3MiB / 1.25GiB
+1798116740,petcare-perf-postgres,112.54,301.7MiB / 1GiB
+1798116740,petcare-perf-redis,14.33,3.516MiB / 160MiB
+1798116740,petcare-perf-prometheus,0.54,34.86MiB / 512MiB
+1798116740,k6,36.2,1031MiB
+1798116750,petcare-perf-api,200.69,626.2MiB / 1.25GiB
+1798116750,petcare-perf-postgres,86.25,314.9MiB / 1GiB
+1798116750,petcare-perf-redis,3.46,3.527MiB / 160MiB
+1798116750,petcare-perf-prometheus,0.56,34.88MiB / 512MiB
+1798116750,k6,24.4,1031MiB
+1798116760,petcare-perf-api,167.15,630.9MiB / 1.25GiB
+1798116760,petcare-perf-postgres,84.87,323.3MiB / 1GiB
+1798116760,petcare-perf-redis,3.46,3.539MiB / 160MiB
+1798116760,petcare-perf-prometheus,1.74,34.88MiB / 512MiB
+1798116760,k6,45.4,1049MiB
+1798116770,petcare-perf-api,306.14,649.5MiB / 1.25GiB
+1798116770,petcare-perf-postgres,163.32,385.8MiB / 1GiB
+1798116770,petcare-perf-redis,14.64,3.547MiB / 160MiB
+1798116770,petcare-perf-prometheus,0.98,34.89MiB / 512MiB
+1798116770,k6,28.9,1050MiB
+1798116780,petcare-perf-api,254.39,651.4MiB / 1.25GiB
+1798116780,petcare-perf-postgres,200.13,403.1MiB / 1GiB
+1798116780,petcare-perf-redis,12.45,3.566MiB / 160MiB
+1798116780,petcare-perf-prometheus,0.59,34.89MiB / 512MiB
+1798116780,k6,45.5,1063MiB
+1798116790,petcare-perf-api,378.65,655.9MiB / 1.25GiB
+1798116790,petcare-perf-postgres,159.87,413.6MiB / 1GiB
+1798116790,petcare-perf-redis,14.74,3.582MiB / 160MiB
+1798116790,petcare-perf-prometheus,5.80,36.17MiB / 512MiB
+1798116790,k6,51.6,1080MiB
+1798116800,petcare-perf-api,303.22,660.1MiB / 1.25GiB
+1798116800,petcare-perf-postgres,148.15,424.4MiB / 1GiB
+1798116800,petcare-perf-redis,13.85,3.637MiB / 160MiB
+1798116800,petcare-perf-prometheus,0.68,36.19MiB / 512MiB
+1798116800,k6,40.5,1089MiB
+1798116810,petcare-perf-api,238.89,663.3MiB / 1.25GiB
+1798116810,petcare-perf-postgres,102.15,432.6MiB / 1GiB
+1798116810,petcare-perf-redis,9.97,3.641MiB / 160MiB
+1798116810,petcare-perf-prometheus,0.61,37.75MiB / 512MiB
+1798116810,k6,52.2,1230MiB
+1798116820,petcare-perf-api,286.60,665.7MiB / 1.25GiB
+1798116820,petcare-perf-postgres,123.26,438.7MiB / 1GiB
+1798116820,petcare-perf-redis,14.52,3.648MiB / 160MiB
+1798116820,petcare-perf-prometheus,3.55,37.77MiB / 512MiB
+1798116820,k6,44.7,1230MiB
+1798116830,petcare-perf-api,262.41,666.7MiB / 1.25GiB
+1798116830,petcare-perf-postgres,122.34,444.8MiB / 1GiB
+1798116830,petcare-perf-redis,16.29,3.961MiB / 160MiB
+1798116830,petcare-perf-prometheus,0.61,37MiB / 512MiB
+1798116830,k6,58.4,1243MiB
+1798116840,petcare-perf-api,255.18,667.5MiB / 1.25GiB
+1798116840,petcare-perf-postgres,203.96,461.9MiB / 1GiB
+1798116840,petcare-perf-redis,5.41,5.176MiB / 160MiB
+1798116840,petcare-perf-prometheus,0.49,37MiB / 512MiB
+1798116840,k6,47.8,1255MiB
+1798116850,petcare-perf-api,338.78,668MiB / 1.25GiB
+1798116850,petcare-perf-postgres,168.69,454.7MiB / 1GiB
+1798116850,petcare-perf-redis,4.89,3.648MiB / 160MiB
+1798116850,petcare-perf-prometheus,5.63,37.01MiB / 512MiB
+1798116850,k6,58.9,1258MiB
+1798116860,petcare-perf-api,270.79,668.8MiB / 1.25GiB
+1798116860,petcare-perf-postgres,118.89,459.2MiB / 1GiB
+1798116860,petcare-perf-redis,4.85,3.648MiB / 160MiB
+1798116860,petcare-perf-prometheus,0.57,37.02MiB / 512MiB
+1798116860,k6,61.5,1266MiB
+1798116870,petcare-perf-api,348.66,670.7MiB / 1.25GiB
+1798116870,petcare-perf-postgres,169.70,463.6MiB / 1GiB
+1798116870,petcare-perf-redis,4.44,3.648MiB / 160MiB
+1798116870,petcare-perf-prometheus,2.52,37.03MiB / 512MiB
+1798116870,k6,45.2,1287MiB
+1798116880,petcare-perf-api,275.60,672.2MiB / 1.25GiB
+1798116880,petcare-perf-postgres,121.66,467.2MiB / 1GiB
+1798116880,petcare-perf-redis,4.07,3.66MiB / 160MiB
+1798116880,petcare-perf-prometheus,0.64,37.04MiB / 512MiB
+1798116880,k6,67.6,1290MiB
+1798116890,petcare-perf-api,286.73,672.8MiB / 1.25GiB
+1798116890,petcare-perf-postgres,129.95,471MiB / 1GiB
+1798116890,petcare-perf-redis,4.97,3.641MiB / 160MiB
+1798116890,petcare-perf-prometheus,0.59,37.1MiB / 512MiB
+1798116890,k6,66.8,1298MiB
+1798116900,petcare-perf-api,337.98,680.5MiB / 1.25GiB
+1798116900,petcare-perf-postgres,203.31,486.5MiB / 1GiB
+1798116900,petcare-perf-redis,5.95,3.641MiB / 160MiB
+1798116900,petcare-perf-prometheus,0.71,37.1MiB / 512MiB
+1798116900,k6,58.7,1319MiB
+1798116910,petcare-perf-api,290.59,697.7MiB / 1.25GiB
+1798116910,petcare-perf-postgres,137.23,477.2MiB / 1GiB
+1798116910,petcare-perf-redis,5.66,3.641MiB / 160MiB
+1798116910,petcare-perf-prometheus,0.61,37.49MiB / 512MiB
+1798116910,k6,51.1,1320MiB
+1798116920,petcare-perf-api,325.11,700.9MiB / 1.25GiB
+1798116920,petcare-perf-postgres,146.65,480.5MiB / 1GiB
+1798116920,petcare-perf-redis,4.78,3.633MiB / 160MiB
+1798116920,petcare-perf-prometheus,3.71,38.21MiB / 512MiB
+1798116920,k6,66.9,1320MiB
+1798116930,petcare-perf-api,273.17,700.8MiB / 1.25GiB
+1798116930,petcare-perf-postgres,129.10,483.7MiB / 1GiB
+1798116930,petcare-perf-redis,4.53,3.641MiB / 160MiB
+1798116930,petcare-perf-prometheus,0.65,38.39MiB / 512MiB
+1798116930,k6,66.7,1320MiB
+1798116940,petcare-perf-api,322.42,702.7MiB / 1.25GiB
+1798116940,petcare-perf-postgres,142.18,486.7MiB / 1GiB
+1798116940,petcare-perf-redis,5.49,3.637MiB / 160MiB
+1798116940,petcare-perf-prometheus,0.85,38.41MiB / 512MiB
+1798116940,k6,67.7,1324MiB
+1798116950,petcare-perf-api,351.10,703.6MiB / 1.25GiB
+1798116950,petcare-perf-postgres,152.15,488.7MiB / 1GiB
+1798116950,petcare-perf-redis,6.10,3.637MiB / 160MiB
+1798116950,petcare-perf-prometheus,0.68,38.43MiB / 512MiB
+1798116950,k6,71.3,1326MiB
+1798116960,petcare-perf-api,317.26,707.7MiB / 1.25GiB
+1798116960,petcare-perf-postgres,201.64,502.2MiB / 1GiB
+1798116960,petcare-perf-redis,5.25,3.648MiB / 160MiB
+1798116960,petcare-perf-prometheus,0.39,38.45MiB / 512MiB
+1798116960,k6,52.6,1326MiB
+1798116970,petcare-perf-api,355.81,711.7MiB / 1.25GiB
+1798116970,petcare-perf-postgres,174.50,493.2MiB / 1GiB
+1798116970,petcare-perf-redis,4.41,3.652MiB / 160MiB
+1798116970,petcare-perf-prometheus,0.63,38.46MiB / 512MiB
+1798116970,k6,60,1331MiB
+1798116980,petcare-perf-api,330.96,712.4MiB / 1.25GiB
+1798116980,petcare-perf-postgres,156.31,494.8MiB / 1GiB
+1798116980,petcare-perf-redis,5.66,3.645MiB / 160MiB
+1798116980,petcare-perf-prometheus,0.74,38.46MiB / 512MiB
+1798116980,k6,66.2,1343MiB
+1798116990,petcare-perf-api,331.29,718.8MiB / 1.25GiB
+1798116990,petcare-perf-postgres,147.36,497.9MiB / 1GiB
+1798116990,petcare-perf-redis,5.25,3.656MiB / 160MiB
+1798116990,petcare-perf-prometheus,0.72,42.27MiB / 512MiB
+1798116990,k6,66.6,1343MiB
+1798117000,petcare-perf-api,356.96,724.4MiB / 1.25GiB
+1798117000,petcare-perf-postgres,165.90,499.3MiB / 1GiB
+1798117000,petcare-perf-redis,4.00,3.656MiB / 160MiB
+1798117000,petcare-perf-prometheus,1.22,42.27MiB / 512MiB
+1798117000,k6,68.6,1356MiB
+1798117010,petcare-perf-api,348.64,746MiB / 1.25GiB
+1798117010,petcare-perf-postgres,166.16,501.6MiB / 1GiB
+1798117010,petcare-perf-redis,4.72,3.645MiB / 160MiB
+1798117010,petcare-perf-prometheus,0.94,43.03MiB / 512MiB
+1798117010,k6,66.8,1369MiB
+1798117020,petcare-perf-api,326.26,756.3MiB / 1.25GiB
+1798117020,petcare-perf-postgres,206.14,508.9MiB / 1GiB
+1798117020,petcare-perf-redis,6.15,3.641MiB / 160MiB
+1798117020,petcare-perf-prometheus,0.67,43.05MiB / 512MiB
+1798117020,k6,62.1,1373MiB
+1798117030,petcare-perf-api,379.31,758.1MiB / 1.25GiB
+1798117030,petcare-perf-postgres,195.65,505.3MiB / 1GiB
+1798117030,petcare-perf-redis,5.25,3.648MiB / 160MiB
+1798117030,petcare-perf-prometheus,0.92,44.55MiB / 512MiB
+1798117030,k6,64.1,1379MiB
+1798117040,petcare-perf-api,349.02,758.4MiB / 1.25GiB
+1798117040,petcare-perf-postgres,176.45,509.3MiB / 1GiB
+1798117040,petcare-perf-redis,4.83,3.648MiB / 160MiB
+1798117040,petcare-perf-prometheus,0.82,44.55MiB / 512MiB
+1798117040,k6,50.1,1379MiB
+1798117050,petcare-perf-api,365.30,759.4MiB / 1.25GiB
+1798117050,petcare-perf-postgres,160.55,510.2MiB / 1GiB
+1798117050,petcare-perf-redis,3.66,3.645MiB / 160MiB
+1798117050,petcare-perf-prometheus,0.82,44.61MiB / 512MiB
+1798117050,k6,69.1,1383MiB
+1798117060,petcare-perf-api,351.93,771MiB / 1.25GiB
+1798117060,petcare-perf-postgres,173.12,510.2MiB / 1GiB
+1798117060,petcare-perf-redis,3.95,3.645MiB / 160MiB
+1798117060,petcare-perf-prometheus,1.16,44.63MiB / 512MiB
+1798117060,k6,70.5,1383MiB
+1798117070,petcare-perf-api,356.14,802.1MiB / 1.25GiB
+1798117070,petcare-perf-postgres,166.04,511.7MiB / 1GiB
+1798117070,petcare-perf-redis,3.82,3.656MiB / 160MiB
+1798117070,petcare-perf-prometheus,0.93,44.76MiB / 512MiB
+1798117070,k6,68.4,1384MiB
+1798117080,petcare-perf-api,333.90,805MiB / 1.25GiB
+1798117080,petcare-perf-postgres,198.60,523.9MiB / 1GiB
+1798117080,petcare-perf-redis,4.65,3.656MiB / 160MiB
+1798117080,petcare-perf-prometheus,0.64,44.77MiB / 512MiB
+1798117080,k6,66.6,1384MiB
+1798117090,petcare-perf-api,365.01,805.5MiB / 1.25GiB
+1798117090,petcare-perf-postgres,172.70,515.1MiB / 1GiB
+1798117090,petcare-perf-redis,3.91,3.66MiB / 160MiB
+1798117090,petcare-perf-prometheus,0.58,45.23MiB / 512MiB
+1798117090,k6,68.4,1375MiB
+1798117100,petcare-perf-api,357.05,814.4MiB / 1.25GiB
+1798117100,petcare-perf-postgres,171.51,515.3MiB / 1GiB
+1798117100,petcare-perf-redis,3.76,3.66MiB / 160MiB
+1798117100,petcare-perf-prometheus,1.20,45.26MiB / 512MiB
+1798117100,k6,62.5,1376MiB
+1798117111,petcare-perf-api,333.50,851.7MiB / 1.25GiB
+1798117111,petcare-perf-postgres,156.38,515.9MiB / 1GiB
+1798117111,petcare-perf-redis,4.66,3.66MiB / 160MiB
+1798117111,petcare-perf-prometheus,0.00,45.33MiB / 512MiB
+1798117111,k6,64.9,1381MiB
+1798117121,petcare-perf-api,394.37,852.4MiB / 1.25GiB
+1798117121,petcare-perf-postgres,187.11,516.7MiB / 1GiB
+1798117121,petcare-perf-redis,4.19,3.664MiB / 160MiB
+1798117121,petcare-perf-prometheus,1.14,45.33MiB / 512MiB
+1798117121,k6,61,1381MiB
+1798117131,petcare-perf-api,371.43,852.5MiB / 1.25GiB
+1798117131,petcare-perf-postgres,191.91,517.7MiB / 1GiB
+1798117131,petcare-perf-redis,4.28,3.668MiB / 160MiB
+1798117131,petcare-perf-prometheus,0.78,45.51MiB / 512MiB
+1798117131,k6,68.1,1381MiB
+1798117140,petcare-perf-api,329.94,855.3MiB / 1.25GiB
+1798117140,petcare-perf-postgres,206.95,529.4MiB / 1GiB
+1798117140,petcare-perf-redis,6.17,3.66MiB / 160MiB
+1798117140,petcare-perf-prometheus,1.26,45.52MiB / 512MiB
+1798117140,k6,53,1387MiB
+1798117150,petcare-perf-api,348.87,856.4MiB / 1.25GiB
+1798117150,petcare-perf-postgres,172.57,519.9MiB / 1GiB
+1798117150,petcare-perf-redis,3.70,3.656MiB / 160MiB
+1798117150,petcare-perf-prometheus,0.98,45.52MiB / 512MiB
+1798117150,k6,63.8,1388MiB
+1798117160,petcare-perf-api,356.91,858MiB / 1.25GiB
+1798117160,petcare-perf-postgres,177.00,520.7MiB / 1GiB
+1798117160,petcare-perf-redis,4.09,3.664MiB / 160MiB
+1798117160,petcare-perf-prometheus,0.93,45.52MiB / 512MiB
+1798117160,k6,70.8,1388MiB
+1798117170,petcare-perf-api,351.20,859.4MiB / 1.25GiB
+1798117170,petcare-perf-postgres,155.15,520.8MiB / 1GiB
+1798117170,petcare-perf-redis,4.17,3.668MiB / 160MiB
+1798117170,petcare-perf-prometheus,0.51,45.54MiB / 512MiB
+1798117170,k6,65.9,1388MiB
+1798117180,petcare-perf-api,352.90,858.3MiB / 1.25GiB
+1798117180,petcare-perf-postgres,169.57,521.2MiB / 1GiB
+1798117180,petcare-perf-redis,3.65,3.672MiB / 160MiB
+1798117180,petcare-perf-prometheus,0.40,45.54MiB / 512MiB
+1798117180,k6,70.9,1391MiB
+1798117190,petcare-perf-api,341.21,858.5MiB / 1.25GiB
+1798117190,petcare-perf-postgres,151.58,521.7MiB / 1GiB
+1798117190,petcare-perf-redis,3.84,3.676MiB / 160MiB
+1798117190,petcare-perf-prometheus,0.64,45.55MiB / 512MiB
+1798117190,k6,66.5,1391MiB
+1798117200,petcare-perf-api,353.36,858.3MiB / 1.25GiB
+1798117200,petcare-perf-postgres,200.47,533.8MiB / 1GiB
+1798117200,petcare-perf-redis,4.49,3.672MiB / 160MiB
+1798117200,petcare-perf-prometheus,0.49,45.55MiB / 512MiB
+1798117200,k6,73.2,1391MiB
+1798117210,petcare-perf-api,372.69,858.5MiB / 1.25GiB
+1798117210,petcare-perf-postgres,180.81,523.1MiB / 1GiB
+1798117210,petcare-perf-redis,5.08,3.676MiB / 160MiB
+1798117210,petcare-perf-prometheus,4.00,45.9MiB / 512MiB
+1798117210,k6,66.4,1414MiB
+1798117220,petcare-perf-api,251.01,858.4MiB / 1.25GiB
+1798117220,petcare-perf-postgres,80.41,524MiB / 1GiB
+1798117220,petcare-perf-redis,2.39,3.68MiB / 160MiB
+1798117220,petcare-perf-prometheus,0.88,45.94MiB / 512MiB
+1798117220,k6,74.2,1423MiB
+1798117230,petcare-perf-api,316.38,859.2MiB / 1.25GiB
+1798117230,petcare-perf-postgres,121.86,524.3MiB / 1GiB
+1798117230,petcare-perf-redis,4.08,3.664MiB / 160MiB
+1798117230,petcare-perf-prometheus,0.60,45.95MiB / 512MiB
+1798117230,k6,71.5,1426MiB
+1798117240,petcare-perf-api,357.18,858.1MiB / 1.25GiB
+1798117240,petcare-perf-postgres,179.59,525MiB / 1GiB
+1798117240,petcare-perf-redis,3.87,3.668MiB / 160MiB
+1798117240,petcare-perf-prometheus,0.46,46.43MiB / 512MiB
+1798117240,k6,73.1,1426MiB
+1798117250,petcare-perf-api,350.30,858.1MiB / 1.25GiB
+1798117250,petcare-perf-postgres,168.04,525.6MiB / 1GiB
+1798117250,petcare-perf-redis,3.84,3.668MiB / 160MiB
+1798117250,petcare-perf-prometheus,0.44,46.43MiB / 512MiB
+1798117250,k6,65.9,1427MiB
+1798117260,petcare-perf-api,326.02,858.1MiB / 1.25GiB
+1798117260,petcare-perf-postgres,192.83,538.4MiB / 1GiB
+1798117260,petcare-perf-redis,4.15,3.668MiB / 160MiB
+1798117260,petcare-perf-prometheus,1.24,46.44MiB / 512MiB
+1798117260,k6,69.1,1428MiB
+1798117270,petcare-perf-api,360.46,858.1MiB / 1.25GiB
+1798117270,petcare-perf-postgres,175.04,527.6MiB / 1GiB
+1798117270,petcare-perf-redis,3.69,3.664MiB / 160MiB
+1798117270,petcare-perf-prometheus,0.54,46.44MiB / 512MiB
+1798117270,k6,71.5,1433MiB
+1798117280,petcare-perf-api,347.32,859MiB / 1.25GiB
+1798117280,petcare-perf-postgres,166.02,527.5MiB / 1GiB
+1798117280,petcare-perf-redis,3.63,3.672MiB / 160MiB
+1798117280,petcare-perf-prometheus,1.06,46.92MiB / 512MiB
+1798117280,k6,74,1444MiB
+1798117290,petcare-perf-api,352.46,858.9MiB / 1.25GiB
+1798117290,petcare-perf-postgres,191.36,527.9MiB / 1GiB
+1798117290,petcare-perf-redis,3.05,3.668MiB / 160MiB
+1798117290,petcare-perf-prometheus,0.40,46.94MiB / 512MiB
+1798117290,k6,68.6,1445MiB
+1798117300,petcare-perf-api,332.97,858.3MiB / 1.25GiB
+1798117300,petcare-perf-postgres,159.20,528.2MiB / 1GiB
+1798117300,petcare-perf-redis,2.77,3.676MiB / 160MiB
+1798117300,petcare-perf-prometheus,0.41,47.41MiB / 512MiB
+1798117300,k6,72.6,1445MiB
+1798117311,petcare-perf-api,347.81,858.5MiB / 1.25GiB
+1798117311,petcare-perf-postgres,173.95,530.6MiB / 1GiB
+1798117311,petcare-perf-redis,3.60,3.695MiB / 160MiB
+1798117311,petcare-perf-prometheus,0.47,47.47MiB / 512MiB
+1798117311,k6,86.7,1446MiB
+1798117321,petcare-perf-api,305.60,858.3MiB / 1.25GiB
+1798117321,petcare-perf-postgres,198.34,540.4MiB / 1GiB
+1798117321,petcare-perf-redis,16.11,3.695MiB / 160MiB
+1798117321,petcare-perf-prometheus,4.98,47.51MiB / 512MiB
+1798117321,k6,69.6,1446MiB
+1798117330,petcare-perf-api,362.19,859MiB / 1.25GiB
+1798117330,petcare-perf-postgres,163.60,530.6MiB / 1GiB
+1798117330,petcare-perf-redis,14.16,3.699MiB / 160MiB
+1798117330,petcare-perf-prometheus,0.96,47.51MiB / 512MiB
+1798117330,k6,69.4,1446MiB
+1798117341,petcare-perf-api,346.58,859.1MiB / 1.25GiB
+1798117341,petcare-perf-postgres,173.59,531.1MiB / 1GiB
+1798117341,petcare-perf-redis,12.10,3.699MiB / 160MiB
+1798117341,petcare-perf-prometheus,0.58,47.51MiB / 512MiB
+1798117341,k6,68,1448MiB
+1798117350,petcare-perf-api,335.96,858.8MiB / 1.25GiB
+1798117350,petcare-perf-postgres,156.67,531.4MiB / 1GiB
+1798117350,petcare-perf-redis,13.14,3.707MiB / 160MiB
+1798117350,petcare-perf-prometheus,0.85,47.54MiB / 512MiB
+1798117350,k6,73.6,1448MiB
+1798117360,petcare-perf-api,361.11,858.5MiB / 1.25GiB
+1798117360,petcare-perf-postgres,167.09,531.6MiB / 1GiB
+1798117360,petcare-perf-redis,10.40,3.711MiB / 160MiB
+1798117360,petcare-perf-prometheus,1.07,47.54MiB / 512MiB
+1798117360,k6,73.3,1448MiB
+1798117371,petcare-perf-api,334.83,858.6MiB / 1.25GiB
+1798117371,petcare-perf-postgres,151.00,531.9MiB / 1GiB
+1798117371,petcare-perf-redis,8.14,7.723MiB / 160MiB
+1798117371,petcare-perf-prometheus,0.69,47.54MiB / 512MiB
+1798117371,k6,66.3,1448MiB
+1798117381,petcare-perf-api,324.06,858.2MiB / 1.25GiB
+1798117381,petcare-perf-postgres,202.31,544MiB / 1GiB
+1798117381,petcare-perf-redis,3.12,3.691MiB / 160MiB
+1798117381,petcare-perf-prometheus,1.34,47.55MiB / 512MiB
+1798117381,k6,66.2,1448MiB
+1798117391,petcare-perf-api,353.61,859MiB / 1.25GiB
+1798117391,petcare-perf-postgres,169.88,532.9MiB / 1GiB
+1798117391,petcare-perf-redis,3.80,3.688MiB / 160MiB
+1798117391,petcare-perf-prometheus,0.63,47.55MiB / 512MiB
+1798117391,k6,65.4,1448MiB
+1798117401,petcare-perf-api,359.32,859.4MiB / 1.25GiB
+1798117401,petcare-perf-postgres,179.35,533.6MiB / 1GiB
+1798117401,petcare-perf-redis,3.81,3.699MiB / 160MiB
+1798117401,petcare-perf-prometheus,0.86,47.55MiB / 512MiB
+1798117401,k6,67.6,1448MiB
+1798117411,petcare-perf-api,351.61,860.6MiB / 1.25GiB
+1798117411,petcare-perf-postgres,165.74,534.1MiB / 1GiB
+1798117411,petcare-perf-redis,2.98,3.688MiB / 160MiB
+1798117411,petcare-perf-prometheus,1.41,47.57MiB / 512MiB
+1798117411,k6,72.3,1449MiB
+1798117421,petcare-perf-api,336.84,862.1MiB / 1.25GiB
+1798117421,petcare-perf-postgres,151.66,534.6MiB / 1GiB
+1798117421,petcare-perf-redis,4.63,3.684MiB / 160MiB
+1798117421,petcare-perf-prometheus,0.42,47.57MiB / 512MiB
+1798117421,k6,73.6,1463MiB
+1798117431,petcare-perf-api,339.50,860.3MiB / 1.25GiB
+1798117431,petcare-perf-postgres,162.12,534.7MiB / 1GiB
+1798117431,petcare-perf-redis,3.36,3.688MiB / 160MiB
+1798117431,petcare-perf-prometheus,0.94,47.57MiB / 512MiB
+1798117431,k6,66.5,1477MiB
+1798117440,petcare-perf-api,340.03,861.2MiB / 1.25GiB
+1798117440,petcare-perf-postgres,201.23,547MiB / 1GiB
+1798117440,petcare-perf-redis,3.77,3.672MiB / 160MiB
+1798117440,petcare-perf-prometheus,0.84,47.57MiB / 512MiB
+1798117440,k6,66.8,1496MiB
+1798117450,petcare-perf-api,354.01,860MiB / 1.25GiB
+1798117450,petcare-perf-postgres,170.14,536.4MiB / 1GiB
+1798117450,petcare-perf-redis,3.94,3.922MiB / 160MiB
+1798117450,petcare-perf-prometheus,1.91,47.57MiB / 512MiB
+1798117450,k6,80.4,1556MiB
+1798117461,petcare-perf-api,382.15,859.4MiB / 1.25GiB
+1798117461,petcare-perf-postgres,200.86,536.5MiB / 1GiB
+1798117461,petcare-perf-redis,3.96,3.68MiB / 160MiB
+1798117461,petcare-perf-prometheus,1.37,47.58MiB / 512MiB
+1798117461,k6,77,1558MiB
+1798117471,petcare-perf-api,279.05,860.5MiB / 1.25GiB
+1798117471,petcare-perf-postgres,107.65,537.4MiB / 1GiB
+1798117471,petcare-perf-redis,3.54,3.68MiB / 160MiB
+1798117471,petcare-perf-prometheus,1.00,47.59MiB / 512MiB
+1798117471,k6,66.9,1514MiB
+1798117480,petcare-perf-api,340.56,859.8MiB / 1.25GiB
+1798117480,petcare-perf-postgres,162.31,537.4MiB / 1GiB
+1798117480,petcare-perf-redis,4.21,3.684MiB / 160MiB
+1798117480,petcare-perf-prometheus,0.42,47.59MiB / 512MiB
+1798117480,k6,73.9,1484MiB
+1798117490,petcare-perf-api,268.25,877.2MiB / 1.25GiB
+1798117490,petcare-perf-postgres,122.44,537.6MiB / 1GiB
+1798117490,petcare-perf-redis,2.57,3.668MiB / 160MiB
+1798117490,petcare-perf-prometheus,2.51,49.16MiB / 512MiB
+1798117490,k6,73,1488MiB
+1798117501,petcare-perf-api,312.17,873.9MiB / 1.25GiB
+1798117501,petcare-perf-postgres,189.43,550.7MiB / 1GiB
+1798117501,petcare-perf-redis,3.54,3.672MiB / 160MiB
+1798117501,petcare-perf-prometheus,1.14,49.51MiB / 512MiB
+1798117501,k6,69.8,1490MiB
+1798117511,petcare-perf-api,367.06,874.2MiB / 1.25GiB
+1798117511,petcare-perf-postgres,180.36,538.4MiB / 1GiB
+1798117511,petcare-perf-redis,4.37,3.922MiB / 160MiB
+1798117511,petcare-perf-prometheus,0.00,49.52MiB / 512MiB
+1798117511,k6,72,1490MiB
+1798117521,petcare-perf-api,363.01,874.2MiB / 1.25GiB
+1798117521,petcare-perf-postgres,174.08,538.8MiB / 1GiB
+1798117521,petcare-perf-redis,3.71,3.684MiB / 160MiB
+1798117521,petcare-perf-prometheus,0.86,50.06MiB / 512MiB
+1798117521,k6,90.5,1490MiB
+1798117531,petcare-perf-api,371.94,874MiB / 1.25GiB
+1798117531,petcare-perf-postgres,178.80,538.8MiB / 1GiB
+1798117531,petcare-perf-redis,2.59,3.676MiB / 160MiB
+1798117531,petcare-perf-prometheus,0.00,50.07MiB / 512MiB
+1798117531,k6,68.8,1490MiB
+1798117541,petcare-perf-api,347.31,874MiB / 1.25GiB
+1798117541,petcare-perf-postgres,181.67,539.6MiB / 1GiB
+1798117541,petcare-perf-redis,4.17,3.672MiB / 160MiB
+1798117541,petcare-perf-prometheus,0.40,49.38MiB / 512MiB
+1798117541,k6,77.6,1491MiB
+1798117551,petcare-perf-api,333.79,873.8MiB / 1.25GiB
+1798117551,petcare-perf-postgres,154.70,539.9MiB / 1GiB
+1798117551,petcare-perf-redis,3.44,3.676MiB / 160MiB
+1798117551,petcare-perf-prometheus,0.00,49.38MiB / 512MiB
+1798117551,k6,73.3,1491MiB
+1798117561,petcare-perf-api,284.52,874.3MiB / 1.25GiB
+1798117561,petcare-perf-postgres,186.75,551.9MiB / 1GiB
+1798117561,petcare-perf-redis,3.25,3.656MiB / 160MiB
+1798117561,petcare-perf-prometheus,0.00,49.38MiB / 512MiB
+1798117561,k6,67.6,1491MiB
+1798117571,petcare-perf-api,345.91,874MiB / 1.25GiB
+1798117571,petcare-perf-postgres,154.89,540.6MiB / 1GiB
+1798117571,petcare-perf-redis,3.42,3.66MiB / 160MiB
+1798117571,petcare-perf-prometheus,1.38,49.39MiB / 512MiB
+1798117571,k6,73.5,1494MiB
+1798117581,petcare-perf-api,331.94,874.9MiB / 1.25GiB
+1798117581,petcare-perf-postgres,143.58,541.1MiB / 1GiB
+1798117581,petcare-perf-redis,3.22,3.664MiB / 160MiB
+1798117581,petcare-perf-prometheus,0.41,49.41MiB / 512MiB
+1798117581,k6,73.7,1543MiB
+1798117591,petcare-perf-api,269.56,874MiB / 1.25GiB
+1798117591,petcare-perf-postgres,117.07,541.3MiB / 1GiB
+1798117591,petcare-perf-redis,3.12,3.691MiB / 160MiB
+1798117591,petcare-perf-prometheus,0.42,49.41MiB / 512MiB
+1798117591,k6,77.7,1553MiB
+1798117601,petcare-perf-api,332.83,874MiB / 1.25GiB
+1798117601,petcare-perf-postgres,179.73,541.7MiB / 1GiB
+1798117601,petcare-perf-redis,4.14,3.691MiB / 160MiB
+1798117601,petcare-perf-prometheus,0.33,49.41MiB / 512MiB
+1798117601,k6,65.5,1554MiB
+1798117611,petcare-perf-api,285.64,884.6MiB / 1.25GiB
+1798117611,petcare-perf-postgres,140.64,542.1MiB / 1GiB
+1798117611,petcare-perf-redis,3.66,3.68MiB / 160MiB
+1798117611,petcare-perf-prometheus,0.37,49.41MiB / 512MiB
+1798117611,k6,72.8,1554MiB
+1798117621,petcare-perf-api,336.79,884.5MiB / 1.25GiB
+1798117621,petcare-perf-postgres,211.20,555.6MiB / 1GiB
+1798117621,petcare-perf-redis,4.85,3.684MiB / 160MiB
+1798117621,petcare-perf-prometheus,0.00,49.41MiB / 512MiB
+1798117621,k6,76.1,1582MiB
+1798117631,petcare-perf-api,348.78,884.6MiB / 1.25GiB
+1798117631,petcare-perf-postgres,164.21,542.7MiB / 1GiB
+1798117631,petcare-perf-redis,3.78,3.672MiB / 160MiB
+1798117631,petcare-perf-prometheus,0.00,49.41MiB / 512MiB
+1798117631,k6,75.9,1586MiB
+1798117641,petcare-perf-api,276.92,884.5MiB / 1.25GiB
+1798117641,petcare-perf-postgres,110.92,543.7MiB / 1GiB
+1798117641,petcare-perf-redis,2.41,3.676MiB / 160MiB
+1798117641,petcare-perf-prometheus,0.00,49.44MiB / 512MiB
+1798117641,k6,70.2,1579MiB
+1798117651,petcare-perf-api,370.50,884.4MiB / 1.25GiB
+1798117651,petcare-perf-postgres,165.11,543.9MiB / 1GiB
+1798117651,petcare-perf-redis,3.43,3.672MiB / 160MiB
+1798117651,petcare-perf-prometheus,0.23,50.63MiB / 512MiB
+1798117651,k6,91.3,1550MiB
+1798117661,petcare-perf-api,354.37,884.3MiB / 1.25GiB
+1798117661,petcare-perf-postgres,175.06,544MiB / 1GiB
+1798117661,petcare-perf-redis,3.41,3.676MiB / 160MiB
+1798117661,petcare-perf-prometheus,0.00,50.64MiB / 512MiB
+1798117661,k6,69.7,1550MiB
+1798117671,petcare-perf-api,264.08,885.1MiB / 1.25GiB
+1798117671,petcare-perf-postgres,104.79,544.3MiB / 1GiB
+1798117671,petcare-perf-redis,2.34,3.676MiB / 160MiB
+1798117671,petcare-perf-prometheus,2.65,51.56MiB / 512MiB
+1798117671,k6,72.4,1525MiB
+1798117681,petcare-perf-api,342.29,892MiB / 1.25GiB
+1798117681,petcare-perf-postgres,161.80,545.2MiB / 1GiB
+1798117681,petcare-perf-redis,3.50,3.684MiB / 160MiB
+1798117681,petcare-perf-prometheus,0.00,51.69MiB / 512MiB
+1798117681,k6,74.8,1537MiB
+1798117691,petcare-perf-api,289.48,900MiB / 1.25GiB
+1798117691,petcare-perf-postgres,121.45,545MiB / 1GiB
+1798117691,petcare-perf-redis,2.75,3.68MiB / 160MiB
+1798117691,petcare-perf-prometheus,0.00,52.05MiB / 512MiB
+1798117691,k6,74,1538MiB
+1798117701,petcare-perf-api,340.43,892MiB / 1.25GiB
+1798117701,petcare-perf-postgres,153.54,545.7MiB / 1GiB
+1798117701,petcare-perf-redis,2.80,3.684MiB / 160MiB
+1798117701,petcare-perf-prometheus,1.22,52.06MiB / 512MiB
+1798117701,k6,66.9,1541MiB
+1798117711,petcare-perf-api,343.15,892MiB / 1.25GiB
+1798117711,petcare-perf-postgres,167.22,546.7MiB / 1GiB
+1798117711,petcare-perf-redis,4.92,3.676MiB / 160MiB
+1798117711,petcare-perf-prometheus,0.00,52.07MiB / 512MiB
+1798117711,k6,73.8,1543MiB
+1798117721,petcare-perf-api,267.54,891.9MiB / 1.25GiB
+1798117721,petcare-perf-postgres,130.21,546.8MiB / 1GiB
+1798117721,petcare-perf-redis,4.30,3.676MiB / 160MiB
+1798117721,petcare-perf-prometheus,0.73,52.08MiB / 512MiB
+1798117721,k6,71.4,1544MiB
+1798117731,petcare-perf-api,55.82,891.8MiB / 1.25GiB
+1798117731,petcare-perf-postgres,28.34,547.4MiB / 1GiB
+1798117731,petcare-perf-redis,1.83,3.68MiB / 160MiB
+1798117731,petcare-perf-prometheus,0.39,52.08MiB / 512MiB
+1798117731,k6,52.3,1541MiB
+1798117741,petcare-perf-api,37.26,891.8MiB / 1.25GiB
+1798117741,petcare-perf-postgres,84.81,547.3MiB / 1GiB
+1798117741,petcare-perf-redis,1.43,3.676MiB / 160MiB
+1798117741,petcare-perf-prometheus,0.59,50.76MiB / 512MiB
+1798117741,k6,31.6,1490MiB
+1798117750,petcare-perf-api,13.72,891.8MiB / 1.25GiB
+1798117750,petcare-perf-postgres,6.41,547.4MiB / 1GiB
+1798117750,petcare-perf-redis,0.84,3.922MiB / 160MiB
+1798117750,petcare-perf-prometheus,0.26,50.77MiB / 512MiB
+1798117750,k6,3.7,1410MiB
+1798117760,petcare-perf-api,3.87,891.7MiB / 1.25GiB
+1798117760,petcare-perf-postgres,2.26,547.6MiB / 1GiB
+1798117760,petcare-perf-redis,0.51,3.672MiB / 160MiB
+1798117760,petcare-perf-prometheus,0.19,50.77MiB / 512MiB
+1798117760,k6,2,1410MiB

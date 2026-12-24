@@ -47,7 +47,7 @@
 | Thao tác | Actor | Quyền / phạm vi | Chuyển trạng thái | Idempotent | Ghi chú |
 |---|---|---|---|---|---|
 | Tiếp nhận (check-in lịch hẹn / walk-in / cấp cứu) | A06 | Lễ tân; chi nhánh của lễ tân | — → WAITING (Visit#1) · Lịch hẹn#3 · Order#1 (OPEN + dòng dịch vụ tự sinh) · có dịch vụ Khám → Care Task#6 | — | Trễ quá `visit.late_priority_minutes` (15 phút) [CFG] xếp như walk-in. A9, A10, A11, A12. Thứ tự lỗi: 404 → 400 → 409 (docs/adr/0059). Có dịch vụ Khám: hủy nhắc tái khám đang chờ của thú và Care Task tái khám tương ứng (BR-TB-06, docs/adr/0084). Lịch có dịch vụ đã ngừng vẫn tiếp nhận (A12, docs/adr/0088); ngoại lệ: dịch vụ nội trú không tiếp nhận được, kể cả từ lịch hẹn (BR-LT-18, docs/adr/0149). Khách mang nhiều thú thì tạo nhiều Visit. |
-| Hàng đợi của chi nhánh | A05, A06, A07, A08 | Nhân viên chi nhánh | — | — | A1, A13. |
+| Hàng đợi của chi nhánh | A05, A06, A07, A08 | Nhân viên chi nhánh | — | — | A1, A13, A31. |
 | Hàng đợi của tôi | A07, A08 | VET, CARETAKER | — | — | Visit WAITING / IN_PROGRESS gán cho tôi. |
 | Chi tiết lượt | A04–A08 | Nhân viên chi nhánh; SUPER_MANAGER toàn chuỗi | — | — | A13, A14. |
 | Gán / gán lại nhân viên (lượt chưa gọi) | A06 | Lễ tân chi nhánh | WAITING → WAITING (Visit#2) | — | Dòng dịch vụ tự sinh và các dòng người được gán cũ đã thêm chuyển quyền cho người được gán (docs/adr/0061). Gán đúng người đang được gán: 200, không ghi gì. |
@@ -75,7 +75,7 @@
 ### Queue
 
 - **`POST /visits`** — Tiếp nhận (check-in lịch hẹn / walk-in / cấp cứu). Request `CreateVisitRequest`. Response `201` `Visit`. Lỗi: `400` `BR-TN-01` walk-in thiếu dịch vụ / thú không khớp lịch hẹn / thú đã mất · `BR-TN-02` lịch hẹn của chi nhánh khác hoặc ngoài cửa sổ check-in · `BR-CN-01` chi nhánh chưa ACTIVE · `BR-CN-05` ngoài giờ mà chi nhánh không có cờ hoặc chưa đánh dấu cấp cứu · `BR-LH-01` walk-in: dịch vụ đã ngừng, đang tắt tại chi nhánh hoặc không thuộc MEDICAL / GROOMING · `BR-LT-18` dịch vụ nội trú (kể cả lịch hẹn mang dịch vụ này) · body sai (`VALIDATION_FAILED`, `MALFORMED_REQUEST`); BR-TK-17 · `401` · `403` · `404` · `409` Lịch hẹn không còn BOOKED (đã check-in / NO_SHOW: tiếp nhận như walk-in, BR-TN-03).
-- **`GET /visits`** — Hàng đợi của chi nhánh. Query: `date?`, `status?`, `serviceGroup?`, `assigneeId?`, `needsReassign?`. Response `200` mảng `Visit`. Lỗi: `400` Tham số sai kiểu (`MALFORMED_REQUEST`); BR-TK-17 · `401` · `403`.
+- **`GET /visits`** — Hàng đợi của chi nhánh. Query: `date?`, `status?`, `serviceGroup?`, `assigneeId?`, `needsReassign?`, `page?`, `size?`. Response `200` mảng `Visit`. Lỗi: `400` Tham số sai kiểu (`MALFORMED_REQUEST`); BR-TK-17 · `401` · `403`.
 - **`GET /me/queue`** — Hàng đợi của tôi. Response `200` mảng `Visit`. Lỗi: `400` BR-TK-17 · `401` · `403`.
 - **`GET /visits/{visitId}`** — Chi tiết lượt. Response `200` `Visit`. Lỗi: `400` Tham số sai kiểu (`MALFORMED_REQUEST`); BR-TK-17 · `401` · `403` Sai vai trò · nhân viên xem lượt của chi nhánh khác · `404`.
 - **`POST /visits/{visitId}/assign`** — Gán / gán lại nhân viên (lượt chưa gọi). Request `AssignRequest`. Response `200` `AssignResult`. Lỗi: `400` `BR-TN-05` nhân viên không ACTIVE, khác chi nhánh hoặc sai chức vụ · body sai (`VALIDATION_FAILED`, `MALFORMED_REQUEST`); BR-TK-17 · `401` · `403` Sai vai trò · lượt của chi nhánh khác · `404` · `409` Lượt đã được gọi.
@@ -184,6 +184,7 @@ Trường có `?` là không bắt buộc / có thể null. Kiểu `email`, `dat
 | A28 | Tồn khả dụng khi kê đơn = tổng các lô chưa hết hạn tại chi nhánh của lượt, không trừ thuốc đã kê chưa thu; thiếu thật sẽ bị chặn lúc thu (BR-BH-04) (docs/adr/0077) | BR-KO-01; tầng 1 không giữ hàng |
 | A29 | Gửi lại cùng request kê thêm một dòng nữa (không chống trùng); lượt chưa có bệnh án thì tạo bệnh án rỗng trong cùng transaction; thuốc không tồn tại, không phải thuốc kê đơn hoặc đã ngừng kinh doanh là 400 `BR-KB-03`, kể cả khi chọn mua ngoài (docs/adr/0077) | Docs không có rule chặn trùng (khuôn A23); FK `prescription_items.medical_record_id`; BR-SP-01 |
 | A30 | Xóa dòng đơn thuốc (#17): người gọi phải là VET phụ trách **hiện tại**, không cần là người đã kê. Dòng mua ngoài cũng xóa được (chỉ xóa dòng đơn, không có dòng Order). Bệnh án rỗng do #16 tạo được giữ nguyên khi xóa dòng cuối, nên thú vẫn bị khóa đổi loài. Xóa cứng, ghi audit `PRESCRIPTION_ITEM_REMOVED` (docs/adr/0078) | BR-BH-02 'chỉ người thêm được xóa dòng khi OPEN', BR-TN-08; contract #17 'xóa dòng đơn thuốc'; erd §0 / §13 mục 21; không có rule xóa bệnh án |
+| A31 | `GET /visits` nhận thêm `page` / `size` (tùy chọn). Gửi một trong hai: `data` vẫn là mảng nhưng chỉ một trang (mặc định 20, tối đa 100), thứ tự như A1, tổng số lượt ở header `X-Total-Count`. Không gửi cả hai: trả hết như trước, để quầy lễ tân thấy đủ hàng đợi. Màn hình xem theo `date` nên gửi `page` / `size` (docs/adr/0180) | Đo 500 VU: danh sách cả ngày trả hơn 1.000 lượt mỗi lần |
 
 | ID | Câu hỏi | Trạng thái | Gốc |
 |---|---|---|---|

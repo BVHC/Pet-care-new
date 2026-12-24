@@ -275,6 +275,38 @@ class VisitQueueIT {
                 appointmentEarly, appointmentLate, walkInEarly, walkInTieLow, walkInTieHigh);
     }
 
+    /** A31 (docs/adr/0180): ghép các trang lại đúng bằng danh sách đầy đủ, cùng thứ tự BR-TN-04; tổng ở header. */
+    @Test
+    void pagesFollowTheSameOrderAsTheFullListAndReportTheTotal() {
+        seed().at(9, 0).insert();
+        seed().at(9, 30).insert();
+        seed().at(9, 30).insert();
+        seed().priority("APPOINTMENT").sortKey(at(TODAY, 10, 30)).at(9, 50).insert();
+        seed().priority("APPOINTMENT").sortKey(at(TODAY, 10, 0)).at(9, 40).insert();
+        seed().priority("EMERGENCY").at(9, 55).insert();
+        seed().status("COMPLETED").assignee(vet).called(at(TODAY, 8, 30)).completed(at(TODAY, 9, 0)).at(8, 10).insert();
+        seed().on(YESTERDAY, 18, 0).insert();
+        String path = "/api/visits?date=" + TODAY;
+        ResponseEntity<Map<String, Object>> full = get(receptionistToken, path);
+        assertThat(full.getHeaders().containsKey("X-Total-Count")).as("không gửi page / size: như cũ").isFalse();
+        assertThat(list(full)).hasSize(7);
+
+        List<Map<String, Object>> joined = new ArrayList<>();
+        for (int page = 0; page < 3; page++) {
+            ResponseEntity<Map<String, Object>> part = get(receptionistToken, path + "&size=3&page=" + page);
+            assertThat(part.getHeaders().getFirst("X-Total-Count")).isEqualTo("7");
+            assertThat(list(part)).hasSize(page < 2 ? 3 : 1);
+            joined.addAll(list(part));
+        }
+
+        assertThat(joined).isEqualTo(list(full));
+        assertThat(list(get(receptionistToken, path + "&page=9"))).isEmpty();
+        assertThat(list(get(receptionistToken, path + "&page=" + Integer.MAX_VALUE + "&size=100"))).isEmpty();
+        assertThat(list(get(receptionistToken, path + "&page=-1&size=0"))).as("kẹp về trang 0, 1 lượt").hasSize(1);
+        assertThat(ids(list(get(receptionistToken, "/api/visits?page=0")))).as("bộ lọc mặc định giữ nguyên").hasSize(7);
+        assertError(get(receptionistToken, path + "&page=x"), HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", null);
+    }
+
     @Test
     void defaultQueueIsUnfinishedAndKeepsUnfinishedVisitsOfEarlierDays() {
         long oldWaiting = seed().on(YESTERDAY, 18, 0).insert();

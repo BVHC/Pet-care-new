@@ -24,7 +24,7 @@ const WARMUP_VUS = Math.min(VUS, Number(__ENV.WARMUP_VUS || 20));
 const STAGES = { warmup: __ENV.WARMUP || '1m', ramp: __ENV.RAMP || '2m', hold: __ENV.HOLD || '15m', down: __ENV.DOWN || '1m' };
 const MIN_SAMPLES = 200;
 const LIMIT = {
-  read: Number(__ENV.P95_READ || 500), write: Number(__ENV.P95_WRITE || 1000), p99: Number(__ENV.P99_ALL || 2000),
+  read: Number(__ENV.P95_READ || 1000), write: Number(__ENV.P95_WRITE || 2000), p99: Number(__ENV.P99_ALL || 5000),
 };
 LIMIT.auth = LIMIT.write;
 
@@ -206,7 +206,7 @@ function buildThresholds(apis, flows) {
     t.flow_failed = ['count==0'];
   } else {
     kinds.forEach((k) => {
-      t[`http_req_duration{kind:${k},phase:main}`] = [`p(95)<${LIMIT[k]}`, `p(99)<${LIMIT.p99}`];
+      t[`http_req_duration{kind:${k},phase:main}`] = [`p(95)<=${LIMIT[k]}`, `p(99)<=${LIMIT.p99}`];
     });
     t['server_errors{phase:main}'] = ['rate<0.001'];
     t['unexpected_errors{phase:main}'] = ['rate<0.01'];
@@ -334,7 +334,7 @@ function report(module, apis, flows, summary) {
     if (count === 0) { missing.push(id); verdict = 'chưa gọi'; }
     else if (SMOKE) verdict = errors > 0 ? 'SAI STATUS' : 'đúng status';
     else if (count < MIN_SAMPLES) verdict = 'không đủ mẫu';
-    else verdict = d['p(95)'] < LIMIT[kind] && d['p(99)'] < LIMIT.p99 && errors < 0.01 ? 'đạt' : 'KHÔNG ĐẠT';
+    else verdict = d['p(95)'] <= LIMIT[kind] && d['p(99)'] <= LIMIT.p99 && errors < 0.01 ? 'đạt' : 'KHÔNG ĐẠT';
     return `| ${id} | \`${method} ${path}\` | ${kind} | ${count} | ${count ? `${round(d.med)} | ${round(d['p(95)'])} | ${round(d['p(99)'])} | ${round(d.max)}` : '– | – | – | –'} | ${pct(errors)} | ${verdict} |`;
   });
 

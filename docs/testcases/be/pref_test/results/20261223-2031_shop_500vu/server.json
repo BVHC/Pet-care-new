@@ -1,0 +1,236 @@
+{
+ "window": {
+  "start": 1798035810.249,
+  "end": 1798036785.249,
+  "seconds": 975,
+  "from_k6_samples": true
+ },
+ "be_rps": 167.7,
+ "be_p95_ms": 2460.4,
+ "be_p99_ms": 4215.1,
+ "requests_by_status": {
+  "401": 0,
+  "200": 152222,
+  "204": 0,
+  "201": 11289
+ },
+ "be_avg_ms": 770.8,
+ "be_p50_ms": 533.4,
+ "top10_p95": [
+  {
+   "endpoint": "POST /api/online-orders/{onlineOrderId}/confirm-transfer",
+   "p95_ms": 5557.7
+  },
+  {
+   "endpoint": "POST /api/me/online-orders",
+   "p95_ms": 3683.5
+  },
+  {
+   "endpoint": "POST /api/me/online-orders/{onlineOrderId}/cancel",
+   "p95_ms": 2238.5
+  },
+  {
+   "endpoint": "POST /api/me/online-orders/{onlineOrderId}/confirm-received",
+   "p95_ms": 2103.9
+  },
+  {
+   "endpoint": "POST /api/online-orders/{onlineOrderId}/ship",
+   "p95_ms": 2024.7
+  },
+  {
+   "endpoint": "PUT /api/me/cart/items/{productId}",
+   "p95_ms": 2021.3
+  },
+  {
+   "endpoint": "GET /api/me/online-orders/fulfillment-branches",
+   "p95_ms": 1935.7
+  },
+  {
+   "endpoint": "POST /api/online-orders/{onlineOrderId}/start-processing",
+   "p95_ms": 1934.5
+  },
+  {
+   "endpoint": "GET /api/online-orders",
+   "p95_ms": 1932.3
+  },
+  {
+   "endpoint": "POST /api/online-orders/{onlineOrderId}/mark-delivered",
+   "p95_ms": 1920.9
+  }
+ ],
+ "endpoints_p95": [
+  {
+   "endpoint": "POST /api/online-orders/{onlineOrderId}/confirm-transfer",
+   "p95_ms": 5557.7
+  },
+  {
+   "endpoint": "POST /api/me/online-orders",
+   "p95_ms": 3683.5
+  },
+  {
+   "endpoint": "POST /api/me/online-orders/{onlineOrderId}/cancel",
+   "p95_ms": 2238.5
+  },
+  {
+   "endpoint": "POST /api/me/online-orders/{onlineOrderId}/confirm-received",
+   "p95_ms": 2103.9
+  },
+  {
+   "endpoint": "POST /api/online-orders/{onlineOrderId}/ship",
+   "p95_ms": 2024.7
+  },
+  {
+   "endpoint": "PUT /api/me/cart/items/{productId}",
+   "p95_ms": 2021.3
+  },
+  {
+   "endpoint": "GET /api/me/online-orders/fulfillment-branches",
+   "p95_ms": 1935.7
+  },
+  {
+   "endpoint": "POST /api/online-orders/{onlineOrderId}/start-processing",
+   "p95_ms": 1934.5
+  },
+  {
+   "endpoint": "GET /api/online-orders",
+   "p95_ms": 1932.3
+  },
+  {
+   "endpoint": "POST /api/online-orders/{onlineOrderId}/mark-delivered",
+   "p95_ms": 1920.9
+  },
+  {
+   "endpoint": "GET /api/me/cart",
+   "p95_ms": 1917.7
+  },
+  {
+   "endpoint": "GET /api/me/online-orders/quote",
+   "p95_ms": 1915.8
+  },
+  {
+   "endpoint": "GET /api/me/online-orders",
+   "p95_ms": 1896.5
+  }
+ ],
+ "cache": {
+  "auth": {
+   "hit": 160156,
+   "miss": 3155,
+   "hit_ratio": 0.981
+  }
+ },
+ "tomcat_threads_busy_max": 200.0,
+ "hikari": {
+  "max": 30.0,
+  "active_max": 30.0,
+  "active_avg": 28.34,
+  "pending_max": 172.0,
+  "pending_avg": 92.88,
+  "acquire_avg_ms": 552.1,
+  "acquire_max_ms": 12830.5,
+  "timeouts": 0.0
+ },
+ "be_cpu": {
+  "avg": 0.9589,
+  "max": 1.0
+ },
+ "heap_max_mb": 278.7,
+ "gc_pause_seconds": 24.541,
+ "jobs": {
+  "petcare-api:ok": 461,
+  "petcare-api:budget_stopped": 1
+ },
+ "cache_diag": {
+  "breaker_trips": null,
+  "bypass_by_region_reason": {},
+  "bumps_by_outcome": {
+   "ok": 22649
+  },
+  "redis_calls": {
+   "incr:ok": 22649,
+   "mget:ok": 163311,
+   "set:ok": 3156
+  },
+  "redis_avg_ms": {
+   "incr": 6.9,
+   "mget": 8.7,
+   "set": 9.1
+  },
+  "redis_p50_ms": {
+   "mget": 3.8,
+   "set": 3.8,
+   "incr": 2.8
+  },
+  "redis_p95_ms": {
+   "mget": 42.3,
+   "set": 46.2,
+   "incr": 37.8
+  },
+  "redis_p99_ms": {
+   "incr": 77.2,
+   "mget": 86.3,
+   "set": 89.1
+  },
+  "redis_max_ms": {
+   "incr": 180.2,
+   "mget": 742.5,
+   "set": 129.2
+  },
+  "redis_over_ms": {
+   ">100ms": 250,
+   ">300ms": 2,
+   ">1000ms": 0
+  },
+  "lettuce_calls": {
+   "CLIENT": 0,
+   "HELLO": 0,
+   "INFO": 31,
+   "INCR": 22649,
+   "MGET": 163311,
+   "SET": 3156
+  },
+  "lettuce_avg_ms": {
+   "CLIENT": null,
+   "HELLO": null,
+   "INFO": 3.0,
+   "INCR": 2.4,
+   "MGET": 2.6,
+   "SET": 3.0
+  },
+  "lettuce_max_ms": {
+   "CLIENT": 0.0,
+   "HELLO": 0.0,
+   "INFO": 55.2,
+   "INCR": 103.7,
+   "MGET": 192.5,
+   "SET": 104.0
+  },
+  "gc": {
+   "pauses": 792.0,
+   "pause_total_s": 24.541,
+   "pause_max_ms_by_gc": {
+    "Copy:end of minor GC": 160.0,
+    "MarkSweepCompact:end of major GC": 722.0
+   },
+   "pauses_by_gc": {
+    "Copy:end of minor GC": 791,
+    "MarkSweepCompact:end of major GC": 1
+   }
+  },
+  "jvm_threads_max": {
+   "blocked": 1.0,
+   "new": 0.0,
+   "runnable": 49.0,
+   "terminated": 0.0,
+   "timed-waiting": 212.0,
+   "waiting": 17.0
+  }
+ },
+ "host": {
+  "host_cpu_avg": 76.2,
+  "host_cpu_max": 100,
+  "host_cpu_samples": 218
+ },
+ "containers": null,
+ "redis_server": null
+}

@@ -1,0 +1,191 @@
+{
+ "window": {
+  "start": 1798004163.303,
+  "end": 1798005128.303,
+  "seconds": 965,
+  "from_k6_samples": true
+ },
+ "be_rps": 234.62,
+ "be_p95_ms": 156.2,
+ "be_p99_ms": 364.6,
+ "requests_by_status": {
+  "200": 202032,
+  "401": 0,
+  "204": 0,
+  "201": 24378
+ },
+ "be_avg_ms": 38.6,
+ "be_p50_ms": 14.2,
+ "top10_p95": [
+  {
+   "endpoint": "POST /api/appointments/{appointmentId}/reschedule",
+   "p95_ms": 354.6
+  },
+  {
+   "endpoint": "POST /api/appointments",
+   "p95_ms": 348.3
+  },
+  {
+   "endpoint": "POST /api/appointments/{appointmentId}/cancel",
+   "p95_ms": 137.0
+  },
+  {
+   "endpoint": "GET /api/appointments",
+   "p95_ms": 126.4
+  },
+  {
+   "endpoint": "GET /api/branches/{branchId}/available-slots",
+   "p95_ms": 111.8
+  },
+  {
+   "endpoint": "GET /api/appointments/{appointmentId}",
+   "p95_ms": 110.6
+  }
+ ],
+ "endpoints_p95": [
+  {
+   "endpoint": "POST /api/appointments/{appointmentId}/reschedule",
+   "p95_ms": 354.6
+  },
+  {
+   "endpoint": "POST /api/appointments",
+   "p95_ms": 348.3
+  },
+  {
+   "endpoint": "POST /api/appointments/{appointmentId}/cancel",
+   "p95_ms": 137.0
+  },
+  {
+   "endpoint": "GET /api/appointments",
+   "p95_ms": 126.4
+  },
+  {
+   "endpoint": "GET /api/branches/{branchId}/available-slots",
+   "p95_ms": 111.8
+  },
+  {
+   "endpoint": "GET /api/appointments/{appointmentId}",
+   "p95_ms": 110.6
+  }
+ ],
+ "cache": {
+  "auth": {
+   "miss": 2184,
+   "hit": 224187,
+   "hit_ratio": 0.99
+  }
+ },
+ "tomcat_threads_busy_max": 52.0,
+ "hikari": {
+  "max": 30.0,
+  "active_max": 30.0,
+  "active_avg": 4.99,
+  "pending_max": 20.0,
+  "pending_avg": 0.26,
+  "acquire_avg_ms": 3.2,
+  "acquire_max_ms": 1143.6,
+  "timeouts": 0.0
+ },
+ "be_cpu": {
+  "avg": 0.8606,
+  "max": 1.0
+ },
+ "heap_max_mb": 247.5,
+ "gc_pause_seconds": 10.422,
+ "jobs": {
+  "petcare-api:ok": 506
+ },
+ "cache_diag": {
+  "breaker_trips": null,
+  "bypass_by_region_reason": {},
+  "bumps_by_outcome": {
+   "ok": 0
+  },
+  "redis_calls": {
+   "mget:ok": 226371,
+   "set:ok": 2184,
+   "incr:ok": 0
+  },
+  "redis_avg_ms": {
+   "mget": 4.4,
+   "set": 3.3,
+   "incr": null
+  },
+  "redis_p50_ms": {
+   "mget": 0.9,
+   "set": 0.9,
+   "incr": null
+  },
+  "redis_p95_ms": {
+   "mget": 22.4,
+   "set": 15.0,
+   "incr": null
+  },
+  "redis_p99_ms": {
+   "incr": null,
+   "mget": 80.4,
+   "set": 66.0
+  },
+  "redis_max_ms": {
+   "mget": 510.0,
+   "set": 135.4,
+   "incr": 0.0
+  },
+  "redis_over_ms": {
+   ">100ms": 256,
+   ">300ms": 1,
+   ">1000ms": 0
+  },
+  "lettuce_calls": {
+   "CLIENT": 0,
+   "HELLO": 0,
+   "INFO": 32,
+   "MGET": 226370,
+   "SET": 2184,
+   "INCR": 0
+  },
+  "lettuce_avg_ms": {
+   "CLIENT": null,
+   "HELLO": null,
+   "INFO": 2.6,
+   "MGET": 1.2,
+   "SET": 1.1,
+   "INCR": null
+  },
+  "lettuce_max_ms": {
+   "CLIENT": 0.0,
+   "HELLO": 0.0,
+   "INFO": 53.4,
+   "MGET": 173.7,
+   "SET": 61.3,
+   "INCR": 0.0
+  },
+  "gc": {
+   "pauses": 1018.0,
+   "pause_total_s": 10.422,
+   "pause_max_ms_by_gc": {
+    "Copy:end of minor GC": 91.0,
+    "MarkSweepCompact:end of major GC": 504.0
+   },
+   "pauses_by_gc": {
+    "Copy:end of minor GC": 1017,
+    "MarkSweepCompact:end of major GC": 1
+   }
+  },
+  "jvm_threads_max": {
+   "blocked": 1.0,
+   "new": 0.0,
+   "runnable": 46.0,
+   "terminated": 0.0,
+   "timed-waiting": 148.0,
+   "waiting": 16.0
+  }
+ },
+ "host": {
+  "host_cpu_avg": 57.2,
+  "host_cpu_max": 100,
+  "host_cpu_samples": 217
+ },
+ "containers": null,
+ "redis_server": null
+}

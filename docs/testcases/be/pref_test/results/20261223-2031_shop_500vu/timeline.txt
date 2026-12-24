@@ -1,0 +1,6 @@
+phut	req/s	avg_ms	giu_kn_ms	cho_kn_ms	kn_ban	cpu	gc_%	capphat_MB/s	GET_visits	POST_visits	GET_visit_1	dat_don	xac_nhan_ck
+3	130.9	1448.0	216.6	1154.3	29.6	99.3	3.2	57.8	nan	nan	nan	2350.1	3181.4
+6	182.7	682.3	150.1	485.5	29.7	98.4	2.4	87.4	nan	nan	nan	1236.7	1877.3
+9	169.0	873.8	165.6	658.6	29.8	96.3	2.7	82.6	nan	nan	nan	1489.7	2206.1
+12	187.5	628.8	146.9	439.2	29.8	97.0	2.5	95.8	nan	nan	nan	1166.0	1781.3
+15	197.5	502.7	136.2	328.8	29.1	96.4	2.2	100.0	nan	nan	nan	1059.1	1491.2

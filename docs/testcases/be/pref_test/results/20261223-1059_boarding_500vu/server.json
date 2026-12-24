@@ -1,0 +1,239 @@
+{
+ "window": {
+  "start": 1798006908.895,
+  "end": 1798007878.895,
+  "seconds": 970,
+  "from_k6_samples": true
+ },
+ "be_rps": 225.8,
+ "be_p95_ms": 551.9,
+ "be_p99_ms": 1231.9,
+ "requests_by_status": {
+  "401": 0,
+  "200": 165794,
+  "204": 0,
+  "201": 53232
+ },
+ "be_avg_ms": 115.4,
+ "be_p50_ms": 27.2,
+ "top10_p95": [
+  {
+   "endpoint": "POST /api/boarding-bookings",
+   "p95_ms": 1268.9
+  },
+  {
+   "endpoint": "POST /api/boarding-bookings/{bookingId}/check-in",
+   "p95_ms": 1176.8
+  },
+  {
+   "endpoint": "POST /api/boarding-bookings/{bookingId}/start-checkout",
+   "p95_ms": 499.2
+  },
+  {
+   "endpoint": "POST /api/payments",
+   "p95_ms": 406.5
+  },
+  {
+   "endpoint": "GET /api/boarding-bookings",
+   "p95_ms": 397.5
+  },
+  {
+   "endpoint": "POST /api/boarding-bookings/{bookingId}/cancel",
+   "p95_ms": 395.3
+  },
+  {
+   "endpoint": "POST /api/boarding-bookings/{bookingId}/hand-over",
+   "p95_ms": 387.6
+  },
+  {
+   "endpoint": "POST /api/boarding-bookings/{bookingId}/care-logs",
+   "p95_ms": 375.3
+  },
+  {
+   "endpoint": "GET /api/boarding-bookings/{bookingId}/check-in-readiness",
+   "p95_ms": 370.6
+  },
+  {
+   "endpoint": "GET /api/boarding-bookings/{bookingId}/care-logs",
+   "p95_ms": 369.1
+  }
+ ],
+ "endpoints_p95": [
+  {
+   "endpoint": "POST /api/boarding-bookings",
+   "p95_ms": 1268.9
+  },
+  {
+   "endpoint": "POST /api/boarding-bookings/{bookingId}/check-in",
+   "p95_ms": 1176.8
+  },
+  {
+   "endpoint": "POST /api/boarding-bookings/{bookingId}/start-checkout",
+   "p95_ms": 499.2
+  },
+  {
+   "endpoint": "POST /api/payments",
+   "p95_ms": 406.5
+  },
+  {
+   "endpoint": "GET /api/boarding-bookings",
+   "p95_ms": 397.5
+  },
+  {
+   "endpoint": "POST /api/boarding-bookings/{bookingId}/cancel",
+   "p95_ms": 395.3
+  },
+  {
+   "endpoint": "POST /api/boarding-bookings/{bookingId}/hand-over",
+   "p95_ms": 387.6
+  },
+  {
+   "endpoint": "POST /api/boarding-bookings/{bookingId}/care-logs",
+   "p95_ms": 375.3
+  },
+  {
+   "endpoint": "GET /api/boarding-bookings/{bookingId}/check-in-readiness",
+   "p95_ms": 370.6
+  },
+  {
+   "endpoint": "GET /api/boarding-bookings/{bookingId}/care-logs",
+   "p95_ms": 369.1
+  },
+  {
+   "endpoint": "GET /api/branches/{branchId}/boarding-availability",
+   "p95_ms": 360.1
+  },
+  {
+   "endpoint": "GET /api/boarding-bookings/{bookingId}",
+   "p95_ms": 351.9
+  },
+  {
+   "endpoint": "GET /api/kennels",
+   "p95_ms": 349.6
+  }
+ ],
+ "cache": {
+  "auth": {
+   "hit": 216383,
+   "miss": 2586,
+   "bypass": 0,
+   "hit_ratio": 0.988
+  }
+ },
+ "tomcat_threads_busy_max": 150.0,
+ "hikari": {
+  "max": 30.0,
+  "active_max": 30.0,
+  "active_avg": 13.67,
+  "pending_max": 121.0,
+  "pending_avg": 9.23,
+  "acquire_avg_ms": 45.5,
+  "acquire_max_ms": 4220.4,
+  "timeouts": 0.0
+ },
+ "be_cpu": {
+  "avg": 0.9228,
+  "max": 1.0
+ },
+ "heap_max_mb": 303.6,
+ "gc_pause_seconds": 14.012,
+ "jobs": {
+  "petcare-api:ok": 506
+ },
+ "cache_diag": {
+  "breaker_trips": null,
+  "bypass_by_region_reason": {
+   "auth:timeout": 0
+  },
+  "bumps_by_outcome": {
+   "ok": 0
+  },
+  "redis_calls": {
+   "incr:ok": 0,
+   "mget:ok": 218968,
+   "set:ok": 2587,
+   "mget:timeout": 0
+  },
+  "redis_avg_ms": {
+   "incr": null,
+   "mget": 5.2,
+   "set": 5.3
+  },
+  "redis_p50_ms": {
+   "incr": null,
+   "mget": 1.5,
+   "set": 1.6
+  },
+  "redis_p95_ms": {
+   "set": 24.8,
+   "incr": null,
+   "mget": 24.8
+  },
+  "redis_p99_ms": {
+   "incr": null,
+   "mget": 76.7,
+   "set": 81.4
+  },
+  "redis_max_ms": {
+   "incr": 0.0,
+   "mget": 494.6,
+   "set": 99.9
+  },
+  "redis_over_ms": {
+   ">100ms": 121,
+   ">300ms": 2,
+   ">1000ms": 0
+  },
+  "lettuce_calls": {
+   "CLIENT": 0,
+   "HELLO": 0,
+   "INFO": 32,
+   "INCR": 0,
+   "MGET": 218969,
+   "SET": 2587
+  },
+  "lettuce_avg_ms": {
+   "CLIENT": null,
+   "HELLO": null,
+   "INFO": 2.2,
+   "INCR": null,
+   "MGET": 1.4,
+   "SET": 1.7
+  },
+  "lettuce_max_ms": {
+   "CLIENT": 0.0,
+   "HELLO": 0.0,
+   "INFO": 32.4,
+   "INCR": 0.0,
+   "MGET": 476.4,
+   "SET": 74.6
+  },
+  "gc": {
+   "pauses": 919.0,
+   "pause_total_s": 14.012,
+   "pause_max_ms_by_gc": {
+    "Copy:end of minor GC": 107.0,
+    "MarkSweepCompact:end of major GC": 472.0
+   },
+   "pauses_by_gc": {
+    "Copy:end of minor GC": 918,
+    "MarkSweepCompact:end of major GC": 1
+   }
+  },
+  "jvm_threads_max": {
+   "blocked": 1.0,
+   "new": 0.0,
+   "runnable": 47.0,
+   "terminated": 0.0,
+   "timed-waiting": 212.0,
+   "waiting": 16.0
+  }
+ },
+ "host": {
+  "host_cpu_avg": 59.1,
+  "host_cpu_max": 99,
+  "host_cpu_samples": 217
+ },
+ "containers": null,
+ "redis_server": null
+}

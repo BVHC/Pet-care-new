@@ -76,7 +76,7 @@ paths:
     get:
       tags: [Queue]
       summary: "Hàng đợi của chi nhánh"
-      description: "UC45 · BR-TN-04, 09. Actor: A05, A06, A07, A08. Quyền: Nhân viên chi nhánh. Chuyển trạng thái: —. A1, A13."
+      description: "UC45 · BR-TN-04, 09. Actor: A05, A06, A07, A08. Quyền: Nhân viên chi nhánh. Chuyển trạng thái: —. A1, A13, A31."
       operationId: listQueue
       security:
         - bearerAuth: []
@@ -111,6 +111,8 @@ paths:
           required: false
           schema:
             type: boolean
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
       responses:
         "200":
           description: OK
@@ -1096,6 +1098,24 @@ components:
       scheme: bearer
       description: "Access token trả về từ POST /auth/login, gắn với một phiên (sessions). Phiên bị hủy thì token hết hiệu lực ngay (BR-TK-11, 13, 14)."
   parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+      description: "Số trang, bắt đầu từ 0"
+    Size:
+      name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
     VisitId:
       name: visitId
       in: path
