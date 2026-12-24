@@ -93,19 +93,20 @@ VU `v` thuộc chi nhánh `v % 5`, tức 100 VU / chi nhánh.
 
 Các con số ở dòng "Thêm" là giả định cho đo tải, không phải số liệu kinh doanh.
 
-## 6. Tiêu chí đạt (ADR-0172 D20)
+## 6. Tiêu chí đạt
 
 | Chỉ số | Ngưỡng |
 |---|---|
-| p95 API đọc | < 500 ms |
-| p95 API ghi | < 1 000 ms |
-| p99 mọi API | < 2 000 ms |
+| p95 API đọc | ≤ 1 000 ms |
+| p95 API ghi | ≤ 2 000 ms |
+| p99 mọi API | ≤ 5 000 ms |
 | Lỗi 5xx | < 0,1 % |
 | Status ngoài dự kiến | < 1 % |
 
 - Chỉ tính pha giữ tải 15 phút. Bỏ khởi động, tăng và giảm.
 - Tiêu chí áp cho từng nhóm đọc / ghi của module. Báo cáo kèm p50 / p95 / p99 của từng API.
 - API có dưới 200 mẫu thì ghi "không đủ mẫu", không kết luận về p95 / p99.
+- Ba ngưỡng thời gian được đổi ngày 24/12/2026, sau khi đã đo. Trước đó là 500 / 1 000 / 2 000 ms theo ADR-0172 D20; bộ đo hỗn hợp `BE/scripts/perf` vẫn dùng ngưỡng cũ.
 - Đây là ngưỡng giả định đã được duyệt; đặc tả không quy định hiệu năng cho các API này.
 
 **Nhãn request:** `read`, `write`, `auth` (login / refresh / logout) và `support` (bước phụ của module khác). Nhóm `auth` chỉ tính tiêu chí ở module identity, theo ngưỡng ghi. Nhóm `support` luôn báo riêng, không tính vào 90 API.

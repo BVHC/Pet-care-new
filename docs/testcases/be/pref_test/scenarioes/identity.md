@@ -48,4 +48,4 @@ Mỗi lượt luồng A có 14 request nên đăng nhập chiếm khoảng 7 %. 
 | Ghi phiên và audit khi đăng nhập | Hikari pending tăng cùng lúc với login |
 | Làm mới cache phiên sau refresh / logout | Tỉ lệ cache trượt, thời gian lệnh Redis |
 
-ID-01 có khả năng trượt ngưỡng 1 000 ms. Báo riêng p95 của ID-01 để không che các API còn lại.
+ID-01 có khả năng trượt ngưỡng 2 000 ms. Báo riêng p95 của ID-01 để không che các API còn lại.

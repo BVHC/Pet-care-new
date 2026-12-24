@@ -1,0 +1,235 @@
+{
+ "window": {
+  "start": 1798000043.946,
+  "end": 1798001003.946,
+  "seconds": 960,
+  "from_k6_samples": true
+ },
+ "be_rps": 396.19,
+ "be_p95_ms": 11.4,
+ "be_p99_ms": 24.0,
+ "requests_by_status": {
+  "401": 0,
+  "200": 374976,
+  "204": 0,
+  "201": 5364
+ },
+ "be_avg_ms": 4.4,
+ "be_p50_ms": 2.2,
+ "top10_p95": [
+  {
+   "endpoint": "POST /api/me/feedbacks",
+   "p95_ms": 25.6
+  },
+  {
+   "endpoint": "POST /api/me/articles/{articleId}/comments",
+   "p95_ms": 22.4
+  },
+  {
+   "endpoint": "GET /api/feedbacks",
+   "p95_ms": 20.4
+  },
+  {
+   "endpoint": "GET /api/public/articles/{slug}/comments",
+   "p95_ms": 15.0
+  },
+  {
+   "endpoint": "GET /api/me/feedbacks",
+   "p95_ms": 10.7
+  },
+  {
+   "endpoint": "GET /api/public/articles/{slug}",
+   "p95_ms": 5.6
+  },
+  {
+   "endpoint": "GET /api/public/pages/{key}",
+   "p95_ms": 5.4
+  },
+  {
+   "endpoint": "GET /api/public/articles",
+   "p95_ms": 5.1
+  },
+  {
+   "endpoint": "GET /api/public/article-categories",
+   "p95_ms": 4.2
+  }
+ ],
+ "endpoints_p95": [
+  {
+   "endpoint": "POST /api/me/feedbacks",
+   "p95_ms": 25.6
+  },
+  {
+   "endpoint": "POST /api/me/articles/{articleId}/comments",
+   "p95_ms": 22.4
+  },
+  {
+   "endpoint": "GET /api/feedbacks",
+   "p95_ms": 20.4
+  },
+  {
+   "endpoint": "GET /api/public/articles/{slug}/comments",
+   "p95_ms": 15.0
+  },
+  {
+   "endpoint": "GET /api/me/feedbacks",
+   "p95_ms": 10.7
+  },
+  {
+   "endpoint": "GET /api/public/articles/{slug}",
+   "p95_ms": 5.6
+  },
+  {
+   "endpoint": "GET /api/public/pages/{key}",
+   "p95_ms": 5.4
+  },
+  {
+   "endpoint": "GET /api/public/articles",
+   "p95_ms": 5.1
+  },
+  {
+   "endpoint": "GET /api/public/article-categories",
+   "p95_ms": 4.2
+  }
+ ],
+ "cache": {
+  "auth": {
+   "hit": 28245,
+   "miss": 1830,
+   "hit_ratio": 0.939
+  },
+  "public-article-categories": {
+   "hit": 49929,
+   "miss": 6,
+   "hit_ratio": 1.0
+  },
+  "public-articles": {
+   "miss": 71,
+   "hit": 64741,
+   "hit_ratio": 0.999
+  },
+  "public-page": {
+   "hit": 35000,
+   "miss": 20,
+   "hit_ratio": 0.999
+  },
+  "public-article": {
+   "hit": 99234,
+   "miss": 1015,
+   "hit_ratio": 0.99
+  }
+ },
+ "tomcat_threads_busy_max": 19.0,
+ "hikari": {
+  "max": 30.0,
+  "active_max": 13.0,
+  "active_avg": 1.18,
+  "pending_max": 0.0,
+  "pending_avg": 0.0,
+  "acquire_avg_ms": 0.0,
+  "acquire_max_ms": 93.8,
+  "timeouts": 0.0
+ },
+ "be_cpu": {
+  "avg": 0.5394,
+  "max": 0.8759
+ },
+ "heap_max_mb": 274.6,
+ "gc_pause_seconds": 5.21,
+ "jobs": {
+  "petcare-api:ok": 502
+ },
+ "cache_diag": {
+  "breaker_trips": null,
+  "bypass_by_region_reason": {},
+  "bumps_by_outcome": {
+   "ok": 0
+  },
+  "redis_calls": {
+   "incr:ok": 0,
+   "mget:ok": 280091,
+   "set:ok": 2943
+  },
+  "redis_avg_ms": {
+   "incr": null,
+   "mget": 1.0,
+   "set": 1.0
+  },
+  "redis_p50_ms": {
+   "incr": null,
+   "mget": 0.6,
+   "set": 0.6
+  },
+  "redis_p95_ms": {
+   "incr": null,
+   "mget": 3.0,
+   "set": 2.8
+  },
+  "redis_p99_ms": {
+   "set": 9.1,
+   "incr": null,
+   "mget": 9.8
+  },
+  "redis_max_ms": {
+   "incr": 0.0,
+   "mget": 112.1,
+   "set": 31.6
+  },
+  "redis_over_ms": {
+   ">100ms": 4,
+   ">300ms": 0,
+   ">1000ms": 0
+  },
+  "lettuce_calls": {
+   "CLIENT": 0,
+   "HELLO": 0,
+   "INFO": 32,
+   "INCR": 0,
+   "MGET": 280091,
+   "SET": 2943
+  },
+  "lettuce_avg_ms": {
+   "CLIENT": null,
+   "HELLO": null,
+   "INFO": 0.7,
+   "INCR": null,
+   "MGET": 0.5,
+   "SET": 0.5
+  },
+  "lettuce_max_ms": {
+   "CLIENT": 0.0,
+   "HELLO": 0.0,
+   "INFO": 2.4,
+   "INCR": 0.0,
+   "MGET": 65.8,
+   "SET": 23.0
+  },
+  "gc": {
+   "pauses": 954.0,
+   "pause_total_s": 5.21,
+   "pause_max_ms_by_gc": {
+    "Copy:end of minor GC": 30.0,
+    "MarkSweepCompact:end of major GC": 324.0
+   },
+   "pauses_by_gc": {
+    "Copy:end of minor GC": 954,
+    "MarkSweepCompact:end of major GC": 0
+   }
+  },
+  "jvm_threads_max": {
+   "blocked": 0.0,
+   "new": 0.0,
+   "runnable": 26.0,
+   "terminated": 0.0,
+   "timed-waiting": 64.0,
+   "waiting": 17.0
+  }
+ },
+ "host": {
+  "host_cpu_avg": 47.3,
+  "host_cpu_max": 100,
+  "host_cpu_samples": 217
+ },
+ "containers": null,
+ "redis_server": null
+}

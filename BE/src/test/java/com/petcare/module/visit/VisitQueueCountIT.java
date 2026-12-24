@@ -90,6 +90,10 @@ class VisitQueueCountIT {
         assertThat(statements(() -> queue.listQueue(new VisitQueueFilter(null, null, null, null, null))))
                 .isEqualTo(PAGE_WITH_ASSIGNEE);
 
+        // Phân trang (docs/adr/0180): thêm đúng một câu đếm tổng
+        assertThat(statements(() -> queue.listQueuePage(new VisitQueueFilter(null, null, null, null, null), 0, 20)))
+                .isEqualTo(PAGE_WITH_ASSIGNEE + 1);
+
         signIn(vet, "VET");
         assertThat(queue.listMyQueue()).hasSize(50);
         assertThat(statements(() -> queue.listMyQueue())).isEqualTo(PAGE_WITH_ASSIGNEE);

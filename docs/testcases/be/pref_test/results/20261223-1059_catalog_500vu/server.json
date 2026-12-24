@@ -1,0 +1,218 @@
+{
+ "window": {
+  "start": 1797998679.114,
+  "end": 1797999644.114,
+  "seconds": 965,
+  "from_k6_samples": true
+ },
+ "be_rps": 240.09,
+ "be_p95_ms": 12.6,
+ "be_p99_ms": 22.6,
+ "requests_by_status": {
+  "200": 231684,
+  "401": 0,
+  "204": 0
+ },
+ "be_avg_ms": 4.0,
+ "be_p50_ms": 1.8,
+ "top10_p95": [
+  {
+   "endpoint": "GET /api/public/products",
+   "p95_ms": 16.6
+  },
+  {
+   "endpoint": "GET /api/products",
+   "p95_ms": 13.1
+  },
+  {
+   "endpoint": "GET /api/products/{productId}",
+   "p95_ms": 5.4
+  },
+  {
+   "endpoint": "GET /api/product-categories",
+   "p95_ms": 5.3
+  },
+  {
+   "endpoint": "GET /api/public/products/{productId}",
+   "p95_ms": 4.9
+  },
+  {
+   "endpoint": "GET /api/public/services",
+   "p95_ms": 2.7
+  },
+  {
+   "endpoint": "GET /api/public/product-categories",
+   "p95_ms": 2.3
+  }
+ ],
+ "endpoints_p95": [
+  {
+   "endpoint": "GET /api/public/products",
+   "p95_ms": 16.6
+  },
+  {
+   "endpoint": "GET /api/products",
+   "p95_ms": 13.1
+  },
+  {
+   "endpoint": "GET /api/products/{productId}",
+   "p95_ms": 5.4
+  },
+  {
+   "endpoint": "GET /api/product-categories",
+   "p95_ms": 5.3
+  },
+  {
+   "endpoint": "GET /api/public/products/{productId}",
+   "p95_ms": 4.9
+  },
+  {
+   "endpoint": "GET /api/public/services",
+   "p95_ms": 2.7
+  },
+  {
+   "endpoint": "GET /api/public/product-categories",
+   "p95_ms": 2.3
+  }
+ ],
+ "cache": {
+  "auth": {
+   "miss": 452,
+   "hit": 45594,
+   "hit_ratio": 0.99
+  },
+  "public-categories": {
+   "miss": 5,
+   "hit": 29303,
+   "hit_ratio": 1.0
+  },
+  "public-products": {
+   "hit": 55808,
+   "miss": 46,
+   "hit_ratio": 0.999
+  },
+  "public-services": {
+   "hit": 8658,
+   "miss": 34,
+   "hit_ratio": 0.996
+  },
+  "public-product": {
+   "hit": 55463,
+   "miss": 3770,
+   "hit_ratio": 0.936
+  }
+ },
+ "tomcat_threads_busy_max": 8.0,
+ "hikari": {
+  "max": 30.0,
+  "active_max": 4.0,
+  "active_avg": 0.52,
+  "pending_max": 0.0,
+  "pending_avg": 0.0,
+  "acquire_avg_ms": 0.0,
+  "acquire_max_ms": 46.1,
+  "timeouts": 0.0
+ },
+ "be_cpu": {
+  "avg": 0.2536,
+  "max": 0.3912
+ },
+ "heap_max_mb": 240.8,
+ "gc_pause_seconds": 2.045,
+ "jobs": {
+  "petcare-api:ok": 504
+ },
+ "cache_diag": {
+  "breaker_trips": null,
+  "bypass_by_region_reason": {},
+  "bumps_by_outcome": {
+   "ok": 0
+  },
+  "redis_calls": {
+   "mget:ok": 199134,
+   "set:ok": 4308,
+   "incr:ok": 0
+  },
+  "redis_avg_ms": {
+   "mget": 0.7,
+   "set": 0.7,
+   "incr": null
+  },
+  "redis_p50_ms": {
+   "mget": 0.5,
+   "set": 0.5,
+   "incr": null
+  },
+  "redis_p95_ms": {
+   "mget": 1.0,
+   "set": 1.3,
+   "incr": null
+  },
+  "redis_p99_ms": {
+   "mget": 4.3,
+   "set": 4.4,
+   "incr": null
+  },
+  "redis_max_ms": {
+   "mget": 79.4,
+   "set": 43.3,
+   "incr": 0.0
+  },
+  "redis_over_ms": {
+   ">100ms": 0,
+   ">300ms": 0,
+   ">1000ms": 0
+  },
+  "lettuce_calls": {
+   "CLIENT": 0,
+   "HELLO": 0,
+   "INFO": 32,
+   "MGET": 199134,
+   "SET": 4308,
+   "INCR": 0
+  },
+  "lettuce_avg_ms": {
+   "CLIENT": null,
+   "HELLO": null,
+   "INFO": 0.6,
+   "MGET": 0.4,
+   "SET": 0.4,
+   "INCR": null
+  },
+  "lettuce_max_ms": {
+   "CLIENT": 0.0,
+   "HELLO": 0.0,
+   "INFO": 0.9,
+   "MGET": 52.0,
+   "SET": 42.9,
+   "INCR": 0.0
+  },
+  "gc": {
+   "pauses": 449.0,
+   "pause_total_s": 2.045,
+   "pause_max_ms_by_gc": {
+    "Copy:end of minor GC": 28.0,
+    "MarkSweepCompact:end of major GC": 306.0
+   },
+   "pauses_by_gc": {
+    "Copy:end of minor GC": 449,
+    "MarkSweepCompact:end of major GC": 0
+   }
+  },
+  "jvm_threads_max": {
+   "blocked": 0.0,
+   "new": 0.0,
+   "runnable": 16.0,
+   "terminated": 0.0,
+   "timed-waiting": 48.0,
+   "waiting": 16.0
+  }
+ },
+ "host": {
+  "host_cpu_avg": 33.5,
+  "host_cpu_max": 100,
+  "host_cpu_samples": 218
+ },
+ "containers": null,
+ "redis_server": null
+}

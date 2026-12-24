@@ -1,0 +1,243 @@
+{
+ "window": {
+  "start": 1798125970.859,
+  "end": 1798126940.859,
+  "seconds": 970,
+  "from_k6_samples": true
+ },
+ "be_rps": 235.98,
+ "be_p95_ms": 583.7,
+ "be_p99_ms": 1289.2,
+ "requests_by_status": {
+  "401": 0,
+  "200": 171449,
+  "204": 0,
+  "201": 57451
+ },
+ "be_avg_ms": 138.6,
+ "be_p50_ms": 43.6,
+ "top10_p95": [
+  {
+   "endpoint": "POST /api/visits",
+   "p95_ms": 1895.1
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/vaccinations",
+   "p95_ms": 608.1
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/assign",
+   "p95_ms": 546.0
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/complete",
+   "p95_ms": 544.5
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/prescriptions",
+   "p95_ms": 543.3
+  },
+  {
+   "endpoint": "GET /api/visits",
+   "p95_ms": 524.6
+  },
+  {
+   "endpoint": "POST /api/me/pets",
+   "p95_ms": 521.7
+  },
+  {
+   "endpoint": "PUT /api/visits/{visitId}/medical-record",
+   "p95_ms": 497.9
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/call",
+   "p95_ms": 491.9
+  },
+  {
+   "endpoint": "GET /api/visits/{visitId}/vaccination-options",
+   "p95_ms": 486.9
+  }
+ ],
+ "endpoints_p95": [
+  {
+   "endpoint": "POST /api/visits",
+   "p95_ms": 1895.1
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/vaccinations",
+   "p95_ms": 608.1
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/assign",
+   "p95_ms": 546.0
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/complete",
+   "p95_ms": 544.5
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/prescriptions",
+   "p95_ms": 543.3
+  },
+  {
+   "endpoint": "GET /api/visits",
+   "p95_ms": 524.6
+  },
+  {
+   "endpoint": "POST /api/me/pets",
+   "p95_ms": 521.7
+  },
+  {
+   "endpoint": "PUT /api/visits/{visitId}/medical-record",
+   "p95_ms": 497.9
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/call",
+   "p95_ms": 491.9
+  },
+  {
+   "endpoint": "GET /api/visits/{visitId}/vaccination-options",
+   "p95_ms": 486.9
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/weight",
+   "p95_ms": 485.8
+  },
+  {
+   "endpoint": "GET /api/pets/{petId}/health-record",
+   "p95_ms": 484.9
+  },
+  {
+   "endpoint": "GET /api/visits/{visitId}",
+   "p95_ms": 461.3
+  },
+  {
+   "endpoint": "GET /api/me/queue",
+   "p95_ms": 456.5
+  },
+  {
+   "endpoint": "GET /api/visits/{visitId}/medical-record",
+   "p95_ms": 426.6
+  }
+ ],
+ "cache": {
+  "auth": {
+   "hit": 226498,
+   "miss": 2362,
+   "hit_ratio": 0.99
+  }
+ },
+ "tomcat_threads_busy_max": 190.0,
+ "hikari": {
+  "max": 30.0,
+  "active_max": 30.0,
+  "active_avg": 14.7,
+  "pending_max": 156.0,
+  "pending_avg": 13.84,
+  "acquire_avg_ms": 61.2,
+  "acquire_max_ms": 2827.8,
+  "timeouts": 0.0
+ },
+ "be_cpu": {
+  "avg": 0.7927,
+  "max": 1.0
+ },
+ "heap_max_mb": 299.3,
+ "gc_pause_seconds": 18.442,
+ "jobs": {
+  "petcare-api:ok": 508
+ },
+ "cache_diag": {
+  "breaker_trips": null,
+  "bypass_by_region_reason": {},
+  "bumps_by_outcome": {
+   "ok": 5802
+  },
+  "redis_calls": {
+   "incr:ok": 5802,
+   "mget:ok": 228859,
+   "set:ok": 2362
+  },
+  "redis_avg_ms": {
+   "incr": 5.9,
+   "mget": 6.9,
+   "set": 7.3
+  },
+  "redis_p50_ms": {
+   "incr": 2.6,
+   "mget": 2.4,
+   "set": 3.0
+  },
+  "redis_p95_ms": {
+   "set": 33.4,
+   "incr": 24.0,
+   "mget": 31.9
+  },
+  "redis_p99_ms": {
+   "incr": 49.6,
+   "mget": 70.2,
+   "set": 73.7
+  },
+  "redis_max_ms": {
+   "incr": 160.3,
+   "mget": 527.8,
+   "set": 149.2
+  },
+  "redis_over_ms": {
+   ">100ms": 414,
+   ">300ms": 0,
+   ">1000ms": 0
+  },
+  "lettuce_calls": {
+   "CLIENT": 0,
+   "HELLO": 0,
+   "INFO": 32,
+   "INCR": 5802,
+   "MGET": 228859,
+   "SET": 2362
+  },
+  "lettuce_avg_ms": {
+   "CLIENT": null,
+   "HELLO": null,
+   "INFO": 1.4,
+   "INCR": 2.3,
+   "MGET": 2.2,
+   "SET": 2.6
+  },
+  "lettuce_max_ms": {
+   "CLIENT": 0.0,
+   "HELLO": 0.0,
+   "INFO": 7.2,
+   "INCR": 78.8,
+   "MGET": 514.7,
+   "SET": 64.6
+  },
+  "gc": {
+   "pauses": 1012.0,
+   "pause_total_s": 18.442,
+   "pause_max_ms_by_gc": {
+    "Copy:end of minor GC": 103.0,
+    "MarkSweepCompact:end of major GC": 505.0
+   },
+   "pauses_by_gc": {
+    "Copy:end of minor GC": 1012,
+    "MarkSweepCompact:end of major GC": 0
+   }
+  },
+  "jvm_threads_max": {
+   "blocked": 10.0,
+   "new": 0.0,
+   "runnable": 59.0,
+   "terminated": 0.0,
+   "timed-waiting": 212.0,
+   "waiting": 16.0
+  }
+ },
+ "host": {
+  "host_cpu_avg": 81,
+  "host_cpu_max": 100,
+  "host_cpu_samples": 217
+ },
+ "containers": null,
+ "redis_server": null
+}
