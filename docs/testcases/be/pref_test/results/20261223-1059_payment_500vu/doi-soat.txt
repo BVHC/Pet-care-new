@@ -1,0 +1,10 @@
+1a. phieu thu lech tong tien don|0
+1b. don PAID lech tong cac dong|0
+2a. don online da tra khong khop giao dich|0
+2b. giao dich SUCCEEDED ma don chua tra|0
+3a. don xuat kho lech so luong ban|0
+3b. xuat kho cho don chua tra|0
+3c. lo ton am|0
+4. con HELD cua don da tra|0
+
+KẾT LUẬN: khớp

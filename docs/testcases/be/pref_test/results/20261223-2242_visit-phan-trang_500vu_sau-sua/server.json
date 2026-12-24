@@ -1,0 +1,251 @@
+{
+ "window": {
+  "start": 1798041024.208,
+  "end": 1798041994.208,
+  "seconds": 970,
+  "from_k6_samples": true
+ },
+ "be_rps": 179.39,
+ "be_p95_ms": 2104.1,
+ "be_p99_ms": 3457.3,
+ "requests_by_status": {
+  "200": 130506,
+  "204": 0,
+  "401": 0,
+  "201": 43499
+ },
+ "be_avg_ms": 676.2,
+ "be_p50_ms": 421.0,
+ "top10_p95": [
+  {
+   "endpoint": "POST /api/visits/{visitId}/vaccinations",
+   "p95_ms": 2413.1
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/prescriptions",
+   "p95_ms": 2285.2
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/assign",
+   "p95_ms": 2265.6
+  },
+  {
+   "endpoint": "POST /api/me/pets",
+   "p95_ms": 2260.0
+  },
+  {
+   "endpoint": "POST /api/visits",
+   "p95_ms": 2224.1
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/complete",
+   "p95_ms": 2199.0
+  },
+  {
+   "endpoint": "PUT /api/visits/{visitId}/medical-record",
+   "p95_ms": 2118.9
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/call",
+   "p95_ms": 2114.6
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/weight",
+   "p95_ms": 2071.3
+  },
+  {
+   "endpoint": "GET /api/visits",
+   "p95_ms": 2065.1
+  }
+ ],
+ "endpoints_p95": [
+  {
+   "endpoint": "POST /api/visits/{visitId}/vaccinations",
+   "p95_ms": 2413.1
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/prescriptions",
+   "p95_ms": 2285.2
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/assign",
+   "p95_ms": 2265.6
+  },
+  {
+   "endpoint": "POST /api/me/pets",
+   "p95_ms": 2260.0
+  },
+  {
+   "endpoint": "POST /api/visits",
+   "p95_ms": 2224.1
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/complete",
+   "p95_ms": 2199.0
+  },
+  {
+   "endpoint": "PUT /api/visits/{visitId}/medical-record",
+   "p95_ms": 2118.9
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/call",
+   "p95_ms": 2114.6
+  },
+  {
+   "endpoint": "POST /api/visits/{visitId}/weight",
+   "p95_ms": 2071.3
+  },
+  {
+   "endpoint": "GET /api/visits",
+   "p95_ms": 2065.1
+  },
+  {
+   "endpoint": "GET /api/pets/{petId}/health-record",
+   "p95_ms": 2061.7
+  },
+  {
+   "endpoint": "GET /api/visits/{visitId}/vaccination-options",
+   "p95_ms": 2001.7
+  },
+  {
+   "endpoint": "GET /api/visits/{visitId}",
+   "p95_ms": 1983.0
+  },
+  {
+   "endpoint": "GET /api/me/queue",
+   "p95_ms": 1964.9
+  },
+  {
+   "endpoint": "GET /api/visits/{visitId}/medical-record",
+   "p95_ms": 1936.2
+  }
+ ],
+ "cache": {
+  "auth": {
+   "hit": 170532,
+   "miss": 2550,
+   "bypass": 771,
+   "hit_ratio": 0.981
+  }
+ },
+ "tomcat_threads_busy_max": 200.0,
+ "hikari": {
+  "max": 30.0,
+  "active_max": 30.0,
+  "active_avg": 27.36,
+  "pending_max": 172.0,
+  "pending_avg": 76.89,
+  "acquire_avg_ms": 432.5,
+  "acquire_max_ms": 10584.1,
+  "timeouts": 0.0
+ },
+ "be_cpu": {
+  "avg": 0.97,
+  "max": 1.0
+ },
+ "heap_max_mb": 286.0,
+ "gc_pause_seconds": 27.887,
+ "jobs": {
+  "petcare-api:ok": 509
+ },
+ "cache_diag": {
+  "breaker_trips": null,
+  "bypass_by_region_reason": {
+   "auth:timeout": 771
+  },
+  "bumps_by_outcome": {
+   "ok": 4372,
+   "error": 14,
+   "replayed": 10
+  },
+  "redis_calls": {
+   "incr:ok": 4382,
+   "mget:ok": 173083,
+   "set:ok": 2539,
+   "incr:timeout": 14,
+   "mget:timeout": 771,
+   "set:timeout": 17
+  },
+  "redis_avg_ms": {
+   "incr": 40.9,
+   "mget": 59.4,
+   "set": 50.9
+  },
+  "redis_p50_ms": {
+   "incr": 18.8,
+   "mget": 42.7,
+   "set": 25.5
+  },
+  "redis_p95_ms": {
+   "incr": 162.2,
+   "mget": 190.3,
+   "set": 181.2
+  },
+  "redis_p99_ms": {
+   "incr": 264.2,
+   "mget": 308.9,
+   "set": 297.5
+  },
+  "redis_max_ms": {
+   "incr": 376.8,
+   "mget": 2505.8,
+   "set": 451.9
+  },
+  "redis_over_ms": {
+   ">100ms": 30160,
+   ">300ms": 1861,
+   ">1000ms": 7
+  },
+  "lettuce_calls": {
+   "CLIENT": 0,
+   "HELLO": 0,
+   "INFO": 31,
+   "INCR": 4391,
+   "MGET": 173630,
+   "SET": 2550
+  },
+  "lettuce_avg_ms": {
+   "CLIENT": null,
+   "HELLO": null,
+   "INFO": 6.8,
+   "INCR": 13.5,
+   "MGET": 15.4,
+   "SET": 15.8
+  },
+  "lettuce_max_ms": {
+   "CLIENT": 0.0,
+   "HELLO": 0.0,
+   "INFO": 103.8,
+   "INCR": 508.9,
+   "MGET": 2475.3,
+   "SET": 518.8
+  },
+  "gc": {
+   "pauses": 761.0,
+   "pause_total_s": 27.887,
+   "pause_max_ms_by_gc": {
+    "Copy:end of minor GC": 181.0,
+    "MarkSweepCompact:end of major GC": 2468.0
+   },
+   "pauses_by_gc": {
+    "Copy:end of minor GC": 760,
+    "MarkSweepCompact:end of major GC": 1
+   }
+  },
+  "jvm_threads_max": {
+   "blocked": 6.0,
+   "new": 0.0,
+   "runnable": 93.0,
+   "terminated": 0.0,
+   "timed-waiting": 212.0,
+   "waiting": 45.0
+  }
+ },
+ "host": {
+  "host_cpu_avg": 69.8,
+  "host_cpu_max": 100,
+  "host_cpu_samples": 217
+ },
+ "containers": null,
+ "redis_server": null
+}

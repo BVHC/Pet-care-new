@@ -30,6 +30,12 @@ param(
     [string] $Hold = '15m',
     [string] $Down = '1m',
     [switch] $NoBuild,
+    # Trần CPU container backend. Khác 2.5 là khác cấu hình C2: đặt kèm -Suffix để không lẫn với số liệu cũ
+    [string] $BeCpus = '2.5',
+    # visit: GET /visits?date= gửi thêm page=0&size=20 (ADR-0180)
+    [switch] $VisitPaged,
+    # Đuôi tên thư mục kết quả
+    [string] $Suffix = '',
     # Bỏ kiểm tra khung giờ 08:00-22:30 (kết quả không dùng cho báo cáo)
     [switch] $AnyTime
 )
@@ -52,8 +58,8 @@ if (-not $Smoke -and -not $Reset) {
 
 # ---------------------------------------------------------------- cấu hình C2
 $env:PERF_POOL_SIZE = '30'
-$env:PERF_BACKEND_CPUS = '2.5'
-$env:BACKEND_CPUS = '2.5'
+$env:PERF_BACKEND_CPUS = $BeCpus
+$env:BACKEND_CPUS = $BeCpus
 $env:BACKEND_MEM_LIMIT = '1280m'
 $env:PERF_RATE_LIMIT_ENABLED = 'false'
 $env:PERF_PG_PRELOAD = ''
@@ -95,7 +101,9 @@ function Write-EnvFile([string] $Dir, [string] $Name) {
         "git_status  = $(if (& git status --porcelain) { 'có thay đổi chưa commit' } else { 'sạch' })",
         "module      = $Name",
         "tai         = $(if ($Smoke) { 'chạy thử 1 VU' } else { "$Vus VU; $Warmup / $Ramp / $Hold / $Down" })",
-        "cau_hinh    = C2 (Hikari 30, BE 2.5 CPU / 1280m), rate limit tắt, job nền mặc định",
+        "cau_hinh    = $(if ($BeCpus -eq '2.5') { 'C2' } else { 'C2 đổi CPU' }) (Hikari 30, BE $BeCpus CPU / 1280m), rate limit tắt, job nền mặc định",
+        "ma_nguon    = $(@(& git status --porcelain -- BE/src/main).Count) file BE/src/main khác commit",
+        "phan_trang  = $(if ($Name -eq 'visit') { "GET /visits?date= $(if ($VisitPaged) { 'có page=0&size=20' } else { 'không phân trang' })" } else { '-' })",
         "seed_lai    = $Reset",
         "k6          = $((& k6 version) -join ' ')",
         "may         = $($cpu.Name), $($cpu.NumberOfLogicalProcessors) luồng, $([math]::Round($cs.TotalPhysicalMemory / 1GB, 1)) GB RAM",
@@ -145,8 +153,18 @@ function Invoke-K6([string] $Dir, [string] $Name, [string] $TestId) {
             '-e', "HOLD=$Hold", '-e', "DOWN=$Down")
         if ($AnyTime) { $k6Args += @('-e', 'ANY_TIME=1') }
     }
-    & k6 @k6Args (Join-Path $Here "k6\$Name.js") 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable lines | Out-Host
+    $k6File = Join-Path $Here "k6\$Name.js"
+    if ($Name -eq 'visit' -and $VisitPaged) {
+        # Sinh từ visit.js để hai kịch bản không lệch nhau; mẫu thay thế không khớp thì dừng
+        $src = [IO.File]::ReadAllText($k6File)
+        $new = $src.Replace('{ date: vnToday() }', '{ date: vnToday(), page: 0, size: 20 }')
+        if ($new -eq $src) { throw 'visit.js đã đổi, sửa lại phép thay' }
+        $k6File = Join-Path $Here 'k6\_visit-phan-trang.tmp.js'
+        [IO.File]::WriteAllText($k6File, $new)
+    }
+    & k6 @k6Args $k6File 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable lines | Out-Host
     $exit = $LASTEXITCODE
+    if ($k6File -like '*.tmp.js') { Remove-Item $k6File }
     $lines | Out-File -FilePath (Join-Path $Dir 'k6.log') -Encoding utf8
     return $exit
 }
@@ -160,7 +178,7 @@ foreach ($name in $Modules) {
     Start-Stack ($Reset -and ($first -or -not $Smoke))
     $first = $false
 
-    $testId = "${batch}_${name}_$(if ($Smoke) { 'smoke' } else { "${Vus}vu" })"
+    $testId = "${batch}_${name}_$(if ($Smoke) { 'smoke' } else { "${Vus}vu" })$Suffix"
     $dir = Join-Path $ResultsRoot $testId
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     Write-EnvFile $dir $name
@@ -184,6 +202,7 @@ foreach ($name in $Modules) {
         Start-Sleep -Seconds 10 # Prometheus nhận lô remote-write cuối
         & python (Join-Path $Perf 'collect_metrics.py') $dir
         if ($LASTEXITCODE -ne 0) { Write-Host "  collect_metrics.py lỗi cho $name" -ForegroundColor Yellow }
+        if ($name -in @('visit', 'shop')) { & python (Join-Path $Here 'timeline.py') $dir } # diễn biến mỗi 3 phút
     }
     if ($name -eq 'payment') {
         & python (Join-Path $Here 'seed_pref.py') --doi-soat (Join-Path $dir 'doi-soat.txt')

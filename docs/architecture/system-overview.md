@@ -4,11 +4,11 @@
 > Cập nhật: 2026-12-13 (ADR-0179 cache breaker chỉ mở khi Redis hỏng thật; ADR-0178 cache bỏ qua theo nhóm khi bump lỗi; ADR-0177 bớt lượt khứ hồi DB; ADR-0173 cache Redis API công khai + tra phiên; ADR-0172 perf test k6; ADR-0170/0171 OpenAI provider & guard LLM check; ADR-0165–0169 AI v2 S3/S9/S4/S2/S6; ADR-0165 bỏ cài đặt nhận thông báo; `dev`; vị trí `origin/*` kiểm bằng `git log`, không ghi cứng ở đây). Trạng thái task: `docs/time.md`.
 >
 > Nhật ký (mới nhất trước, giữ 5 dòng; cũ hơn: `git log` của file này):
+> - 2026-12-23 — `GET /visits` nhận `page` / `size` tùy chọn, tổng ở `X-Total-Count` (ADR-0180, Proposed).
 > - 2026-12-13 — Cache breaker chỉ mở khi Redis hỏng thật (ADR-0179, Proposed): lệnh quá timeout chỉ làm request đó đọc DB, breaker mở khi lỗi kết nối (Lettuce `REJECT_COMMANDS`, `platform/config/RedisClientConfig`) hoặc ≥ 3 s không lệnh nào thành công; SET lỗi không mở breaker; bump bị lỡ được gửi lại trên đường đọc. Đo 13/12: 60 % lượt đọc cache bị chặn vì breaker do BE thiếu CPU, không phải Redis chậm.
 > - 2026-12-13 — Cache bump lỗi chỉ bỏ qua đúng nhóm (ADR-0178, Proposed): `RedisVersionedCache` nhớ hạn bỏ qua theo nhóm phiên bản (trần 10 000, vượt thì bỏ qua tất cả như cũ), không lưu bản nạp qua một bump lỗi; đo 500 VU ngày 13/12: 99 000 / 124 000 lượt bị bỏ qua vì `bump-failed` toàn cục.
 > - 2026-12-12 — Bớt lượt khứ hồi DB (ADR-0177, Proposed): `BranchQueryApi.quotasOn` (khung trống đọc quota cả ngày bằng 2 câu thay vì 2 câu mỗi khung); `run.ps1 -PgStat`. Đã thử đặt mức cô lập trong transaction rồi revert (không thấy nhanh hơn).
 > - 2026-12-06 — Cache Redis cho API công khai + tra phiên (ADR-0173, Proposed): `platform/cache` (`VersionedCache` có phiên bản theo nhóm, ký HMAC, fail-open), facade `Public{Catalog,Branch,Content}Cache`, JPA listener `*CacheInvalidation`, `SessionAuthenticationService` bỏ `@Transactional`; TTL 3 phút, làm mới sau commit; Redis 128 MB; nợ D093.
-> - 2026-12-05 — Performance test k6 (ADR-0172, Proposed): `BE/scripts/perf/` — stack `petcare-perf` (BE 8083, Prometheus 9092, Grafana 3002, dashboard `petcare-perf`), `seed_perf.py` (SQL theo lô), kịch bản S1 / S2 / S3 / S5 / S6, `run.ps1` chạy ma trận C1–C3 × VU × lần; không đổi code BE
 
 ## 1. Tóm tắt
 

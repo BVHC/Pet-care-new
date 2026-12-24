@@ -80,6 +80,7 @@ class VisitQueueServiceTest {
         doReturn(role).when(principal).role();
 
         assertThatThrownBy(() -> service.listQueue(NO_FILTER)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> service.listQueuePage(NO_FILTER, 0, 20)).isInstanceOf(IllegalStateException.class);
         if (!"SUPER_MANAGER".equals(role)) {
             assertThatThrownBy(() -> service.getVisit(9001L)).isInstanceOf(IllegalStateException.class);
         }
@@ -170,6 +171,7 @@ class VisitQueueServiceTest {
     @Test
     void everyUseCaseIsReadOnlyRepeatableRead() throws Exception {
         for (Method method : List.of(VisitQueueService.class.getMethod("listQueue", VisitQueueFilter.class),
+                VisitQueueService.class.getMethod("listQueuePage", VisitQueueFilter.class, int.class, int.class),
                 VisitQueueService.class.getMethod("listMyQueue"),
                 VisitQueueService.class.getMethod("getVisit", Long.class))) {
             Transactional tx = method.getAnnotation(Transactional.class);

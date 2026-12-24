@@ -24,7 +24,8 @@ public class CorsConfig {
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", TraceContext.HEADER));
         // Retry-After của 429 (docs/adr/0100): không expose thì JS cross-origin không đọc được số giây phải chờ.
-        config.setExposedHeaders(List.of(TraceContext.HEADER, "Retry-After"));
+        // X-Total-Count của GET /api/visits khi phân trang (docs/adr/0180).
+        config.setExposedHeaders(List.of(TraceContext.HEADER, "Retry-After", "X-Total-Count"));
         config.setAllowCredentials(false);
         config.setMaxAge(3600L);
 

@@ -3,6 +3,7 @@ package com.petcare.module.visit.controller;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -37,6 +38,7 @@ import com.petcare.platform.model.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
 /**
@@ -69,6 +71,10 @@ public class VisitController {
 
     /** Hợp đồng #9: A05; A04 khi chi nhánh không còn BRANCH_MANAGER hoạt động — điều kiện kiểm ở service (03 #4). */
     static final String REASSIGN_ROLES = "hasAnyRole('BRANCH_MANAGER','SUPER_MANAGER')";
+
+    /** Tổng số lượt khớp bộ lọc khi phân trang; {@code CorsConfig} phải expose. */
+    static final String TOTAL_HEADER = "X-Total-Count";
+    private static final int DEFAULT_PAGE_SIZE = 20;
 
     private final VisitCheckInService checkIns;
     private final VisitQueueService queue;
@@ -118,7 +124,7 @@ public class VisitController {
     @Operation(operationId = "listQueue", tags = "Queue",
             summary = "Hàng đợi của chi nhánh",
             description = "UC45 · BR-TN-04, 09. Actor: A05, A06, A07, A08. Quyền: Nhân viên chi nhánh. Chuyển trạng "
-                + "thái: —. A1, A13.",
+                + "thái: —. A1, A13, A31.",
             parameters = {
                     @Parameter(name = "date", in = ParameterIn.QUERY, example = "2026-10-20",
                             description = "Ngày check-in (giờ Việt Nam). Không gửi: lượt chưa kết thúc của mọi ngày; "
@@ -126,7 +132,12 @@ public class VisitController {
                     @Parameter(name = "status", in = ParameterIn.QUERY, example = "WAITING"),
                     @Parameter(name = "serviceGroup", in = ParameterIn.QUERY, example = "MEDICAL"),
                     @Parameter(name = "assigneeId", in = ParameterIn.QUERY, example = "45"),
-                    @Parameter(name = "needsReassign", in = ParameterIn.QUERY, example = "true")})
+                    @Parameter(name = "needsReassign", in = ParameterIn.QUERY, example = "true"),
+                    @Parameter(name = "page", in = ParameterIn.QUERY, example = "0",
+                            description = "Số trang, từ 0. Gửi `page` hoặc `size` thì chỉ trả một trang, kèm header "
+                                + "`X-Total-Count`; không gửi cả hai thì trả hết (A31)"),
+                    @Parameter(name = "size", in = ParameterIn.QUERY, example = "20",
+                            description = "Số lượt mỗi trang, 1–100, mặc định 20")})
     @ApiErrorDoc(status = 400, description = "Tham số sai kiểu (`MALFORMED_REQUEST`); BR-TK-17")
     @ApiErrorDoc(status = 403)
     @GetMapping
@@ -136,9 +147,18 @@ public class VisitController {
             @RequestParam(required = false) VisitStatus status,
             @RequestParam(required = false) QueueServiceGroup serviceGroup,
             @RequestParam(required = false) Long assigneeId,
-            @RequestParam(required = false) Boolean needsReassign) {
-        return ApiResponse.ok(queue.listQueue(new VisitQueueFilter(date, status, serviceGroup, assigneeId,
-                needsReassign)));
+            @RequestParam(required = false) Boolean needsReassign,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            @Parameter(hidden = true) HttpServletResponse response) {
+        VisitQueueFilter filter = new VisitQueueFilter(date, status, serviceGroup, assigneeId, needsReassign);
+        if (page == null && size == null) {
+            return ApiResponse.ok(queue.listQueue(filter));
+        }
+        Page<VisitResponse> result = queue.listQueuePage(filter, page == null ? 0 : page,
+                size == null ? DEFAULT_PAGE_SIZE : size);
+        response.setHeader(TOTAL_HEADER, Long.toString(result.getTotalElements()));
+        return ApiResponse.ok(result.getContent());
     }
 
     /** visit-v1 #4. Không có → 404; nhân viên chi nhánh khác → 403 (00-method §3.3); SUPER_MANAGER toàn chuỗi (A14). */
